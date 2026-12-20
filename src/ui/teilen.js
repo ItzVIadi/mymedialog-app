@@ -1,7 +1,7 @@
 import { h, info } from "./dom.js";
 import { erzeugePaket } from "../paket.js";
 import { auswahlIds, empfehlung, linkAus } from "../teilen.js";
-import { download } from "./sicherung.js";
+import { download, istNativ, basisAdresse, teileLink } from "./sicherung.js";
 import { artName } from "../arten.js";
 import { SORTIERUNGEN } from "../sortierung.js";
 import { qrMatrix } from "../qr.js";
@@ -45,15 +45,15 @@ export function zeigeTeilen(root, ctx) {
       const paket = await erzeugePaket(bib.zustand, { notizen: w.notizen, ids: ids || undefined });
       if (mein !== lauf) return; // veraltete Berechnung
       const e = empfehlung(paket.laenge);
-      const link = linkAus(location.href, paket.text);
+      const link = linkAus(basisAdresse(), paket.text);
       const dateiName = "watchlog-" + (bib.zustand.name || "profil").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + ".watchlog";
       const linkFeld = h("input", { type: "text", readonly: true, value: link, "aria-label": "Link zum Teilen" });
       const kopieren = h("button", { class: "haupt", disabled: e.link === "nein", onclick: async () => { try { await navigator.clipboard.writeText(link); kopieren.textContent = "Kopiert ✓"; } catch (_) { linkFeld.select(); kopieren.textContent = "Markiert – bitte Strg+C"; } } }, "Link kopieren");
       const datei = h("button", { class: "sekundaer", onclick: () => download(dateiName, paket.bytes, "application/octet-stream") }, "Datei speichern (.watchlog)");
-      const teilen = navigator.share ? h("button", { class: "sekundaer", onclick: () => navigator.share({ title: "Mein Watchlog-Profil", url: link }).catch(() => {}) }, "Teilen …") : null;
+      const teilen = navigator.share || istNativ() ? h("button", { class: "sekundaer", onclick: () => teileLink("Mein Watchlog-Profil", link) }, "Teilen …") : null;
       let qr = null;
       if (e.qr) { try { qr = qrBild(link); } catch (_) { qr = null; } }
-      const lokal = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+      const lokal = !istNativ() && /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
       const rat = e.link === "sicher" ? "Der Link ist kurz genug für jeden Messenger." : e.link === "meist" ? "Der Link ist lang, geht in WhatsApp/E-Mail meist, aber nicht überall. Die Datei geht immer." : "Das ist zu groß für einen Link. Schick die Datei.";
       erg.replaceChildren(...[
         h("p", null, n + (n === 1 ? " Titel" : " Titel") + " · " + paket.laenge + " Zeichen · " + (w.notizen ? "mit Notizen" : "ohne Notizen")),

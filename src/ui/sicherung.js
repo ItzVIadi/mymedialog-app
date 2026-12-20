@@ -4,7 +4,26 @@ import { zaehleStand } from "../sicherungshinweis.js";
 
 export const sicherungsName = () => "watchlog-" + new Date().toISOString().slice(0, 10) + ".json";
 
-export function download(name, inhalt, typ = "application/json") {
+// In der Android-App (Capacitor) gibt es keinen Download im Browser-Sinn: Datei in den Zwischenspeicher schreiben und das Teilen-Menue oeffnen.
+export const istNativ = () => !!(typeof window !== "undefined" && window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+// Adresse der Web-App, die in Links steht (in der App selbst ist location nur "localhost")
+export const OEFFENTLICHE_ADRESSE = "https://itzviadi.github.io/watchlog-app/";
+export const basisAdresse = () => (istNativ() ? OEFFENTLICHE_ADRESSE : location.href);
+const alsBase64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+async function nativTeilen(name, inhalt) {
+  const { Filesystem, Share } = window.Capacitor.Plugins;
+  const bin = inhalt instanceof Uint8Array;
+  await Filesystem.writeFile(bin ? { path: name, data: alsBase64(inhalt), directory: "CACHE" } : { path: name, data: String(inhalt), directory: "CACHE", encoding: "utf8" });
+  const { uri } = await Filesystem.getUri({ path: name, directory: "CACHE" });
+  await Share.share({ title: name, url: uri, dialogTitle: "Datei speichern oder senden" });
+}
+export async function teileLink(titel, link) {
+  if (istNativ()) { try { await window.Capacitor.Plugins.Share.share({ title: titel, url: link }); } catch (_) { /* abgebrochen */ } return; }
+  if (navigator.share) await navigator.share({ title: titel, url: link }).catch(() => {});
+}
+
+export async function download(name, inhalt, typ = "application/json") {
+  if (istNativ()) { try { await nativTeilen(name, inhalt); } catch (e) { if (!/cancel/i.test(String(e && (e.message || e)))) alert("Die Datei konnte nicht ausgegeben werden: " + (e && e.message || e)); } return; }
   const blob = new Blob([inhalt], { type: typ });
   const url = URL.createObjectURL(blob);
   const a = h("a", { href: url, download: name });
@@ -30,7 +49,7 @@ export async function speichereSicherung(zustand) {
       catch (e) { if (e && e.name === "AbortError") return false; /* sonst: Download als Ausweg */ }
     }
   }
-  download(name, text); merkeSicherung(zustand); return true;
+  await download(name, text); merkeSicherung(zustand); return true;
 }
 
 export function zeigeSicherung(root, ctx) {
@@ -59,8 +78,8 @@ export function zeigeSicherung(root, ctx) {
   const zeit = (iso) => { const d = new Date(iso); return isNaN(d) ? "?" : d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); };
   async function ladeAuto() {
     const liste = await bib.sicherungen();
-    auto.replaceChildren(...[h("h3", null, "Automatische Sicherungen im Browser"),
-      h("p", { class: "hinweis" }, "Vor jedem Speichern legt Watchlog den vorherigen Stand zur Seite. Es gibt immer nur diese eine Sicherung, sie wird bei jedem Speichern ersetzt. Gilt nur in diesem Browser. Eine Sicherungsdatei brauchst du trotzdem."),
+    auto.replaceChildren(...[h("h3", null, "Automatische Sicherung auf diesem Gerät"),
+      h("p", { class: "hinweis" }, "Vor jedem Speichern legt Watchlog den vorherigen Stand zur Seite. Es gibt immer nur diese eine Sicherung, sie wird bei jedem Speichern ersetzt. Gilt nur auf diesem Gerät. Eine Sicherungsdatei brauchst du trotzdem."),
       bib.sicherungsFehler ? h("p", { class: "hinweis fehler", role: "alert" }, "Die automatische Sicherung hat zuletzt nicht geklappt: " + bib.sicherungsFehler) : null,
       liste.length ? h("ul", { class: "auto-liste" }, liste.map((e) => h("li", null,
         h("span", null, "Stand vor dem letzten Speichern" + " · " + zeit(e.zeit) + " · " + e.titel + (e.titel === 1 ? " Titel" : " Titel")),
@@ -74,7 +93,7 @@ export function zeigeSicherung(root, ctx) {
   ladeAuto().catch((e) => { auto.textContent = "Sicherungen konnten nicht gelesen werden: " + e.message; });
   root.append(
     h("h2", null, "Sicherung"),
-    h("p", null, "Deine Bibliothek liegt nur in diesem Browser (" + anzahl + " Titel). Mach regelmäßig eine Sicherungsdatei und leg sie an einen sicheren Ort, z. B. in dein Cloud-Laufwerk."),
+    h("p", null, "Deine Bibliothek liegt nur auf diesem Gerät (" + anzahl + " Titel). Mach regelmäßig eine Sicherungsdatei und leg sie an einen sicheren Ort, z. B. in dein Cloud-Laufwerk."),
     h("div", { class: "zeile" },
       h("button", { class: "haupt", onclick: async () => { const ok = await speichereSicherung(bib.zustand); if (ok) { meldung.textContent = "Sicherung gespeichert (" + anzahl + " Titel)."; letzte.textContent = letzteText(); } } }, "Sicherung speichern (Datei)"),
       h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei),
@@ -82,5 +101,5 @@ export function zeigeSicherung(root, ctx) {
     h("p", { class: "hinweis" }, "Einspielen fügt nur hinzu: vorhandene Titel und Sichtungen bleiben unverändert. Auf einem neuen Gerät oder nach dem Löschen der App-Daten holt das Einspielen deine ganze Bibliothek zurück."),
     meldung, fehler,
     auto,
-    h("p", { class: "hinweis" }, ctx.dauerhaft ? "Der Browser hält die Daten dauerhaft vor (auch bei knappem Speicher)." : "Der Browser hat den Speicher nicht als dauerhaft zugesagt. Eine Sicherungsdatei ist deshalb besonders wichtig."));
+    h("p", { class: "hinweis" }, ctx.dauerhaft ? "Das Gerät hält die Daten dauerhaft vor (auch bei knappem Speicher)." : "Das Gerät hat den Speicher nicht als dauerhaft zugesagt. Eine Sicherungsdatei ist deshalb besonders wichtig."));
 }
