@@ -1,5 +1,5 @@
 import { h, leeren } from "./dom.js";
-import { ueberwacheUpdates } from "./update.js";
+import { ueberwacheUpdates, pruefeAppUpdate } from "./update.js";
 import { Bibliothek, speicherIndexedDB } from "../store.js";
 import { exportiere, importiere } from "../exportimport.js";
 import { zeigeBibliothek } from "./bibliothek.js";
@@ -121,5 +121,6 @@ async function start() {
   window.addEventListener("hashchange", route);
   route();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) ueberwacheUpdates();
+  pruefeAppUpdate();
 }
 start().catch((e) => { root.textContent = "Fehler beim Start: " + e.message; console.error(e); });
