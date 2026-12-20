@@ -217,3 +217,8 @@ a.knopf-link.klein{padding:3px 10px;font-size:13px}
 .vorschau-kopf .zurueck{margin:0}
 .hinzu-wahl{margin:0 0 12px auto;max-width:420px;padding:12px 14px;border-radius:12px;border:1px solid var(--rand);background:var(--card)}
 .hinzu-wahl .hinweis{margin:0}.hinzu-wahl .zeile{margin:8px 0;flex-wrap:nowrap}.hinzu-wahl .zeile button{flex:none;min-width:130px}
+
+.update-leiste{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;width:max-content;max-width:calc(100vw - 24px);display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--akzent);color:#0b1220;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.update-leiste button{margin:0;border:1px solid #0b1220;border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer}
+.update-leiste .haupt{background:#0b1220;color:#fff}
+.update-leiste .sekundaer{background:transparent;color:#0b1220}

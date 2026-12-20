@@ -1,4 +1,5 @@
 import { h, leeren } from "./dom.js";
+import { ueberwacheUpdates } from "./update.js";
 import { Bibliothek, speicherIndexedDB } from "../store.js";
 import { exportiere } from "../exportimport.js";
 import { zeigeBibliothek } from "./bibliothek.js";
@@ -100,6 +101,6 @@ async function start() {
   try { if (navigator.storage && navigator.storage.persist) ctx.dauerhaft = await navigator.storage.persist(); } catch (_) {}
   window.addEventListener("hashchange", route);
   route();
-  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) ueberwacheUpdates();
 }
 start().catch((e) => { root.textContent = "Fehler beim Start: " + e.message; console.error(e); });
