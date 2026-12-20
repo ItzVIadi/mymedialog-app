@@ -1,0 +1,105 @@
+import { h, leeren } from "./dom.js";
+import { Bibliothek, speicherIndexedDB } from "../store.js";
+import { exportiere } from "../exportimport.js";
+import { zeigeBibliothek } from "./bibliothek.js";
+import { zeigeHinzufuegen } from "./hinzufuegen.js";
+import { zeigeVorschau } from "./vorschau.js";
+import { zeigeProfil } from "./profil.js";
+import { zeigeEigenenTitel } from "./eigener-titel.js";
+import { zeigeKategorien } from "./kategorien.js";
+import { zeigeSicherung, download, sicherungsName } from "./sicherung.js";
+import { zeigeTeilen, zeigeEinstellungen } from "./teilen.js";
+import { zeigeEmpfangen, zeigeProfile, zeigeFremdesProfil } from "./profile.js";
+import { paketAusHash } from "../teilen.js";
+
+const root = document.getElementById("app");
+const kopf = document.querySelector(".kopf");
+
+async function ladeSchluessel() {
+  try { const m = await import("../../config.local.js"); return { tmdb: m.TMDB_KEY || "", rawg: m.RAWG_KEY || "" }; } catch (_) { return { tmdb: "", rawg: "" }; }
+}
+
+const sichererName = (x) => { try { return decodeURIComponent(x); } catch (_) { return x; } };
+
+async function start() {
+  const adapter = speicherIndexedDB();
+  const bib = await Bibliothek.laden(adapter);
+  const schluessel = await ladeSchluessel();
+  const tmdbKey = schluessel.tmdb, rawgKey = schluessel.rawg;
+  const status = h("span", { class: "status", "aria-live": "polite" });
+  const alarm = h("div", { class: "alarm", role: "alert", hidden: true });
+  document.body.insertBefore(alarm, document.getElementById("app"));
+  if (bib.warnung) { alarm.hidden = false; alarm.textContent = bib.warnung; }
+  const ctx = { bib, adapter, tmdbKey, rawgKey, beimSchliessen: new Set(), speichern: async () => { try { await bib.speichern(); alarm.hidden = true; } catch (e) { alarm.hidden = false; alarm.textContent = "Speichern ist fehlgeschlagen (" + e.message + "). Bitte jetzt „Jetzt sichern“ nutzen, damit nichts verloren geht."; throw e; } }, gehe: (hash) => { location.hash = hash; }, neu: () => route() };
+
+  let statusText = "";
+  bib.beiStatus = (s) => { statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
+
+  // Kopfzeile: Logo und Name in der Mitte, links der Knopf fuer die Seitenleiste, rechts Speicherstatus und Name.
+  const EINTRAEGE = [["#/", "📚", "Bibliothek"], ["#/neu", "➕", "Hinzufügen"], ["#/kategorien", "🏷️", "Kategorien"], ["#/teilen", "🔗", "Teilen"], ["#/profile", "👥", "Profile"], ["#/sicherung", "💾", "Sicherung"], ["#/einstellungen", "⚙️", "Einstellungen"]];
+  const seitenleiste = h("nav", { class: "seitenleiste", "aria-label": "Hauptmenü" });
+  const abdeckung = h("div", { class: "abdeckung", hidden: true });
+  const setzeLeiste = (auf) => { seitenleiste.classList.toggle("offen", auf); abdeckung.hidden = !auf; menueKnopf.setAttribute("aria-expanded", String(auf)); };
+  const menueKnopf = h("button", { type: "button", class: "menue-knopf", "aria-label": "Menü ein- oder ausklappen", "aria-expanded": "false", onclick: () => setzeLeiste(!seitenleiste.classList.contains("offen")) }, "☰");
+  abdeckung.addEventListener("click", () => setzeLeiste(false));
+  const mitMausNav = () => matchMedia("(hover: hover) and (min-width: 700px)").matches;
+  seitenleiste.addEventListener("mouseenter", () => { if (mitMausNav()) setzeLeiste(true); });
+  seitenleiste.addEventListener("mouseleave", () => { if (mitMausNav()) setzeLeiste(false); });
+  seitenleiste.addEventListener("click", (e) => { if (e.target.closest("a")) setzeLeiste(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setzeLeiste(false); });
+  document.body.insertBefore(abdeckung, kopf);
+  document.body.insertBefore(seitenleiste, kopf);
+  function navigation() {
+    const aktiv = "#/" + (location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] || "");
+    const gefunden = EINTRAEGE.find(([ziel]) => ziel === (aktiv === "#/vorschau" || aktiv === "#/eigen" ? "#/neu" : aktiv)) || (aktiv.startsWith("#/titel") ? EINTRAEGE[0] : null);
+    const hat = !!bib.zustand.name;
+    document.body.classList.toggle("ohne-menue", !hat);
+    leeren(seitenleiste);
+    if (hat) seitenleiste.append(...EINTRAEGE.map(([ziel, symbol, name]) => h("a", { href: ziel, class: gefunden && gefunden[0] === ziel ? "aktiv" : "", "aria-current": gefunden && gefunden[0] === ziel ? "page" : false, title: name }, h("span", { class: "symbol", "aria-hidden": "true" }, symbol), h("span", { class: "text" }, name))));
+    leeren(kopf);
+    kopf.append(hat ? menueKnopf : h("span", { class: "menue-platz" }),
+      h("a", { class: "marke", href: "#/", "aria-label": "Watchlog, zur Bibliothek" }, h("img", { src: "icons/logo.svg", alt: "", width: 32, height: 32 }), h("h1", null, "Watchlog")),
+      h("div", { class: "kopf-rechts" }, hat ? status : null, hat ? h("span", { class: "name" }, bib.zustand.name) : null));
+  }
+
+  function zeigeNamensfrage() {
+    leeren(root);
+    const feld = h("input", { type: "text", placeholder: "Dein Name", "aria-label": "Dein Name", maxlength: 40, autofocus: true });
+    const ok = async () => { if (!feld.value.trim()) return; bib.setzeName(feld.value); await bib.speichern(); route(); };
+    feld.addEventListener("keydown", (e) => { if (e.key === "Enter") ok(); });
+    root.append(h("h2", null, "Willkommen bei Watchlog"), h("p", null, "Wie heißt du? Der Name erscheint später, wenn du dein Profil teilst."), feld, h("button", { class: "haupt", onclick: ok }, "Los geht’s"));
+    feld.focus();
+  }
+
+  function route() {
+    for (const f of ctx.beimSchliessen) { try { f(); } catch (_) {} } // offene Entwuerfe vor dem Wechsel sichern
+    ctx.beimSchliessen.clear();
+    navigation();
+    leeren(root);
+    if (!bib.zustand.name) return zeigeNamensfrage();
+    const empfangen = paketAusHash(location.hash);
+    if (empfangen) return zeigeEmpfangen(root, ctx, empfangen);
+    const [pfad, abfrage] = location.hash.replace(/^#/, "").split("?");
+    const teile = (pfad || "/").split("/").filter(Boolean);
+    if (teile[0] === "neu") zeigeHinzufuegen(root, ctx);
+    else if (teile[0] === "vorschau") zeigeVorschau(root, ctx);
+    else if (teile[0] === "eigen") zeigeEigenenTitel(root, ctx, new URLSearchParams(abfrage || "").get("name") || "");
+    else if (teile[0] === "kategorien") zeigeKategorien(root, ctx);
+    else if (teile[0] === "sicherung") zeigeSicherung(root, ctx);
+    else if (teile[0] === "teilen") zeigeTeilen(root, ctx);
+    else if (teile[0] === "profile") zeigeProfile(root, ctx);
+    else if (teile[0] === "profil" && teile[1]) zeigeFremdesProfil(root, ctx, sichererName(teile[1]));
+    else if (teile[0] === "einstellungen") zeigeEinstellungen(root, ctx);
+    else if (teile[0] === "titel" && teile[1]) zeigeProfil(root, ctx, sichererName(teile[1]), /vorhanden=1/.test(abfrage || ""), new URLSearchParams(abfrage || "").get("aktion"));
+    else zeigeBibliothek(root, ctx);
+  }
+  // Beim Schliessen/Wechseln des Tabs: Entwuerfe sofort sichern, Bibliothek nochmal schreiben, dauerhaften Speicher anfordern
+  const flush = () => { for (const f of ctx.beimSchliessen) { try { f(); } catch (_) {} } bib.speichernWennNoetig().catch(() => {}); };
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+  try { if (navigator.storage && navigator.storage.persist) ctx.dauerhaft = await navigator.storage.persist(); } catch (_) {}
+  window.addEventListener("hashchange", route);
+  route();
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+start().catch((e) => { root.textContent = "Fehler beim Start: " + e.message; console.error(e); });

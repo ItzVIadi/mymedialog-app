@@ -1,0 +1,86 @@
+import { dekodiere, vonBase64url } from "./paket.js";
+
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+const KAPUTT = () => new Error("Sicherung ist beschädigt");
+const istText = (x) => typeof x === "string";
+const textListe = (x) => { if (!Array.isArray(x) || !x.every(istText)) throw KAPUTT(); return x.slice(); };
+const bildOk = (b) => (istText(b) && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b) || /^https:\/\//.test(b)) ? b : null);
+
+// Prueft und bereinigt einen Titel aus einer fremden Datei; unbekannte Felder werden verworfen.
+function pruefeTitel(schluessel, t) {
+  if (!t || typeof t !== "object" || Array.isArray(t)) throw KAPUTT();
+  if (t.id !== schluessel || !istText(t.id)) throw KAPUTT();
+  if (!istText(t.titel) || !t.titel.trim() || t.titel.length > 500) throw KAPUTT();
+  if (!istText(t.art) || !/^[a-z0-9-]{1,30}$/.test(t.art)) throw KAPUTT();
+  if (!Array.isArray(t.sichtungen)) throw KAPUTT();
+  if (t.jahr !== null && t.jahr !== undefined && !istText(t.jahr) && typeof t.jahr !== "number") throw KAPUTT();
+  const sichtungen = t.sichtungen.map((x) => {
+    if (!x || typeof x !== "object" || !istText(x.id) || !x.punkte || typeof x.punkte !== "object" || Array.isArray(x.punkte)) throw KAPUTT();
+    const punkte = {};
+    for (const [k, v] of Object.entries(x.punkte)) { if (!Number.isInteger(v) || v < 0 || v > 10) throw KAPUTT(); punkte[k] = v; }
+    for (const f of ["name", "ton", "untertitel", "notiz", "datum"]) if (x[f] !== undefined && !istText(x[f])) throw KAPUTT();
+    return { id: x.id, name: x.name || "", ton: x.ton || "", untertitel: x.untertitel || "", punkte, notiz: x.notiz || "", datum: x.datum || "" };
+  });
+  return {
+    id: t.id, quelle: istText(t.quelle) ? t.quelle : "eigen", quelleId: t.quelleId === undefined ? t.id : String(t.quelleId),
+    titel: t.titel, titelAlt: textListe(t.titelAlt || []), jahr: t.jahr ?? null, art: t.art, bild: bildOk(t.bild),
+    genres: textListe(t.genres || []), eigeneGenres: textListe(t.eigeneGenres || []), sprachen: textListe(t.sprachen || []),
+    sichtungen, ...(t.geplant === true ? { geplant: true } : {}), hinzugefuegt: istText(t.hinzugefuegt) ? t.hinzugefuegt : undefined,
+  };
+}
+
+export function exportiere(zustand) {
+  return JSON.stringify({ format: "watchlog", version: 1, exportiertAm: new Date().toISOString(), zustand }, null, 1);
+}
+
+// Fuegt Titel, Sichtungen, Kategorien und Arten aus `z` in `neu` ein (nur Fehlendes; Vorhandenes bleibt). Prueft `z` vorher vollstaendig.
+export function ergaenzeAus(neu, z) {
+  if (!z || typeof z.titel !== "object" || z.titel === null || Array.isArray(z.titel)) throw new Error("Sicherung ist beschädigt");
+  const geprueft = Object.entries(z.titel).map(([id, roh]) => [id, pruefeTitel(id, roh)]); // erst alles pruefen, dann aendern
+  let hinzugefuegt = 0, uebersprungen = 0;
+  // Auf einem neuen Geraet (noch leere Bibliothek) die Profil-ID der Sicherung uebernehmen, damit Freunde dich wiedererkennen
+  if (!Object.keys(neu.titel).length && /^[0-9a-f]{16}$/.test(z.profilId || "")) neu.profilId = z.profilId;
+  for (const [id, t] of geprueft) {
+    if (t.hinzugefuegt === undefined) delete t.hinzugefuegt;
+    if (!Object.hasOwn(neu.titel, id)) { Object.defineProperty(neu.titel, id, { value: t, enumerable: true, writable: true, configurable: true }); hinzugefuegt++; continue; }
+    const da = neu.titel[id];
+    const ids = new Set(da.sichtungen.map((s) => s.id));
+    let ergaenzt = 0;
+    for (const s of t.sichtungen) if (!ids.has(s.id)) { da.sichtungen.push(s); ergaenzt++; }
+    if (ergaenzt) hinzugefuegt++; else uebersprungen++;
+  }
+  if (Array.isArray(z.kategorien)) {
+    const ids = new Set(neu.kategorien.map((c) => c.id));
+    for (const c of z.kategorien) if (c && c.id && !ids.has(c.id)) neu.kategorien.push(clone(c));
+  }
+  if (Array.isArray(z.arten)) {
+    neu.arten = neu.arten || [];
+    const ids = new Set(neu.arten.map((a) => a.id));
+    for (const a of z.arten) if (a && a.id && a.name && !ids.has(a.id)) neu.arten.push({ id: a.id, name: a.name, plural: a.plural || a.name });
+  }
+  if (z.fremde !== undefined) {
+    if (!z.fremde || typeof z.fremde !== "object" || Array.isArray(z.fremde)) throw KAPUTT();
+    neu.fremde = neu.fremde || {};
+    for (const [id, e] of Object.entries(z.fremde)) {
+      if (!/^[0-9a-f]{16}$/.test(id) || !e || typeof e.paket !== "string" || e.paket.length > 40e6) throw KAPUTT();
+      let p; try { p = dekodiere(vonBase64url(e.paket)); } catch (_) { throw KAPUTT(); }
+      if (p.profilId !== id) throw KAPUTT();
+      if (id === neu.profilId || Object.hasOwn(neu.fremde, id) || Object.keys(neu.fremde).length >= 20) continue;
+      neu.fremde[id] = { name: p.name || "Ohne Namen", importiertAm: istText(e.importiertAm) ? e.importiertAm : "", titelAnzahl: Object.keys(p.titel).length, paket: e.paket };
+      hinzugefuegt++;
+    }
+  }
+  if (!neu.name && z.name) neu.name = z.name;
+  return { hinzugefuegt, uebersprungen };
+}
+
+export function importiere(text, aktuell) {
+  let o;
+  try { o = JSON.parse(text); } catch (_) { throw new Error("Datei ist keine gültige Watchlog-Sicherung"); }
+  if (!o || o.format !== "watchlog") throw new Error("Das ist keine Watchlog-Sicherung");
+  if (o.version !== 1) throw new Error("Unbekannte Version " + o.version + " (diese App kennt Version 1)");
+  const neu = clone(aktuell);
+  const r = ergaenzeAus(neu, o.zustand);
+  return { zustand: neu, hinzugefuegt: r.hinzugefuegt, uebersprungen: r.uebersprungen };
+}

@@ -1,0 +1,2 @@
+qrcode-generator 2.0.4 (Kazuhiko Arase), MIT-Lizenz, unveraenderte Datei dist/qrcode.mjs aus dem npm-Paket "qrcode-generator". Durchgesehen am 2026-12-21: kein Netzwerk, kein eval, kein DOM-Zugriff.
+jsQR 1.4.0 (Cosmo Wolfe), Apache-2.0-Lizenz (siehe jsQR-LICENSE.txt), unveraenderte Datei dist/jsQR.js aus dem npm-Paket "jsqr". Liest QR-Codes aus Kamerabildern. Durchgesehen am 2026-12-21: kein Netzwerk, kein eval, kein Speicherzugriff; setzt nur self.jsQR.

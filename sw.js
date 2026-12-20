@@ -1,0 +1,23 @@
+// Service Worker: macht die App offlinefähig. Cacht NUR eigene Dateien (gleiche Herkunft),
+// nie Antworten von AniList/TVmaze/TMDB und nie config.local.js (Schlüssel).
+const CACHE = "watchlog-v21";
+const KERN = ["./", "index.html", "styles.css", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/logo.svg",
+  "src/ui/app.js", "src/ui/dom.js", "src/ui/bibliothek.js", "src/ui/hinzufuegen.js", "src/ui/profil.js", "src/ui/eigener-titel.js", "src/ui/kategorien.js",
+  "src/ui/sicherung.js", "src/ui/bildwahl.js", "src/ui/entwurf-ui.js", "src/ui/sprache.js", "src/ui/teilen.js", "src/ui/profile.js", "src/paket.js", "src/teilen.js", "src/abgleich.js", "src/qr.js", "src/qrlesen.js", "src/ui/scanner.js", "src/ui/vorschau.js", "src/vendor/jsQR.js", "src/vendor/qrcode.mjs",
+  "src/store.js", "src/model.js", "src/categories.js", "src/arten.js", "src/sortierung.js", "src/genres.js", "src/exportimport.js", "src/eigen.js",
+  "src/bild.js", "src/entwurf.js", "src/sources/suche.js", "src/sources/gemeinsam.js", "src/sources/anilist.js", "src/sources/tvmaze.js", "src/sources/tmdb.js", "src/sources/openlibrary.js", "src/sources/spiele.js", "src/sources/rawg.js"];
+
+self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(KERN)).then(() => self.skipWaiting())); });
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== self.location.origin || url.pathname.endsWith("/config.local.js")) return;
+  // Netzwerk zuerst (immer aktuell), bei Ausfall aus dem Cache
+  e.respondWith(fetch(req).then((res) => {
+    if (res.ok) { const kopie = res.clone(); caches.open(CACHE).then((c) => c.put(req, kopie)); }
+    return res;
+  }).catch(() => caches.match(req).then((r) => r || (req.mode === "navigate" ? caches.match("index.html") : Response.error()))));
+});

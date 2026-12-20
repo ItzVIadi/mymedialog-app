@@ -1,0 +1,105 @@
+import { h, info } from "./dom.js";
+import { erzeugePaket } from "../paket.js";
+import { auswahlIds, empfehlung, linkAus } from "../teilen.js";
+import { download } from "./sicherung.js";
+import { artName } from "../arten.js";
+import { SORTIERUNGEN } from "../sortierung.js";
+import { qrMatrix } from "../qr.js";
+
+// QR-Code als SVG (immer schwarz auf weiss mit Ruhezone, damit er auch im dunklen Design lesbar bleibt).
+function qrBild(text) {
+  const m = qrMatrix(text), n = m.length, r = 4;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("xmlns", NS); svg.setAttribute("viewBox", "0 0 " + (n + 2 * r) + " " + (n + 2 * r)); svg.setAttribute("shape-rendering", "crispEdges");
+  svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "QR-Code zum Scannen mit der Handykamera"); svg.setAttribute("class", "qr");
+  const bg = document.createElementNS(NS, "rect"); bg.setAttribute("width", n + 2 * r); bg.setAttribute("height", n + 2 * r); bg.setAttribute("fill", "#fff"); svg.append(bg);
+  let d = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y][x]) d += "M" + (x + r) + " " + (y + r) + "h1v1h-1z";
+  const pfad = document.createElementNS(NS, "path"); pfad.setAttribute("d", d); pfad.setAttribute("fill", "#000"); svg.append(pfad);
+  return svg;
+}
+
+export function zeigeTeilen(root, ctx) {
+  const { bib } = ctx;
+  const w = { modus: "alles", art: (bib.zustand.arten[0] || {}).id, anzahl: 20, notizen: bib.zustand.einstellungen.notizenTeilen };
+  const erg = h("div", { class: "teilen-ergebnis", "aria-live": "polite" });
+  const fehler = h("p", { class: "hinweis fehler", role: "alert" });
+  let lauf = 0;
+
+  const modus = h("select", { "aria-label": "Was teilen?", onchange: () => { w.modus = modus.value; zeigeFelder(); aktualisiere(); } },
+    h("option", { value: "alles" }, "Meine ganze Bibliothek"), h("option", { value: "beste" }, "Meine besten Titel"), h("option", { value: "art" }, "Nur eine Art"));
+  const anzahl = h("input", { type: "number", min: 1, max: 5000, value: 20, "aria-label": "Wie viele beste Titel", oninput: () => { w.anzahl = anzahl.value; aktualisiere(); } });
+  const art = h("select", { "aria-label": "Welche Art", onchange: () => { w.art = art.value; aktualisiere(); } }, bib.zustand.arten.map((a) => h("option", { value: a.id }, a.plural || a.name)));
+  const notizen = h("input", { type: "checkbox", checked: w.notizen, onchange: () => { w.notizen = notizen.checked; aktualisiere(); } });
+  const zeile = h("div", { class: "zeile" });
+  function zeigeFelder() { zeile.replaceChildren(...[modus, w.modus === "beste" ? h("label", null, "Anzahl ", anzahl) : null, w.modus === "art" ? art : null].filter(Boolean)); }
+
+  async function aktualisiere() {
+    const mein = ++lauf; fehler.textContent = "";
+    try {
+      await bib.speichernWennNoetig().catch(() => {}); // Profil-ID festschreiben
+      const ids = auswahlIds(bib.zustand, w);
+      const n = ids === null ? Object.keys(bib.zustand.titel).length : ids.length;
+      if (!n) { erg.replaceChildren(h("p", { class: "hinweis" }, "Hier gibt es noch nichts zu teilen. Lege zuerst Titel an und bewerte sie.")); return; }
+      const paket = await erzeugePaket(bib.zustand, { notizen: w.notizen, ids: ids || undefined });
+      if (mein !== lauf) return; // veraltete Berechnung
+      const e = empfehlung(paket.laenge);
+      const link = linkAus(location.href, paket.text);
+      const dateiName = "watchlog-" + (bib.zustand.name || "profil").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + ".watchlog";
+      const linkFeld = h("input", { type: "text", readonly: true, value: link, "aria-label": "Link zum Teilen" });
+      const kopieren = h("button", { class: "haupt", disabled: e.link === "nein", onclick: async () => { try { await navigator.clipboard.writeText(link); kopieren.textContent = "Kopiert ✓"; } catch (_) { linkFeld.select(); kopieren.textContent = "Markiert – bitte Strg+C"; } } }, "Link kopieren");
+      const datei = h("button", { class: "sekundaer", onclick: () => download(dateiName, paket.bytes, "application/octet-stream") }, "Datei speichern (.watchlog)");
+      const teilen = navigator.share ? h("button", { class: "sekundaer", onclick: () => navigator.share({ title: "Mein Watchlog-Profil", url: link }).catch(() => {}) }, "Teilen …") : null;
+      let qr = null;
+      if (e.qr) { try { qr = qrBild(link); } catch (_) { qr = null; } }
+      const lokal = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+      const rat = e.link === "sicher" ? "Der Link ist kurz genug für jeden Messenger." : e.link === "meist" ? "Der Link ist lang, geht in WhatsApp/E-Mail meist, aber nicht überall. Die Datei geht immer." : "Das ist zu groß für einen Link. Schick die Datei.";
+      erg.replaceChildren(...[
+        h("p", null, n + (n === 1 ? " Titel" : " Titel") + " · " + paket.laenge + " Zeichen · " + (w.notizen ? "mit Notizen" : "ohne Notizen")),
+        h("p", { class: "hinweis" }, rat),
+        e.link === "nein" ? null : linkFeld,
+        h("div", { class: "zeile" }, kopieren, datei, teilen),
+        lokal ? h("p", { class: "hinweis fehler" }, "Hinweis: Die App läuft gerade nur auf diesem Rechner. Link und QR-Code funktionieren erst auf einem anderen Gerät, wenn die App im Netz veröffentlicht ist. Die Datei funktioniert schon jetzt.") : null,
+        qr ? h("section", { class: "qr-block" }, h("h3", null, "QR-Code ", info("Die andere Person hält ihre Handykamera auf den Code und tippt auf den Link, der erscheint. Danach öffnet sich Watchlog mit deinem Profil. Das geht nur bei kleinen und mittleren Profilen; bei großen nimm Link oder Datei.")), qr,
+          h("div", { class: "zeile" }, h("button", { class: "sekundaer", onclick: () => download("watchlog-qr.svg", new XMLSerializer().serializeToString(qr), "image/svg+xml") }, "QR-Bild speichern"))) : h("p", { class: "hinweis" }, "Für einen QR-Code ist dieses Profil zu groß. Wähle weniger Titel (z. B. „Meine besten Titel“) oder nimm Link oder Datei."),
+      ].filter(Boolean));
+    } catch (err) { if (mein === lauf) { erg.replaceChildren(); fehler.textContent = "Konnte das Paket nicht erstellen: " + err.message; } }
+  }
+
+  zeigeFelder();
+  root.append(h("h2", null, "Teilen ", info("Dein Profil wird in einen Text (Link) oder eine Datei verpackt. Wer ihn öffnet, bekommt eine Kopie deines Stands von jetzt, mit nichts anderem als dem, was du gewählt hast. Später neu teilen heißt: Die Person öffnet den neuen Link und ersetzt die alte Kopie. Titel auf „Noch anschauen“ werden nie mitgeschickt.")),
+    h("p", null, "Schick dein Profil an jemanden. Die Person öffnet es in ihrer Watchlog-App und sieht deine Bewertungen neben ihren eigenen. Dein Profil geht nur an die, denen du den Link oder die Datei gibst."),
+    zeile, h("label", { class: "haken" }, notizen, " Notizen mitschicken ", info("Deine Notizen zu jeder Sichtung gehen mit, wenn das Häkchen gesetzt ist. Ohne Häkchen sieht die andere Person nur deine Punkte.")),
+    h("p", { class: "hinweis" }, "Die Voreinstellung für Notizen änderst du unter „Einstellungen“."), erg, fehler);
+  aktualisiere();
+}
+
+export function zeigeEinstellungen(root, ctx) {
+  const { bib } = ctx;
+  const e = bib.zustand.einstellungen;
+  const meld = h("p", { class: "hinweis", "aria-live": "polite" });
+  const sichere = async () => { try { await ctx.speichern(); meld.textContent = "Gespeichert ✓"; } catch (_) { meld.textContent = ""; } };
+  const haken = (feld, text, erklaerung) => { const i = h("input", { type: "checkbox", checked: e[feld], onchange: () => { e[feld] = i.checked; sichere(); } }); return h("label", { class: "haken" }, i, " " + text + " ", info(erklaerung)); };
+
+  const name = h("input", { type: "text", maxlength: 40, value: bib.zustand.name || "", "aria-label": "Dein Name" });
+  const nameOk = h("button", { class: "sekundaer", onclick: async () => { if (!name.value.trim()) { meld.textContent = "Der Name darf nicht leer sein."; return; } bib.setzeName(name.value); await sichere(); ctx.neu(); } }, "Name speichern");
+  const sortierung = h("select", { "aria-label": "Sortierung beim Öffnen", onchange: () => { e.sortierung = sortierung.value; sichere(); } },
+    [["zuletzt", "Zuletzt benutzte"], ...SORTIERUNGEN].map(([k, n]) => h("option", { value: k, selected: e.sortierung === k }, n)));
+  const ton = h("input", { type: "text", maxlength: 40, value: e.standardTon, placeholder: "z. B. Deutsch", "aria-label": "Standard-Ton-Sprache" });
+  const tonOk = h("button", { class: "sekundaer", onclick: () => { e.standardTon = ton.value.trim().slice(0, 40); sichere(); } }, "Speichern");
+
+  root.append(h("h2", null, "Einstellungen"),
+    h("section", { class: "einst" }, h("h3", null, "Profil"),
+      h("label", null, "Dein Name ", info("Dieser Name steht in der Kopfzeile und erscheint bei anderen, wenn du dein Profil teilst. Wer ein früher geteiltes Profil schon hat, sieht den neuen Namen erst nach einem neuen Teilen."), name), h("div", { class: "zeile" }, nameOk)),
+    h("section", { class: "einst" }, h("h3", null, "Bibliothek"),
+      h("label", null, "Sortierung beim Öffnen ", info("„Zuletzt benutzte“ merkt sich, was du zuletzt in der Bibliothek gewählt hast. Eine feste Wahl hier gilt jedes Mal beim Öffnen."), sortierung),
+      haken("hoverMenue", "Schnellmenü öffnet beim Darüberfahren mit der Maus", "Am PC öffnet sich das Menü einer Kachel schon, wenn du mit der Maus darüberfährst. Ohne Haken öffnet es sich nur per Klick. Am Handy gilt immer Tippen.")),
+    h("section", { class: "einst" }, h("h3", null, "Bewerten"),
+      h("label", null, "Standard-Ton-Sprache ", info("Wird bei einer neuen Sichtung vorausgefüllt, wenn der Titel keine eigene Sprache mitbringt. Du kannst sie bei jeder Sichtung ändern."), ton), h("div", { class: "zeile" }, tonOk)),
+    h("section", { class: "einst" }, h("h3", null, "Teilen"),
+      haken("notizenTeilen", "Beim Teilen standardmäßig meine Notizen mitschicken", "Beim Erstellen eines Pakets kannst du das für dieses eine Paket trotzdem ändern. Titel auf „Noch anschauen“ werden nie geteilt.")),
+    h("section", { class: "einst" }, h("h3", null, "Daten"),
+      h("p", { class: "hinweis" }, "Deine Daten liegen nur in diesem Browser auf diesem Gerät" + (ctx.dauerhaft ? " (der Browser hat sie als dauerhaft markiert)." : ".") + " Sichere sie regelmäßig als Datei."),
+      h("div", { class: "zeile" }, h("a", { class: "knopf-link", href: "#/sicherung" }, "Zur Sicherung"))), meld);
+}
