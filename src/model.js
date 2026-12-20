@@ -27,10 +27,34 @@ export function setPunkt(sichtung, kategorieId, wert) {
   sichtung.punkte[kategorieId] = wert;
 }
 
-export function durchschnitt(sichtung) {
-  const v = Object.values(sichtung.punkte || {});
-  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+const mittel = (liste) => (liste.length ? liste.reduce((a, b) => a + b, 0) / liste.length : null);
+export const punkteMittel = (punkte) => mittel(Object.values(punkte || {}));
+
+export const folgenMittel = (staffel) => mittel((staffel.folgen || []).map((f) => punkteMittel(f.punkte)).filter((x) => x !== null));
+
+// Staffel: ihre eigene Bewertung und das Mittel ihrer Folgen zaehlen gleich viel (null, wenn nichts bewertet ist).
+export function staffelWert(staffel) {
+  const teile = [punkteMittel(staffel.punkte), folgenMittel(staffel)].filter((x) => x !== null);
+  return mittel(teile);
 }
+
+// Sichtung: der Gesamteindruck (eigene Kategorien) und jede bewertete Staffel zaehlen je gleich viel.
+export function durchschnitt(sichtung) {
+  const teile = [punkteMittel(sichtung.punkte), ...(sichtung.staffeln || []).map(staffelWert)].filter((x) => x !== null);
+  return mittel(teile);
+}
+
+export function staffelFinden(sichtung, nr, anlegen, name) {
+  let st = (sichtung.staffeln || []).find((x) => x.nr === nr) || null;
+  if (!st && anlegen) { st = { id: zufallsId(), nr, name: name || "", punkte: {}, folgen: [] }; (sichtung.staffeln = sichtung.staffeln || []).push(st); sichtung.staffeln.sort((a, b) => a.nr - b.nr); }
+  return st;
+}
+export function folgeFinden(staffel, nr, anlegen, name) {
+  let f = staffel.folgen.find((x) => x.nr === nr) || null;
+  if (!f && anlegen) { f = { id: zufallsId(), nr, name: name || "", punkte: {} }; staffel.folgen.push(f); staffel.folgen.sort((a, b) => a.nr - b.nr); }
+  return f;
+}
+export function staffelEntfernen(sichtung, staffel) { sichtung.staffeln = (sichtung.staffeln || []).filter((x) => x !== staffel); }
 
 // "Noch anschauen": Titel, den man erst spaeter sehen will. Nur ein Merker, keine Wertung; eine Sichtung hebt ihn auf.
 export const istGeplant = (t) => t.geplant === true;

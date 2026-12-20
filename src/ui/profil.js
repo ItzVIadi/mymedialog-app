@@ -7,6 +7,7 @@ import { bildWahl } from "./bildwahl.js";
 import { entwurfAnbinden } from "./entwurf-ui.js";
 import { diktatMoeglich, startDiktat, textEinfuegen } from "./sprache.js";
 import { findeEntwurf } from "../entwurf.js";
+import { staffelBlock } from "./staffeln.js";
 import { vergleiche } from "../abgleich.js";
 import { normalisiereGenres, alleGenres, eigenesGenreHinzufuegen, eigenesGenreEntfernen } from "../genres.js";
 
@@ -158,9 +159,10 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
       if (st.was === s.id) { liste.append(sichtungsFormular(ctx, t, s, () => { st.was = null; ctx.neu(); })); continue; }
       const d = durchschnitt(s);
       liste.append(h("article", { class: "sichtung" },
-        h("header", null, h("strong", null, [s.name || null, s.ton || "Sprache offen", s.untertitel ? "Untertitel: " + s.untertitel : null].filter(Boolean).join(" · ")), h("span", { class: "wertung", title: "Mittelwert aus " + Object.keys(s.punkte).length + " Kategorien" }, d !== null ? "★ " + formatWertung(d) + " (" + Object.keys(s.punkte).length + ")" : "unbewertet"), h("span", { class: "alt" }, s.datum)),
+        h("header", null, h("strong", null, [s.name || null, s.ton || "Sprache offen", s.untertitel ? "Untertitel: " + s.untertitel : null].filter(Boolean).join(" · ")), h("span", { class: "wertung", title: "Mittelwert aus " + Object.keys(s.punkte).length + " Kategorien" + ((s.staffeln || []).length ? " und " + s.staffeln.length + (s.staffeln.length === 1 ? " Staffel" : " Staffeln") : "") }, d !== null ? "★ " + formatWertung(d) + (Object.keys(s.punkte).length ? " (" + Object.keys(s.punkte).length + ")" : "") : "unbewertet"), h("span", { class: "alt" }, s.datum)),
         Object.keys(s.punkte).length ? h("ul", { class: "punkte-liste" }, Object.entries(s.punkte).map(([k, w]) => h("li", null, kategorieName(bib, k) + ": " + w + "/10"))) : null,
         s.notiz ? h("p", { class: "notiz" }, s.notiz) : null,
+        t.art === "serie" || t.art === "anime" ? staffelBlock(ctx, t, s) : null,
         h("div", { class: "zeile" },
           h("button", { class: "sekundaer", onclick: () => { st.was = s.id; ctx.neu(); } }, "Bearbeiten"),
           h("button", { class: "link", onclick: async () => { if (confirm("Diese Sichtung löschen?")) { t.sichtungen = t.sichtungen.filter((x) => x !== s); await ctx.speichern(); ctx.neu(); } } }, "Löschen"))));

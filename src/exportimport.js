@@ -7,6 +7,29 @@ const istText = (x) => typeof x === "string";
 const textListe = (x) => { if (!Array.isArray(x) || !x.every(istText)) throw KAPUTT(); return x.slice(); };
 const bildOk = (b) => (istText(b) && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b) || /^https:\/\//.test(b)) ? b : null);
 
+// Staffeln und Folgen einer Sichtung (optional): Nummern und Punkte werden streng geprueft.
+const nrOk = (n) => Number.isInteger(n) && n >= 0 && n <= 10000;
+function punkteOk(p) {
+  if (!p || typeof p !== "object" || Array.isArray(p)) throw KAPUTT();
+  const r = {};
+  for (const [k, v] of Object.entries(p)) { if (!Number.isInteger(v) || v < 0 || v > 10) throw KAPUTT(); r[k] = v; }
+  return r;
+}
+function pruefeStaffeln(liste) {
+  if (liste === undefined) return [];
+  if (!Array.isArray(liste) || liste.length > 500) throw KAPUTT();
+  return liste.map((s) => {
+    if (!s || typeof s !== "object" || !istText(s.id) || !nrOk(s.nr) || !Array.isArray(s.folgen) || s.folgen.length > 5000) throw KAPUTT();
+    if (s.name !== undefined && (!istText(s.name) || s.name.length > 200)) throw KAPUTT();
+    const folgen = s.folgen.map((f) => {
+      if (!f || typeof f !== "object" || !istText(f.id) || !nrOk(f.nr)) throw KAPUTT();
+      if (f.name !== undefined && (!istText(f.name) || f.name.length > 200)) throw KAPUTT();
+      return { id: f.id, nr: f.nr, name: f.name || "", punkte: punkteOk(f.punkte) };
+    });
+    return { id: s.id, nr: s.nr, name: s.name || "", punkte: punkteOk(s.punkte), folgen };
+  });
+}
+
 // Prueft und bereinigt einen Titel aus einer fremden Datei; unbekannte Felder werden verworfen.
 function pruefeTitel(schluessel, t) {
   if (!t || typeof t !== "object" || Array.isArray(t)) throw KAPUTT();
@@ -20,7 +43,8 @@ function pruefeTitel(schluessel, t) {
     const punkte = {};
     for (const [k, v] of Object.entries(x.punkte)) { if (!Number.isInteger(v) || v < 0 || v > 10) throw KAPUTT(); punkte[k] = v; }
     for (const f of ["name", "ton", "untertitel", "notiz", "datum"]) if (x[f] !== undefined && !istText(x[f])) throw KAPUTT();
-    return { id: x.id, name: x.name || "", ton: x.ton || "", untertitel: x.untertitel || "", punkte, notiz: x.notiz || "", datum: x.datum || "" };
+    const staffeln = pruefeStaffeln(x.staffeln);
+    return { id: x.id, name: x.name || "", ton: x.ton || "", untertitel: x.untertitel || "", punkte, notiz: x.notiz || "", datum: x.datum || "", ...(staffeln.length ? { staffeln } : {}) };
   });
   return {
     id: t.id, quelle: istText(t.quelle) ? t.quelle : "eigen", quelleId: t.quelleId === undefined ? t.id : String(t.quelleId),

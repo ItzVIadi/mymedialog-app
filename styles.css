@@ -11,7 +11,7 @@ body{margin:0;font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(
 .name{color:var(--leise);font-size:14px}
 #app{padding:16px;max-width:960px;margin:auto}
 h2{margin:8px 0 12px}
-input[type=search],input[type=text]{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--rand);background:var(--card);color:var(--text);font-size:16px}
+input[type=search],input[type=text],input[type=number]{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--rand);background:var(--card);color:var(--text);font-size:16px}
 button{font:inherit;color:var(--text);cursor:pointer}
 button.haupt{margin-top:12px;padding:12px 20px;border:0;border-radius:10px;background:var(--akzent);color:#07121f;font-weight:600}
 .chips{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
@@ -222,3 +222,12 @@ a.knopf-link.klein{padding:3px 10px;font-size:13px}
 .update-leiste button{margin:0;border:1px solid #0b1220;border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer}
 .update-leiste .haupt{background:#0b1220;color:#fff}
 .update-leiste .sekundaer{background:transparent;color:#0b1220}
+
+.staffeln-block{margin:10px 0;padding:8px 10px;border:1px solid var(--rand);border-radius:10px}
+.staffeln-block>summary{cursor:pointer;font-weight:600}
+.staffel,.folge{margin:6px 0;padding:6px 8px;border:1px solid var(--rand);border-radius:8px;background:var(--bg)}
+.staffel>summary,.folge>summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer}
+.folge{margin-left:10px;background:var(--card)}
+.staffel h4{margin:10px 0 4px;font-size:14px;color:var(--leise)}
+input.nr-feld{width:120px;flex:none}
+.folge-neu input[type=text]{flex:1;min-width:120px}
