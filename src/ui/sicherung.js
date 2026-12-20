@@ -1,6 +1,6 @@
 import { h } from "./dom.js";
 import { exportiere, importiere } from "../exportimport.js";
-import { zaehleStand } from "../sicherungshinweis.js";
+import { zaehleStand, istIosGeraet } from "../sicherungshinweis.js";
 
 export const sicherungsName = () => "watchlog-" + new Date().toISOString().slice(0, 10) + ".json";
 
@@ -33,6 +33,12 @@ export async function download(name, inhalt, typ = "application/json") {
 
 const MERKEN = "watchlog.sicherung", SPAETER = "watchlog.sicherung-spaeter";
 export function letzteSicherung() { try { const o = JSON.parse(localStorage.getItem(MERKEN)); return o && typeof o.zeit === "string" ? o : null; } catch (_) { return null; } }
+export const istIos = () => typeof navigator !== "undefined" && istIosGeraet(navigator);
+// Letzter Stand mit Titeln: damit faellt auf, wenn das Geraet die Daten spaeter verloren hat (Bibliothek leer, obwohl frueher gefuellt).
+const HATTE = "watchlog.hatte-daten";
+export function datenMerk() { try { return JSON.parse(localStorage.getItem(HATTE)); } catch (_) { return null; } }
+export function merkeDaten(zustand) { try { const n = zaehleStand(zustand).titel; if (n > 0) localStorage.setItem(HATTE, JSON.stringify({ titel: n, zeit: new Date().toISOString() })); } catch (_) {} }
+export function vergissDaten() { try { localStorage.setItem(HATTE, JSON.stringify({ titel: 0, zeit: new Date().toISOString() })); } catch (_) {} }
 export function spaeterBis() { try { return localStorage.getItem(SPAETER); } catch (_) { return null; } }
 export function verschiebeErinnerung(stunden = 24) { try { localStorage.setItem(SPAETER, new Date(Date.now() + stunden * 36e5).toISOString()); } catch (_) {} }
 function merkeSicherung(zustand) { try { localStorage.setItem(MERKEN, JSON.stringify(Object.assign({ zeit: new Date().toISOString() }, zaehleStand(zustand)))); localStorage.removeItem(SPAETER); } catch (_) {} }
@@ -98,6 +104,7 @@ export function zeigeSicherung(root, ctx) {
       h("button", { class: "haupt", onclick: async () => { const ok = await speichereSicherung(bib.zustand); if (ok) { meldung.textContent = "Sicherung gespeichert (" + anzahl + " Titel)."; letzte.textContent = letzteText(); } } }, "Sicherung speichern (Datei)"),
       h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei),
     letzte,
+    istIos() ? h("p", { class: "hinweis ios-hinweis" }, "iPhone/iPad: Safari kann die Daten einer Web-App löschen (z. B. bei wenig Speicher, nach Updates oder wenn die App lange nicht benutzt wurde). Wähle beim Speichern im Menü „In Dateien sichern“ und leg die Datei in iCloud Drive ab. Dann liegt sie auch außerhalb der App und überlebt das Löschen.") : null,
     h("p", { class: "hinweis" }, "Einspielen fügt nur hinzu: vorhandene Titel und Sichtungen bleiben unverändert. Auf einem neuen Gerät oder nach dem Löschen der App-Daten holt das Einspielen deine ganze Bibliothek zurück."),
     meldung, fehler,
     auto,

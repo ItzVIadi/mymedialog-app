@@ -247,3 +247,7 @@ input.nr-feld{width:120px;flex:none}
 /* Handy mit Notch / Home-Balken (iPhone): Inhalte nicht darunter schieben */
 body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
 .update-leiste{bottom:calc(16px + env(safe-area-inset-bottom))}
+
+.sicherungs-leiste.verlust{border-color:rgba(230,100,100,.6);background:rgba(230,100,100,.12)}
+.sicherungs-leiste a.knopf{padding:5px 12px;font-size:14px;border-radius:8px;background:var(--akzent,#6ea8fe);color:#0f1624;text-decoration:none;font-weight:600}
+.ios-hinweis{border-left:3px solid rgba(230,195,107,.7);padding-left:10px}

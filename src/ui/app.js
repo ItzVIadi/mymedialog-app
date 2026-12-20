@@ -1,14 +1,15 @@
 import { h, leeren } from "./dom.js";
 import { ueberwacheUpdates } from "./update.js";
 import { Bibliothek, speicherIndexedDB } from "../store.js";
-import { exportiere } from "../exportimport.js";
+import { exportiere, importiere } from "../exportimport.js";
 import { zeigeBibliothek } from "./bibliothek.js";
 import { zeigeHinzufuegen } from "./hinzufuegen.js";
 import { zeigeVorschau } from "./vorschau.js";
 import { zeigeProfil } from "./profil.js";
 import { zeigeEigenenTitel } from "./eigener-titel.js";
 import { zeigeKategorien } from "./kategorien.js";
-import { zeigeSicherung, download, sicherungsName } from "./sicherung.js";
+import { zeigeSicherung, download, sicherungsName, merkeDaten } from "./sicherung.js";
+import { verlustLeiste } from "./sicherungsleiste.js";
 import { zeigeTeilen, zeigeEinstellungen } from "./teilen.js";
 import { zeigeEmpfangen, zeigeProfile, zeigeFremdesProfil } from "./profile.js";
 import { paketAusHash } from "../teilen.js";
@@ -34,7 +35,7 @@ async function start() {
   const ctx = { bib, adapter, tmdbKey, rawgKey, beimSchliessen: new Set(), speichern: async () => { try { await bib.speichern(); alarm.hidden = true; } catch (e) { alarm.hidden = false; alarm.textContent = "Speichern ist fehlgeschlagen (" + e.message + "). Bitte jetzt „Jetzt sichern“ nutzen, damit nichts verloren geht."; throw e; } }, gehe: (hash) => { location.hash = hash; }, neu: () => route() };
 
   let statusText = "";
-  bib.beiStatus = (s) => { statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
+  bib.beiStatus = (s) => { if (s === "gespeichert") merkeDaten(bib.zustand); statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
 
   // Kopfzeile: Logo und Name in der Mitte, links der Knopf fuer die Seitenleiste, rechts Speicherstatus und Name.
   const EINTRAEGE = [["#/", "📚", "Bibliothek"], ["#/neu", "➕", "Hinzufügen"], ["#/kategorien", "🏷️", "Kategorien"], ["#/teilen", "🔗", "Teilen"], ["#/profile", "👥", "Profile"], ["#/sicherung", "💾", "Sicherung"], ["#/einstellungen", "⚙️", "Einstellungen"]];
@@ -68,7 +69,25 @@ async function start() {
     const feld = h("input", { type: "text", placeholder: "Dein Name", "aria-label": "Dein Name", maxlength: 40, autofocus: true });
     const ok = async () => { if (!feld.value.trim()) return; bib.setzeName(feld.value); await bib.speichern(); route(); };
     feld.addEventListener("keydown", (e) => { if (e.key === "Enter") ok(); });
-    root.append(h("h2", null, "Willkommen bei Watchlog"), h("p", null, "Wie heißt du? Der Name erscheint später, wenn du dein Profil teilst."), feld, h("button", { class: "haupt", onclick: ok }, "Los geht’s"));
+    // Schon eine Sicherungsdatei (neues Geraet, Daten geloescht)? Dann hier direkt einspielen, ohne erst einen Namen zu waehlen.
+    const fehler = h("p", { class: "hinweis fehler", role: "alert" });
+    const datei = h("input", { type: "file", accept: ".json,application/json", "aria-label": "Sicherungsdatei wählen", hidden: true });
+    datei.addEventListener("change", async () => {
+      fehler.textContent = "";
+      const f = datei.files && datei.files[0];
+      if (!f) return;
+      try {
+        if (f.size > 100 * 1024 * 1024) throw new Error("Datei ist zu groß.");
+        const vorher = bib.zustand;
+        bib.zustand = importiere(await f.text(), vorher).zustand;
+        try { await ctx.speichern(); } catch (e) { bib.zustand = vorher; throw e; }
+        route();
+      } catch (e) { fehler.textContent = "Import nicht möglich: " + e.message.replace(/\.?$/, ".") + " Es wurde nichts verändert."; }
+      datei.value = "";
+    });
+    root.append(verlustLeiste(bib.zustand, () => datei.click()) || "", h("h2", null, "Willkommen bei Watchlog"), h("p", null, "Wie heißt du? Der Name erscheint später, wenn du dein Profil teilst."), feld, h("button", { class: "haupt", onclick: ok }, "Los geht’s"),
+      h("p", { class: "hinweis" }, "Schon eine Sicherungsdatei von Watchlog? Dann spiel sie hier ein, dein Name und alle Titel kommen zurück."),
+      h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei, fehler);
     feld.focus();
   }
 
