@@ -1,9 +1,9 @@
 // Service Worker: macht die App offlinefähig. Cacht NUR eigene Dateien (gleiche Herkunft),
 // nie Antworten von AniList/TVmaze/TMDB und nie config.local.js (Schlüssel).
-const CACHE = "watchlog-v25";
+const CACHE = "watchlog-v27";
 const KERN = ["./", "index.html", "styles.css", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/logo.svg",
   "src/ui/app.js", "src/ui/dom.js", "src/ui/bibliothek.js", "src/ui/hinzufuegen.js", "src/ui/profil.js", "src/ui/eigener-titel.js", "src/ui/kategorien.js",
-  "src/ui/sicherung.js", "src/ui/bildwahl.js", "src/ui/entwurf-ui.js", "src/ui/sprache.js", "src/ui/teilen.js", "src/ui/profile.js", "src/paket.js", "src/teilen.js", "src/abgleich.js", "src/qr.js", "src/qrlesen.js", "src/ui/scanner.js", "src/ui/vorschau.js", "src/ui/update.js", "src/ui/staffeln.js", "src/sources/folgen.js", "src/vendor/jsQR.js", "src/vendor/qrcode.mjs",
+  "src/ui/sicherung.js", "src/ui/bildwahl.js", "src/ui/entwurf-ui.js", "src/ui/sprache.js", "src/ui/teilen.js", "src/ui/profile.js", "src/paket.js", "src/teilen.js", "src/abgleich.js", "src/qr.js", "src/qrlesen.js", "src/ui/scanner.js", "src/ui/vorschau.js", "src/ui/update.js", "src/ui/vergleich.js", "src/ui/staffeln.js", "src/sources/folgen.js", "src/vendor/jsQR.js", "src/vendor/qrcode.mjs",
   "src/store.js", "src/model.js", "src/categories.js", "src/arten.js", "src/sortierung.js", "src/genres.js", "src/exportimport.js", "src/eigen.js",
   "src/bild.js", "src/entwurf.js", "src/sources/suche.js", "src/sources/gemeinsam.js", "src/sources/anilist.js", "src/sources/tvmaze.js", "src/sources/tmdb.js", "src/sources/openlibrary.js", "src/sources/spiele.js", "src/sources/rawg.js"];
 

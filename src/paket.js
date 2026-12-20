@@ -8,15 +8,18 @@
 //   Titel: Anzahl, je (Quelle#, Kennung, Name, Jahr, Genres[#], Sichtungen)
 //   Sichtung: Ton#, Untertitel#, Datum(Tage seit 1999-12-31, 0 = unbekannt), Bitmaske der bewerteten Kategorien,
 //             Punkte als 4-Bit-Werte (zwei je Byte, 15 = Fuellwert), [Notiz]
+//   Ab Version 2 nach der Notiz: Staffeln: Anzahl, je (Nr, Name, Punkte wie oben, Folgen: Anzahl, je (Nr, Name, Punkte))
 //   Pruefsumme CRC32 (4 Byte) ueber alles davor.
 
 const MAGIC = [0x57, 0x4c]; // "WL"
-const VERSION = 1;
+const VERSION = 2;          // 2 = mit Staffeln/Folgen; ohne Staffeln wird weiter Version 1 geschrieben (aeltere Apps lesen es)
+const MIN_VERSION = 1;
 const MAX_ENTPACKT = 20 * 1024 * 1024;   // Schutz gegen Zip-Bomben
 const MAX_TITEL = 50000;
 const MAX_TEXTE = 100000;
 const MAX_KATEGORIEN = 200;
-const GRENZE = { name: 80, katName: 40, text: 60, titel: 500, qid: 64, notiz: 5000 };
+const GRENZE = { name: 80, katName: 40, text: 60, titel: 500, qid: 64, notiz: 5000, stName: 200 };
+const MAX_STAFFELN = 500, MAX_FOLGEN = 5000, MAX_NR = 100000;
 const TAGE_BIS_2000 = 10956; // Tage von 1970-01-01 bis 1999-12-31
 
 const enc = new TextEncoder();
@@ -74,7 +77,9 @@ export function kodiere(zustand, opts = {}) {
   const titel = Object.values(zustand.titel).filter((t) => t.geplant !== true && (!nurIds || nurIds.has(t.id))); // "Noch anschauen" bleibt privat
   const katNamen = new Map((zustand.kategorien || []).map((c) => [c.id, c.name]));
   const kats = [];
-  for (const t of titel) for (const s of t.sichtungen) for (const k of Object.keys(s.punkte || {})) if (!kats.includes(k)) kats.push(k);
+  const merke = (p) => { for (const k of Object.keys(p || {})) if (!kats.includes(k)) kats.push(k); };
+  let mitStaffeln = false;
+  for (const t of titel) for (const s of t.sichtungen) { merke(s.punkte); for (const st of s.staffeln || []) { mitStaffeln = true; merke(st.punkte); for (const f of st.folgen || []) merke(f.punkte); } }
   if (kats.length > MAX_KATEGORIEN) throw new Error("Zu viele Kategorien im Paket");
 
   const texte = []; const index = new Map();
@@ -84,13 +89,19 @@ export function kodiere(zustand, opts = {}) {
   for (const t of titel) { nr(t.id.slice(0, t.id.indexOf(":"))); nr(t.art); genresVon(t).forEach(nr); for (const s of t.sichtungen) { nr(s.ton); nr(s.untertitel); } }
 
   const w = new Schreiber();
-  w.byte(MAGIC[0]); w.byte(MAGIC[1]); w.byte(VERSION); w.byte(notizen ? 1 : 0);
+  w.byte(MAGIC[0]); w.byte(MAGIC[1]); w.byte(mitStaffeln ? 2 : 1); w.byte(notizen ? 1 : 0);
   for (const x of hexZuBytes(profilId)) w.byte(x);
   w.str(opts.name ?? zustand.name ?? "");
   w.varint(kats.length); for (const k of kats) { w.str(k); w.str(katNamen.get(k) || k); }
   w.varint(texte.length); for (const s of texte) w.str(s);
   w.varint(titel.length);
   const maskBytes = Math.ceil(kats.length / 8);
+  const schreibePunkte = (punkte) => {
+    const maske = new Array(maskBytes).fill(0); const werte = [];
+    kats.forEach((k, n) => { if (Object.hasOwn(punkte || {}, k)) { maske[n >> 3] |= 1 << (n & 7); werte.push(punkte[k]); } });
+    for (const m of maske) w.byte(m);
+    for (let n = 0; n < werte.length; n += 2) w.byte((werte[n] & 15) | ((n + 1 < werte.length ? werte[n + 1] : 15) << 4));
+  };
   for (const t of titel) {
     const i = t.id.indexOf(":");
     w.varint(nr(t.id.slice(0, i))); w.str(t.id.slice(i + 1)); w.str(t.titel); w.varint(nr(t.art)); w.varint(jahrVon(t.jahr));
@@ -98,11 +109,16 @@ export function kodiere(zustand, opts = {}) {
     w.varint(t.sichtungen.length);
     for (const s of t.sichtungen) {
       w.varint(nr(s.ton)); w.varint(nr(s.untertitel)); w.varint(tageVon(s.datum));
-      const maske = new Array(maskBytes).fill(0); const werte = [];
-      kats.forEach((k, n) => { if (Object.hasOwn(s.punkte || {}, k)) { maske[n >> 3] |= 1 << (n & 7); werte.push(s.punkte[k]); } });
-      for (const m of maske) w.byte(m);
-      for (let n = 0; n < werte.length; n += 2) w.byte((werte[n] & 15) | ((n + 1 < werte.length ? werte[n + 1] : 15) << 4));
+      schreibePunkte(s.punkte);
       if (notizen) w.str(s.notiz || "");
+      if (mitStaffeln) {
+        const sts = s.staffeln || []; w.varint(sts.length);
+        for (const st of sts) {
+          w.varint(st.nr); w.str(st.name || ""); schreibePunkte(st.punkte);
+          const fs = st.folgen || []; w.varint(fs.length);
+          for (const f of fs) { w.varint(f.nr); w.str(f.name || ""); schreibePunkte(f.punkte); }
+        }
+      }
     }
   }
   const body = Uint8Array.from(w.b);
@@ -114,7 +130,8 @@ export function kodiere(zustand, opts = {}) {
 export function dekodiere(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 4 || bytes[0] !== MAGIC[0] || bytes[1] !== MAGIC[1]) throw new Error("Das ist kein Watchlog-Paket");
   if (bytes.length < 12) throw KAPUTT("unvollständig");
-  if (bytes[2] !== VERSION) throw new Error("Unbekannte Paket-Version " + bytes[2] + " (diese App kennt Version " + VERSION + "). Bitte die App aktualisieren.");
+  const version = bytes[2];
+  if (version < MIN_VERSION || version > VERSION) throw new Error("Unbekannte Paket-Version " + bytes[2] + " (diese App kennt Version " + VERSION + "). Bitte die App aktualisieren.");
   const body = bytes.subarray(0, bytes.length - 4);
   if (new DataView(bytes.buffer, bytes.byteOffset + bytes.length - 4, 4).getUint32(0, true) !== crc32(body)) throw KAPUTT("Prüfsumme");
   const r = new Leser(body); r.p = 3;
@@ -129,6 +146,16 @@ export function dekodiere(bytes) {
   const text = (n) => { if (n >= texte.length) throw KAPUTT("Textverweis"); return texte[n]; };
   const nTitel = r.varint(); if (nTitel > MAX_TITEL || nTitel > body.length) throw KAPUTT("zu viele Titel (zu groß)");
   const maskBytes = Math.ceil(nKat / 8);
+  const lesePunkte = () => {
+    const maske = r.roh(maskBytes); const punkte = {}; const gesetzt = [];
+    for (let k = 0; k < nKat; k++) if (maske[k >> 3] & (1 << (k & 7))) gesetzt.push(kategorien[k].id);
+    for (let n = 0; n < gesetzt.length; n += 2) {
+      const bt = r.byte(); const a = bt & 15, b = bt >> 4;
+      if (a > 10) throw KAPUTT("Punktwert"); punkte[gesetzt[n]] = a;
+      if (n + 1 < gesetzt.length) { if (b > 10) throw KAPUTT("Punktwert"); punkte[gesetzt[n + 1]] = b; } else if (b !== 15) throw KAPUTT("Füllwert");
+    }
+    return punkte;
+  };
   const titel = {};
   for (let i = 0; i < nTitel; i++) {
     const quelle = text(r.varint()); const qid = r.str(GRENZE.qid);
@@ -144,20 +171,29 @@ export function dekodiere(bytes) {
     const sichtungen = [];
     for (let s = 0; s < nS; s++) {
       const ton = text(r.varint()), untertitel = text(r.varint()); const datum = datumVon(r.varint());
-      const maske = r.roh(maskBytes); const punkte = {}; const gesetzt = [];
-      for (let k = 0; k < nKat; k++) if (maske[k >> 3] & (1 << (k & 7))) gesetzt.push(kategorien[k].id);
-      for (let n = 0; n < gesetzt.length; n += 2) {
-        const bt = r.byte();
-        const a = bt & 15, b = bt >> 4;
-        if (a > 10) throw KAPUTT("Punktwert"); punkte[gesetzt[n]] = a;
-        if (n + 1 < gesetzt.length) { if (b > 10) throw KAPUTT("Punktwert"); punkte[gesetzt[n + 1]] = b; } else if (b !== 15) throw KAPUTT("Füllwert");
+      const punkte = lesePunkte();
+      const eintrag = { id: profilId + "-" + id + "-" + s, ton, untertitel, datum, punkte, notiz: notizen ? r.str(GRENZE.notiz) : "" };
+      if (version >= 2) {
+        const nSt = r.varint(); if (nSt > MAX_STAFFELN) throw KAPUTT("zu viele Staffeln");
+        if (nSt) eintrag.staffeln = [];
+        for (let a = 0; a < nSt; a++) {
+          const nr = r.varint(); if (nr > MAX_NR) throw KAPUTT("Staffelnummer");
+          const stName = r.str(GRENZE.stName); const stPunkte = lesePunkte();
+          const nF = r.varint(); if (nF > MAX_FOLGEN) throw KAPUTT("zu viele Folgen");
+          const folgen = [];
+          for (let c = 0; c < nF; c++) {
+            const fnr = r.varint(); if (fnr > MAX_NR) throw KAPUTT("Folgennummer");
+            folgen.push({ id: eintrag.id + "-s" + a + "-f" + c, nr: fnr, name: r.str(GRENZE.stName), punkte: lesePunkte() });
+          }
+          eintrag.staffeln.push({ id: eintrag.id + "-s" + a, nr, name: stName, punkte: stPunkte, folgen });
+        }
       }
-      sichtungen.push({ id: profilId + "-" + id + "-" + s, ton, untertitel, datum, punkte, notiz: notizen ? r.str(GRENZE.notiz) : "" });
+      sichtungen.push(eintrag);
     }
     Object.defineProperty(titel, id, { value: { id, quelle, quelleId: qid, titel: name_, art, jahr, genres, sichtungen }, enumerable: true, writable: true, configurable: true });
   }
   if (r.p !== body.length) throw KAPUTT("Rest am Ende");
-  return { version: VERSION, profilId, name, notizen, kategorien, titel };
+  return { version, profilId, name, notizen, kategorien, titel };
 }
 
 export async function packe(bytes) {

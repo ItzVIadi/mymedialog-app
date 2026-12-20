@@ -3,7 +3,8 @@ import { oeffneScanner } from "./scanner.js";
 import { lesePaketRoh } from "../paket.js";
 import { paketAusHash, aktualisierungsText } from "../teilen.js";
 import { gesamtWertung, kategorienSpanne, spanneText, istGeplant } from "../model.js";
-import { abgleich, uebernehmeGeplant } from "../abgleich.js";
+import { abgleich, uebernehmeGeplant, vergleiche } from "../abgleich.js";
+import { vergleichsBlock } from "./vergleich.js";
 import { formatWertung } from "../sortierung.js";
 import { artName } from "../arten.js";
 
@@ -98,7 +99,12 @@ export function zeigeFremdesProfil(root, ctx, id) {
         h("label", { class: "haken" }, h("input", { type: "checkbox", checked: gewaehlt.has(t.id), "aria-label": t.titel + " auswählen", onchange: (e) => { if (e.target.checked) gewaehlt.add(t.id); else gewaehlt.delete(t.id); zeichneKopf(); } })),
         h("button", { class: "sekundaer", onclick: () => merke([t]) }, "Noch anschauen"));
     }
-    return h("li", null, h("span", null, h("strong", null, t.titel), " · " + [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ") + " · " + fremd), rechts);
+    let vergleich = null;
+    if ((status === "habe" || status === "vielleicht") && !istGeplant(mein) && gesamtWertung(mein) !== null) {
+      const v = (() => { try { return vergleiche(bib, mein).find((x) => x.profilId === id); } catch (_) { return null; } })();
+      if (v) vergleich = h("details", { class: "vergleich-zeile" }, h("summary", null, "Vergleich mit deiner Wertung"), vergleichsBlock(mein, v));
+    }
+    return h("li", null, h("span", null, h("strong", null, t.titel), " · " + [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ") + " · " + fremd), rechts, vergleich);
   }
 
   const kopf = h("div", { class: "zeile abgleich-kopf" });

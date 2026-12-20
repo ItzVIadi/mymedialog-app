@@ -1,4 +1,4 @@
-import { neueKategorien, ergaenzeStandard } from "./categories.js";
+import { neueKategorien, ergaenzeStandard, bereinigeFrueheres } from "./categories.js";
 import { standardArten } from "./arten.js";
 import { ergaenzeAus } from "./exportimport.js";
 import { neueProfilId, dekodiere, nachBase64url, vonBase64url } from "./paket.js";
@@ -57,7 +57,7 @@ export class Bibliothek {
       zustand = frisch();
     }
     if (!Array.isArray(zustand.arten)) zustand.arten = standardArten(); // aeltere Bibliothek
-    zustand.kategorien = ergaenzeStandard(zustand.kategorien);
+    zustand.kategorien = bereinigeFrueheres(ergaenzeStandard(zustand.kategorien), zustand.titel);
     const ein = zustand.einstellungen && typeof zustand.einstellungen === "object" && !Array.isArray(zustand.einstellungen) ? zustand.einstellungen : {};
     zustand.einstellungen = {
       notizenTeilen: ein.notizenTeilen !== false, hoverMenue: ein.hoverMenue !== false,
@@ -119,7 +119,7 @@ export class Bibliothek {
     const stand = await this.adapter.get("zustand");
     const z = e.zustand;
     if (!Array.isArray(z.arten)) z.arten = standardArten();
-    z.kategorien = ergaenzeStandard(z.kategorien);
+    z.kategorien = bereinigeFrueheres(ergaenzeStandard(z.kategorien), z.titel);
     z.rev = stand && typeof stand.rev === "number" ? stand.rev : (z.rev || 0); // sonst wuerde der Mehrfach-Tab-Abgleich den alten Stand wieder auffuellen
     this.zustand = z;
     await this.speichern(); // sichert dabei den bisherigen Stand als "backup-vorher" (rueckgaengig moeglich)

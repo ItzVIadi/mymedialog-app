@@ -1,17 +1,16 @@
 import { h, info } from "./dom.js";
 import { artName } from "../arten.js";
 import { istGeplant, setzeGeplant, newSichtung, setPunkt, durchschnitt, gesamtWertung, kategorienSpanne, spanneText } from "../model.js";
-import { sortiert, nutzen, grundstock, gehoertZu } from "../categories.js";
+import { sortiert, nutzen, grundstock, gehoertZu, genreKategorien, sichereKategorien } from "../categories.js";
 import { formatWertung } from "../sortierung.js";
 import { bildWahl } from "./bildwahl.js";
 import { entwurfAnbinden } from "./entwurf-ui.js";
 import { diktatMoeglich, startDiktat, textEinfuegen } from "./sprache.js";
 import { findeEntwurf } from "../entwurf.js";
 import { staffelBlock } from "./staffeln.js";
-import { vergleiche } from "../abgleich.js";
 import { normalisiereGenres, alleGenres, eigenesGenreHinzufuegen, eigenesGenreEntfernen } from "../genres.js";
 
-const kategorieName = (bib, id) => { const c = bib.zustand.kategorien.find((k) => k.id === id); return c ? c.name : id; };
+const kategorieName = (bib, id, extra) => { const c = bib.zustand.kategorien.find((k) => k.id === id); return c ? c.name : ((extra || []).find((g) => g.id === id) || {}).name || id; };
 
 function namenVorschlaege(bib) {
   const alle = new Set(bib.zustand.name ? [bib.zustand.name] : []);
@@ -30,28 +29,31 @@ function sichtungsFormular(ctx, t, alt, fertig) {
   const punkte = Object.assign({}, alt ? alt.punkte : {});
   const fehler = h("p", { class: "hinweis fehler", role: "alert" });
   const listeId = "sprachen-" + Math.random().toString(36).slice(2, 8);
-  const name = h("input", { type: "text", list: "namen-" + t.id.length, maxlength: 40, value: alt ? (alt.name || "") : "", "aria-label": "Name der Sichtung", placeholder: "z. B. Ich oder Anna" });
+  const name = h("input", { type: "text", list: "namen-" + t.id.length, maxlength: 40, value: alt ? (alt.name || "") : "", "aria-label": "Wer hat bewertet? (freiwillig)", placeholder: "z. B. Ich oder Anna" });
   const ton = h("input", { type: "text", list: listeId, maxlength: 40, value: alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""), "aria-label": "Ton-Sprache", placeholder: "z. B. Deutsch" });
   const untertitel = h("input", { type: "text", list: listeId, maxlength: 40, value: alt ? alt.untertitel : "", "aria-label": "Untertitel", placeholder: "keine" });
   const datum = h("input", { type: "date", value: alt ? alt.datum : new Date().toISOString().slice(0, 10), "aria-label": "Gesehen am" });
   const notiz = h("textarea", { rows: 4, maxlength: 5000, "aria-label": "Notiz", placeholder: "Deine Notiz…" }, alt ? alt.notiz : "");
   const aktive = sortiert(bib.zustand.kategorien).filter((c) => gehoertZu(c, t.art)).map((c) => c.id);
   const kern = grundstock(t.art).filter((id) => aktive.includes(id));
-  const ids = kern.concat(aktive.filter((id) => !kern.includes(id)));
+  const genreKats = genreKategorien(bib.zustand.kategorien, t); // aus den Genres des Titels empfohlen
+  const genreIds = genreKats.map((g) => g.id).filter((id) => !kern.includes(id));
+  const ids = kern.concat(genreIds, aktive.filter((id) => !kern.includes(id) && !genreIds.includes(id)));
   for (const id of Object.keys(punkte)) if (!ids.includes(id)) ids.push(id);
   let aktualisiere = () => {};
 
   const ui = {};
   const reihen = ids.map((id) => {
-    const aktiv = (bib.zustand.kategorien.find((c) => c.id === id) || {}).aktiv !== false;
+    const aktiv = genreIds.includes(id) || (bib.zustand.kategorien.find((c) => c.id === id) || {}).aktiv !== false;
+    const katName = (i) => kategorieName(bib, i, genreKats);
     const wert = h("output", { class: "punktwert" }, id in punkte ? String(punkte[id]) : "–");
-    const regler = h("input", { type: "range", min: 0, max: 10, step: 1, value: id in punkte ? punkte[id] : 5, class: id in punkte ? "" : "ungesetzt", "aria-label": kategorieName(bib, id) });
+    const regler = h("input", { type: "range", min: 0, max: 10, step: 1, value: id in punkte ? punkte[id] : 5, class: id in punkte ? "" : "ungesetzt", "aria-label": katName(id) });
     const setze = () => { punkte[id] = Number(regler.value); regler.classList.remove("ungesetzt"); wert.textContent = regler.value; aktualisiere(); };
     regler.addEventListener("input", setze);
     regler.addEventListener("change", setze);
-    const loesche = h("button", { type: "button", class: "link", "aria-label": "Bewertung zurücksetzen: " + kategorieName(bib, id), onclick: () => { delete punkte[id]; regler.value = 5; regler.classList.add("ungesetzt"); wert.textContent = "–"; aktualisiere(); } }, "×");
+    const loesche = h("button", { type: "button", class: "link", "aria-label": "Bewertung zurücksetzen: " + katName(id), onclick: () => { delete punkte[id]; regler.value = 5; regler.classList.add("ungesetzt"); wert.textContent = "–"; aktualisiere(); } }, "×");
     ui[id] = { regler, wert };
-    return h("div", { class: "punktzeile" }, h("span", { class: "kat" }, kategorieName(bib, id) + (aktiv ? "" : " (ausgeblendet)")), regler, wert, loesche);
+    return h("div", { class: "punktzeile" }, h("span", { class: "kat" }, katName(id) + (aktiv ? "" : " (ausgeblendet)")), regler, wert, loesche);
   });
 
   async function speichern(e) {
@@ -61,6 +63,7 @@ function sichtungsFormular(ctx, t, alt, fertig) {
       const s = alt || newSichtung({});
       s.name = name.value.trim(); s.ton = ton.value.trim(); s.untertitel = untertitel.value.trim(); s.datum = datum.value || s.datum; s.notiz = notiz.value;
       const vorher = Object.assign({}, alt ? alt.punkte : {});
+      bib.zustand.kategorien = sichereKategorien(bib.zustand.kategorien, genreKats, punkte);
       s.punkte = {};
       for (const [id, w] of Object.entries(punkte)) {
         setPunkt(s, id, w);
@@ -72,8 +75,9 @@ function sichtungsFormular(ctx, t, alt, fertig) {
       fertig();
     } catch (err) { fehler.textContent = err.message; }
   }
-  const rest = reihen.slice(kern.length);
-  const weitere = h("details", { class: "weitere-kategorien", open: rest.some((_, i) => ids[kern.length + i] in punkte) }, h("summary", null, "Weitere Kategorien (" + rest.length + ")"), h("div", { class: "punkte" }, rest));
+  const nGenre = genreIds.length;
+  const rest = reihen.slice(kern.length + nGenre);
+  const weitere = h("details", { class: "weitere-kategorien", open: rest.some((_, i) => ids[kern.length + nGenre + i] in punkte) }, h("summary", null, "Weitere Kategorien (" + rest.length + ")"), h("div", { class: "punkte" }, rest));
   const zaehler = h("p", { class: "zaehler", "aria-live": "polite" });
   aktualisiere = () => {
     const n = Object.keys(punkte).length;
@@ -97,9 +101,11 @@ function sichtungsFormular(ctx, t, alt, fertig) {
     h("h3", null, alt ? "Sichtung bearbeiten" : "Neue Sichtung"), banner,
     h("datalist", { id: listeId }, sprachVorschlaege(bib, t).map((s) => h("option", { value: s }))),
     h("datalist", { id: "namen-" + t.id.length }, namenVorschlaege(bib).map((n) => h("option", { value: n }))),
-    h("label", null, "Name der Sichtung ", info("Wer hat bewertet oder in welcher Runde? Zum Beispiel „Ich“ und „Anna“, wenn ihr denselben Titel getrennt bewertet. Der Name steht dann über der Sichtung."), name),
+    h("label", null, "Wer hat bewertet? (freiwillig) ", info("Nur nötig, wenn ihr denselben Titel getrennt bewertet, zum Beispiel „Ich“ und „Anna“. Der Name steht dann über der Sichtung. Leer lassen ist völlig in Ordnung."), name),
     h("label", null, "Ton-Sprache", ton), h("label", null, "Untertitel", untertitel), h("label", null, "Gesehen am", datum),
     h("h4", null, "Grundkategorien"), h("div", { class: "punkte" }, reihen.slice(0, kern.length)),
+    nGenre ? h("h4", null, "Passend zu den Genres ", info("Aus den Genres dieses Titels vorgeschlagen. Bewertest du eine, wird sie zu einer eigenen Kategorie und steht danach auch bei anderen Titeln unter „Weitere Kategorien“.")) : null,
+    nGenre ? h("div", { class: "punkte" }, reihen.slice(kern.length, kern.length + nGenre)) : null,
     weitere, h("p", { class: "hinweis" }, "Regler bewegen = bewerten. „×“ lässt die Kategorie unbewertet und zählt sie nicht mit."), zaehler,
     h("label", null, "Notiz", notiz), mikro, fehler,
     h("div", { class: "zeile" }, h("button", { class: "haupt", type: "submit" }, "Speichern"), h("button", { type: "button", class: "sekundaer", onclick: async () => { await entwurf.fertig(); fertig(); } }, "Abbrechen")));
@@ -135,23 +141,6 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
     ? h("div", { class: "geplant-box" }, h("strong", null, "Noch anschauen"), " ", info("Dieser Titel steht auf deiner Merkliste und zählt noch nicht in deine Bewertungen."),
         h("div", { class: "zeile" }, h("button", { class: "haupt", onclick: async () => { setzeGeplant(t, false); await ctx.speichern(); st.was = "neu"; ctx.neu(); } }, "Angeschaut – jetzt bewerten")))
     : h("p", null, h("button", { class: "link", onclick: async () => { setzeGeplant(t, true); await ctx.speichern(); ctx.neu(); } }, "Zurück zu „Noch anschauen“"), " ", info("Schiebt den Titel zurück auf deine Merkliste. Bereits gespeicherte Sichtungen bleiben erhalten und zählen wieder, sobald du ihn als angeschaut markierst."));
-
-  // Vergleich mit gespeicherten fremden Profilen, die diesen Titel auch haben
-  const fmt = (x) => (x === null ? "–" : formatWertung(x));
-  const vergleichBloecke = (() => { try { return vergleiche(bib, t); } catch (_) { return []; } })().map((v) => {
-    const sie = gesamtWertung(v.fremd), ich = gesamtWertung(t);
-    const reihen = v.kategorien.map((k) => {
-      const diff = k.ich !== null && k.sie !== null ? Math.abs(k.ich - k.sie) : 0;
-      return h("tr", { class: diff >= 3 ? "gross" : "" }, h("th", { scope: "row" }, k.name), h("td", null, fmt(k.ich)), h("td", null, fmt(k.sie)));
-    });
-    const notizen = v.fremd.sichtungen.filter((s) => s.notiz);
-    return h("section", { class: "vergleich" },
-      h("h3", null, "Im Vergleich mit " + v.name + " ", info("Links stehst du, rechts die andere Person (Stand ihres Profils bei dir). Kategorien, bei denen ihr 3 Punkte oder mehr auseinanderliegt, sind hervorgehoben. Ein „–“ heißt: Diese Kategorie wurde dort nicht bewertet.")),
-      v.status === "vielleicht" ? h("p", { class: "hinweis" }, "Gleicher Name und gleiche Art, aber nicht sicher derselbe Titel.") : null,
-      h("p", { class: "gesamt" }, "Du: " + (ich !== null ? "★ " + formatWertung(ich) : "noch nicht bewertet") + " · " + v.name + ": " + (sie !== null ? "★ " + formatWertung(sie) + " (" + spanneText(kategorienSpanne(v.fremd)) + ")" : "unbewertet")),
-      reihen.length ? h("table", { class: "vergleich-tabelle" }, h("thead", null, h("tr", null, h("th", null, "Kategorie"), h("th", null, "Du"), h("th", null, v.name))), h("tbody", null, reihen)) : h("p", { class: "hinweis" }, "Noch keine Punkte zum Vergleichen."),
-      notizen.map((s) => h("p", { class: "notiz" }, h("strong", null, v.name + (s.ton ? " (" + s.ton + ")" : "") + ": "), s.notiz)));
-  });
 
   function zeichneSichtungen() {
     const liste = h("div", { class: "sichtungen" });
@@ -195,7 +184,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   root.append(...[
     h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"),
     vorhanden ? h("p", { class: "hinweis" }, "Dieser Titel ist schon in deiner Bibliothek.") : null,
-    kopf, geplantBox, ...vergleichBloecke, genreBlock, h("h3", null, "Sichtungen"),
+    kopf, geplantBox, genreBlock, h("h3", null, "Sichtungen"),
     t.sichtungen.length || st.was ? null : h("p", { class: "leer" }, "Noch keine Sichtung. Bewerte, was du gesehen hast."),
     zeichneSichtungen(), platz, bildDetails,
     h("p", null, h("button", { class: "link gefahr", onclick: async () => { if (confirm("„" + t.titel + "“ mit allen Sichtungen löschen?")) { bib.titelEntfernen(t.id); await ctx.speichern(); ctx.gehe("#/"); } } }, "Titel löschen")),

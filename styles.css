@@ -231,3 +231,4 @@ a.knopf-link.klein{padding:3px 10px;font-size:13px}
 .staffel h4{margin:10px 0 4px;font-size:14px;color:var(--leise)}
 input.nr-feld{width:120px;flex:none}
 .folge-neu input[type=text]{flex:1;min-width:120px}
+.vergleich-zeile{flex-basis:100%}
