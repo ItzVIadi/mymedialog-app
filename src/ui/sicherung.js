@@ -1,5 +1,6 @@
 import { h } from "./dom.js";
 import { exportiere, importiere } from "../exportimport.js";
+import { zaehleStand } from "../sicherungshinweis.js";
 
 export const sicherungsName = () => "watchlog-" + new Date().toISOString().slice(0, 10) + ".json";
 
@@ -9,6 +10,27 @@ export function download(name, inhalt, typ = "application/json") {
   const a = h("a", { href: url, download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+const MERKEN = "watchlog.sicherung", SPAETER = "watchlog.sicherung-spaeter";
+export function letzteSicherung() { try { const o = JSON.parse(localStorage.getItem(MERKEN)); return o && typeof o.zeit === "string" ? o : null; } catch (_) { return null; } }
+export function spaeterBis() { try { return localStorage.getItem(SPAETER); } catch (_) { return null; } }
+export function verschiebeErinnerung(stunden = 24) { try { localStorage.setItem(SPAETER, new Date(Date.now() + stunden * 36e5).toISOString()); } catch (_) {} }
+function merkeSicherung(zustand) { try { localStorage.setItem(MERKEN, JSON.stringify(Object.assign({ zeit: new Date().toISOString() }, zaehleStand(zustand)))); localStorage.removeItem(SPAETER); } catch (_) {} }
+
+// Am Handy/Tablet ueber das Teilen-Menue (z. B. "In Dateien sichern", Cloud-Laufwerk, Mail), am PC als Download.
+// Gibt true zurueck, wenn die Sicherung ausgegeben wurde (false: Nutzer hat das Teilen-Menue abgebrochen).
+export async function speichereSicherung(zustand) {
+  const text = exportiere(zustand), name = sicherungsName();
+  const mobil = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  if (mobil && navigator.canShare && typeof File === "function") {
+    const datei = new File([text], name, { type: "application/json" });
+    if (navigator.canShare({ files: [datei] })) {
+      try { await navigator.share({ files: [datei], title: "Watchlog-Sicherung" }); merkeSicherung(zustand); return true; }
+      catch (e) { if (e && e.name === "AbortError") return false; /* sonst: Download als Ausweg */ }
+    }
+  }
+  download(name, text); merkeSicherung(zustand); return true;
 }
 
 export function zeigeSicherung(root, ctx) {
@@ -31,6 +53,8 @@ export function zeigeSicherung(root, ctx) {
     } catch (e) { fehler.textContent = "Import nicht möglich: " + e.message.replace(/\.?$/, ".") + " Deine Bibliothek wurde nicht verändert."; }
     datei.value = "";
   });
+  const letzteText = () => { const l = letzteSicherung(); return l ? "Letzte Sicherungsdatei: " + new Date(l.zeit).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " (" + l.titel + " Titel)." : "Du hast noch keine Sicherungsdatei gespeichert."; };
+  const letzte = h("p", { class: "hinweis" }, letzteText());
   const auto = h("section", { class: "auto-sicherungen" });
   const zeit = (iso) => { const d = new Date(iso); return isNaN(d) ? "?" : d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); };
   async function ladeAuto() {
@@ -52,9 +76,10 @@ export function zeigeSicherung(root, ctx) {
     h("h2", null, "Sicherung"),
     h("p", null, "Deine Bibliothek liegt nur in diesem Browser (" + anzahl + " Titel). Mach regelmäßig eine Sicherungsdatei und leg sie an einen sicheren Ort, z. B. in dein Cloud-Laufwerk."),
     h("div", { class: "zeile" },
-      h("button", { class: "haupt", onclick: () => download(sicherungsName(), exportiere(bib.zustand)) }, "Sicherung speichern (Datei)"),
+      h("button", { class: "haupt", onclick: async () => { const ok = await speichereSicherung(bib.zustand); if (ok) { meldung.textContent = "Sicherung gespeichert (" + anzahl + " Titel)."; letzte.textContent = letzteText(); } } }, "Sicherung speichern (Datei)"),
       h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei),
-    h("p", { class: "hinweis" }, "Einspielen fügt nur hinzu: vorhandene Titel und Sichtungen bleiben unverändert."),
+    letzte,
+    h("p", { class: "hinweis" }, "Einspielen fügt nur hinzu: vorhandene Titel und Sichtungen bleiben unverändert. Auf einem neuen Gerät oder nach dem Löschen der App-Daten holt das Einspielen deine ganze Bibliothek zurück."),
     meldung, fehler,
     auto,
     h("p", { class: "hinweis" }, ctx.dauerhaft ? "Der Browser hält die Daten dauerhaft vor (auch bei knappem Speicher)." : "Der Browser hat den Speicher nicht als dauerhaft zugesagt. Eine Sicherungsdatei ist deshalb besonders wichtig."));

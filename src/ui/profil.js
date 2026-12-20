@@ -103,7 +103,7 @@ function sichtungsFormular(ctx, t, alt, fertig) {
   let entwurf = { fertig: async () => {} };
   const formular = h("form", { class: "formular sichtung-form", onsubmit: speichern },
     h("h3", null, alt ? "Sichtung bearbeiten" : "Neue Sichtung"), banner,
-    h("label", null, "Bewertung ", info("Ein Name für diese Bewertung, zum Beispiel „Ich“ oder „Anna“. Nur nötig, wenn ihr denselben Titel getrennt bewertet: Der Name steht dann über der Sichtung. Leer lassen ist völlig in Ordnung."), name), vorschlaege(name, namenVorschlaege(bib)),
+    h("label", null, h("span", { class: "labelkopf" }, "Bewertung ", info("Ein Name für diese Bewertung, zum Beispiel „Ich“ oder „Anna“. Nur nötig, wenn ihr denselben Titel getrennt bewertet: Der Name steht dann über der Sichtung. Leer lassen ist völlig in Ordnung.")), name), vorschlaege(name, namenVorschlaege(bib)),
     h("label", null, "Ton-Sprache", ton), vorschlaege(ton, sprachVorschlaege(bib, t)), h("label", null, "Untertitel", untertitel), vorschlaege(untertitel, sprachVorschlaege(bib, t)), h("label", null, "Gesehen am", datum),
     h("h4", null, "Grundkategorien"), h("div", { class: "punkte" }, reihen.slice(0, kern.length)),
     nGenre ? h("h4", null, "Passend zu den Genres ", info("Aus den Genres dieses Titels vorgeschlagen. Bewertest du eine, wird sie zu einer eigenen Kategorie und steht danach auch bei anderen Titeln unter „Weitere Kategorien“.")) : null,

@@ -3,6 +3,7 @@ import { artName, artHinzufuegen, chipAufteilung } from "../arten.js";
 import { gesamtWertung, kategorienSpanne, spanneText, istGeplant, setzeGeplant } from "../model.js";
 import { alleGenres, filtereNachGenres } from "../genres.js";
 import { ansichtSteuerung } from "./ansicht.js";
+import { sicherungsLeiste } from "./sicherungsleiste.js";
 import { sortiereTitel, formatWertung, SORTIERUNGEN } from "../sortierung.js";
 import { abgleich, uebernehmeGeplant, unterschied, beideGesehen } from "../abgleich.js";
 
@@ -193,6 +194,6 @@ export function zeigeBibliothek(root, ctx) {
       umschalter.append(h("button", { type: "button", role: "tab", class: "chip" + (ansicht === k ? " aktiv" : ""), "aria-selected": String(ansicht === k), onclick: () => { ansicht = k; art = "alle"; genres = []; zeichne(); } }, name + " (" + zahl + ")"));
     umschalter.append(info("„Angeschaut“ sind Titel, die du schon gesehen hast und bewertest. „Noch anschauen“ ist deine Merkliste: Dort stehen Titel ohne Bewertung, sie zählen in keinem Mittelwert und werden nicht geteilt. Im Schnellmenü eines Titels (Text antippen) wechselst du zwischen beiden."));
   }
-  root.append(h("h2", null, "Bibliothek"), umschalter, suchfeld, h("div", { class: "leiste" }, chips, auswahl), genreLeiste, raster);
+  root.append(sicherungsLeiste(ctx) || "", h("h2", null, "Bibliothek"), umschalter, suchfeld, h("div", { class: "leiste" }, chips, auswahl), genreLeiste, raster);
   zeichne();
 }
