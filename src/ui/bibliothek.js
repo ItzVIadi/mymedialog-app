@@ -2,6 +2,7 @@ import { h, leeren, info } from "./dom.js";
 import { artName, artHinzufuegen, chipAufteilung } from "../arten.js";
 import { gesamtWertung, kategorienSpanne, spanneText, istGeplant, setzeGeplant } from "../model.js";
 import { alleGenres, filtereNachGenres } from "../genres.js";
+import { ansichtSteuerung } from "./ansicht.js";
 import { sortiereTitel, formatWertung, SORTIERUNGEN } from "../sortierung.js";
 import { abgleich, uebernehmeGeplant, unterschied, beideGesehen } from "../abgleich.js";
 
@@ -34,6 +35,7 @@ export function zeigeBibliothek(root, ctx) {
   let sortierung = (() => { const e = bib.zustand.einstellungen.sortierung; if (e && e !== "zuletzt") return e; try { return localStorage.getItem("watchlog.sortierung") || "wertung-ab"; } catch (_) { return "wertung-ab"; } })();
   if (!SORTIERUNGEN.some(([k]) => k === sortierung)) sortierung = "wertung-ab";
   const raster = h("div", { class: "raster" });
+  const kachelAnsicht = ansichtSteuerung(raster);
   const suchfeld = h("input", { type: "search", placeholder: "In der Bibliothek suchen…", "aria-label": "Suche in der Bibliothek", oninput: (e) => { text = e.target.value; zeichne(); } });
   const chips = h("div", { class: "chips" });
   const genreLeiste = h("div", { class: "chips genre-leiste" });
@@ -152,6 +154,7 @@ export function zeigeBibliothek(root, ctx) {
     }
     genreLeiste.append(gWrap, ...genres.map((g) => h("button", { class: "chip aktiv klein", title: "Entfernen", onclick: () => { genres = genres.filter((x) => x !== g); zeichne(); } }, g + " ×")));
     if (genres.length > 1) genreLeiste.append(h("span", { class: "hinweis" }, genreModus === "alle" ? "Titel mit allen gewählten Genres" : "Titel mit mindestens einem der Genres"));
+    genreLeiste.append(kachelAnsicht.menue);
     leeren(raster);
     const q = text.trim().toLowerCase();
     const gefiltert = alleTitel

@@ -69,6 +69,8 @@ export function zeigeFremdesProfil(root, ctx, id) {
   if (!p) { root.append(h("p", { class: "leer" }, "Profil nicht gefunden."), h("a", { class: "knopf-link", href: "#/profile" }, "Zu den Profilen")); return; }
   const gewaehlt = new Set();
   let nurFehlende = false;
+  let vergleichen = false; // Vergleichsmodus: nur Titel, die ihr beide gesehen habt; Klick auf einen Titel zeigt den Vergleich
+  const vergleichbar = (r) => (r.status === "habe" || r.status === "vielleicht") && !istGeplant(r.mein) && gesamtWertung(r.mein) !== null;
   const meld = h("p", { class: "hinweis", "aria-live": "polite" });
   const platz = h("div");
   const rang = (r) => gesamtWertung(r.t) ?? -1;
@@ -99,12 +101,15 @@ export function zeigeFremdesProfil(root, ctx, id) {
         h("label", { class: "haken" }, h("input", { type: "checkbox", checked: gewaehlt.has(t.id), "aria-label": t.titel + " auswählen", onchange: (e) => { if (e.target.checked) gewaehlt.add(t.id); else gewaehlt.delete(t.id); zeichneKopf(); } })),
         h("button", { class: "sekundaer", onclick: () => merke([t]) }, "Noch anschauen"));
     }
-    let vergleich = null;
-    if ((status === "habe" || status === "vielleicht") && !istGeplant(mein) && gesamtWertung(mein) !== null) {
+    const titelZeile = h("span", null, h("strong", null, t.titel), " · " + [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ") + " · " + fremd);
+    if (vergleichen) {
       const v = (() => { try { return vergleiche(bib, mein).find((x) => x.profilId === id); } catch (_) { return null; } })();
-      if (v) vergleich = h("details", { class: "vergleich-zeile" }, h("summary", null, "Vergleich mit deiner Wertung"), vergleichsBlock(mein, v));
+      if (v) {
+        const d = h("details", { class: "vergleich-zeile" }, h("summary", null, h("strong", null, t.titel), " · du ★ " + formatWertung(gesamtWertung(mein)) + " · " + (p.name || "andere Person") + " " + (w !== null ? "★ " + formatWertung(w) : "unbewertet")), vergleichsBlock(mein, v));
+        return h("li", { class: "vergleich-eintrag" }, d);
+      }
     }
-    return h("li", null, h("span", null, h("strong", null, t.titel), " · " + [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ") + " · " + fremd), rechts, vergleich);
+    return h("li", null, titelZeile, rechts);
   }
 
   const kopf = h("div", { class: "zeile abgleich-kopf" });
@@ -112,6 +117,8 @@ export function zeigeFremdesProfil(root, ctx, id) {
   function zeichneKopf() {
     leeren(kopf);
     const fehlen = daten.filter((r) => r.status === "fehlt");
+    kopf.append(h("button", { class: vergleichen ? "haupt" : "sekundaer", "aria-pressed": String(vergleichen), onclick: () => { vergleichen = !vergleichen; zeichne(); } }, vergleichen ? "Vergleich beenden" : "Vergleichen"));
+    if (vergleichen) { kopf.append(h("span", { class: "hinweis" }, daten.filter(vergleichbar).length + " Titel habt ihr beide bewertet. Tippe auf einen Titel für den Vergleich.")); return; }
     kopf.append(
       h("label", { class: "haken" }, h("input", { type: "checkbox", checked: nurFehlende, onchange: (e) => { nurFehlende = e.target.checked; zeichne(); } }), " Nur, was ich noch nicht habe (" + fehlen.length + ")"),
       h("button", { class: "sekundaer", disabled: !gewaehlt.size, onclick: () => merke(fehlen.filter((r) => gewaehlt.has(r.t.id)).map((r) => r.t)) }, "Ausgewählte merken (" + gewaehlt.size + ")"),
@@ -120,9 +127,9 @@ export function zeigeFremdesProfil(root, ctx, id) {
   function zeichne() {
     daten = abgleich(bib.zustand, p).sort((a, b) => rang(b) - rang(a) || a.t.titel.localeCompare(b.t.titel, "de"));
     zeichneKopf();
-    const sicht = nurFehlende ? daten.filter((r) => r.status === "fehlt") : daten;
+    const sicht = vergleichen ? daten.filter(vergleichbar) : nurFehlende ? daten.filter((r) => r.status === "fehlt") : daten;
     leeren(platz);
-    platz.append(sicht.length ? h("ul", { class: "auto-liste abgleich-liste" }, sicht.map(zeile)) : h("p", { class: "leer" }, nurFehlende ? "Du hast schon alles aus diesem Profil." : "Dieses Profil ist leer."));
+    platz.append(sicht.length ? h("ul", { class: "auto-liste abgleich-liste" }, sicht.map(zeile)) : h("p", { class: "leer" }, vergleichen ? "Ihr habt noch keinen Titel gemeinsam bewertet." : nurFehlende ? "Du hast schon alles aus diesem Profil." : "Dieses Profil ist leer."));
   }
   zeichne();
   root.append(h("a", { href: "#/profile", class: "zurueck" }, "← Profile"),

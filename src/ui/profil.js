@@ -28,10 +28,14 @@ function sichtungsFormular(ctx, t, alt, fertig) {
   const { bib } = ctx;
   const punkte = Object.assign({}, alt ? alt.punkte : {});
   const fehler = h("p", { class: "hinweis fehler", role: "alert" });
-  const listeId = "sprachen-" + Math.random().toString(36).slice(2, 8);
-  const name = h("input", { type: "text", list: "namen-" + t.id.length, maxlength: 40, value: alt ? (alt.name || "") : "", "aria-label": "Wer hat bewertet? (freiwillig)", placeholder: "z. B. Ich oder Anna" });
-  const ton = h("input", { type: "text", list: listeId, maxlength: 40, value: alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""), "aria-label": "Ton-Sprache", placeholder: "z. B. Deutsch" });
-  const untertitel = h("input", { type: "text", list: listeId, maxlength: 40, value: alt ? alt.untertitel : "", "aria-label": "Untertitel", placeholder: "keine" });
+  const name = h("input", { type: "text", maxlength: 40, value: alt ? (alt.name || "") : "", "aria-label": "Bewertung", placeholder: "z. B. Ich oder Anna" });
+  // Vorschlaege als eigene Knoepfe statt <datalist>: das Browser-Auswahlfenster hielt das Feld "fest" und holte den Fokus zurueck.
+  const vorschlaege = (feld, liste) => {
+    const ein = [...new Set(liste)].filter(Boolean).slice(0, 8);
+    return ein.length ? h("div", { class: "chips vorschlaege" }, ein.map((v) => h("button", { type: "button", class: "chip klein", onclick: () => { feld.value = v; feld.dispatchEvent(new Event("input", { bubbles: true })); } }, v))) : null;
+  };
+  const ton = h("input", { type: "text", maxlength: 40, value: alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""), "aria-label": "Ton-Sprache", placeholder: "z. B. Deutsch" });
+  const untertitel = h("input", { type: "text", maxlength: 40, value: alt ? alt.untertitel : "", "aria-label": "Untertitel", placeholder: "keine" });
   const datum = h("input", { type: "date", value: alt ? alt.datum : new Date().toISOString().slice(0, 10), "aria-label": "Gesehen am" });
   const notiz = h("textarea", { rows: 4, maxlength: 5000, "aria-label": "Notiz", placeholder: "Deine Notiz…" }, alt ? alt.notiz : "");
   const aktive = sortiert(bib.zustand.kategorien).filter((c) => gehoertZu(c, t.art)).map((c) => c.id);
@@ -99,10 +103,8 @@ function sichtungsFormular(ctx, t, alt, fertig) {
   let entwurf = { fertig: async () => {} };
   const formular = h("form", { class: "formular sichtung-form", onsubmit: speichern },
     h("h3", null, alt ? "Sichtung bearbeiten" : "Neue Sichtung"), banner,
-    h("datalist", { id: listeId }, sprachVorschlaege(bib, t).map((s) => h("option", { value: s }))),
-    h("datalist", { id: "namen-" + t.id.length }, namenVorschlaege(bib).map((n) => h("option", { value: n }))),
-    h("label", null, "Wer hat bewertet? (freiwillig) ", info("Nur nötig, wenn ihr denselben Titel getrennt bewertet, zum Beispiel „Ich“ und „Anna“. Der Name steht dann über der Sichtung. Leer lassen ist völlig in Ordnung."), name),
-    h("label", null, "Ton-Sprache", ton), h("label", null, "Untertitel", untertitel), h("label", null, "Gesehen am", datum),
+    h("label", null, "Bewertung ", info("Ein Name für diese Bewertung, zum Beispiel „Ich“ oder „Anna“. Nur nötig, wenn ihr denselben Titel getrennt bewertet: Der Name steht dann über der Sichtung. Leer lassen ist völlig in Ordnung."), name), vorschlaege(name, namenVorschlaege(bib)),
+    h("label", null, "Ton-Sprache", ton), vorschlaege(ton, sprachVorschlaege(bib, t)), h("label", null, "Untertitel", untertitel), vorschlaege(untertitel, sprachVorschlaege(bib, t)), h("label", null, "Gesehen am", datum),
     h("h4", null, "Grundkategorien"), h("div", { class: "punkte" }, reihen.slice(0, kern.length)),
     nGenre ? h("h4", null, "Passend zu den Genres ", info("Aus den Genres dieses Titels vorgeschlagen. Bewertest du eine, wird sie zu einer eigenen Kategorie und steht danach auch bei anderen Titeln unter „Weitere Kategorien“.")) : null,
     nGenre ? h("div", { class: "punkte" }, reihen.slice(kern.length, kern.length + nGenre)) : null,
@@ -161,7 +163,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
 
   platz.append(st.was === "neu" ? sichtungsFormular(ctx, t, null, () => { st.was = null; ctx.neu(); }) : h("button", { class: "haupt", onclick: () => { st.was = "neu"; ctx.neu(); } }, "+ Neue Sichtung"));
   const genreFehler = h("p", { class: "hinweis fehler", role: "alert" });
-  const genreFeld = h("input", { type: "text", maxlength: 30, list: "genre-vorschlaege", placeholder: "Eigenes Genre, z. B. Weihnachten", "aria-label": "Eigenes Genre hinzufügen" });
+  const genreFeld = h("input", { type: "text", maxlength: 30, placeholder: "Eigenes Genre, z. B. Weihnachten", "aria-label": "Eigenes Genre hinzufügen" });
   const genreAendern = async (fn) => { genreFehler.textContent = ""; try { t.eigeneGenres = fn(t).eigeneGenres; await ctx.speichern(); ctx.neu(); } catch (e) { genreFehler.textContent = e.message; } };
   const quellGenres = normalisiereGenres(t.genres);
   const schon = new Set(normalisiereGenres(t.genres).concat(t.eigeneGenres || []).map((g) => g.toLowerCase()));
@@ -171,7 +173,6 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
       quellGenres.map((g) => h("span", { class: "chip statisch" }, g)),
       (t.eigeneGenres || []).map((g) => h("span", { class: "chip statisch eigen" }, g, h("button", { class: "x", "aria-label": g + " entfernen", onclick: () => genreAendern((x) => eigenesGenreEntfernen(x, g)) }, "×"))),
       !quellGenres.length && !(t.eigeneGenres || []).length ? h("span", { class: "hinweis" }, "Noch keine Genres.") : null),
-    h("datalist", { id: "genre-vorschlaege" }, alleGenres(Object.values(bib.zustand.titel)).map((g) => h("option", { value: g.name }))),
     h("div", { class: "chips genre-vorschlag" }, h("span", { class: "hinweis" }, "Genre hinzufügen:"),
       vorschlaege.map((g) => h("button", { type: "button", class: "chip", title: "Zu diesem Titel hinzufügen", onclick: () => genreAendern((x) => eigenesGenreHinzufuegen(x, g.name)) }, "+ " + g.name)),
       h("button", { type: "button", class: "plus", "aria-label": "Eigenes Genre eingeben", "aria-expanded": String(!!st.genreOffen), title: "Eigenes Genre eingeben", onclick: () => { st.genreOffen = !st.genreOffen; ctx.neu(); } }, "+")),

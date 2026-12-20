@@ -232,3 +232,10 @@ a.knopf-link.klein{padding:3px 10px;font-size:13px}
 input.nr-feld{width:120px;flex:none}
 .folge-neu input[type=text]{flex:1;min-width:120px}
 .vergleich-zeile{flex-basis:100%}
+.vergleich-eintrag{display:block!important}.vergleich-zeile>summary{cursor:pointer;padding:4px 0}
+.ansicht-wrap{margin-left:auto;position:relative}
+.ansicht-liste{right:0;left:auto;max-height:none;overflow:visible;gap:6px;min-width:190px;z-index:6}
+.raster.dicht{gap:8px}.raster.dicht .kachel-text span{display:none}.raster.dicht .kachel-text{padding:5px 6px;font-size:12px}
+.raster.sehr-dicht{gap:5px}.raster.sehr-dicht .kachel-text span,.raster.sehr-dicht .menue-hinweis{display:none}.raster.sehr-dicht .kachel-text{padding:3px 4px;font-size:10px;line-height:1.15}
+.raster.dicht .menue-hinweis{display:none}
+.vorschlaege{margin:2px 0 8px}
