@@ -185,15 +185,20 @@ button.link.gefahr{color:#ff8a8a;border-color:rgba(255,138,138,.4)}
 button.haupt.kein-abstand{margin-top:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .plus{display:inline-flex;align-items:center;justify-content:center;flex:none}
-h2 .info,h3 .info{position:relative;top:-2px;margin-left:6px}
-.info-knopf{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+/* Info-Knopf: ueberall gleich gross (1,35 rem), direkt hinter dem Text, mittig zur Textzeile */
+.info{display:inline-block;vertical-align:middle;margin-left:6px;line-height:1}
+.info-knopf{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:1.35rem;height:1.35rem;min-width:0;min-height:0;margin:0;padding:0;line-height:1}
+.haken-text{flex:1;min-width:0}
+.haken input[type=checkbox]{flex:none;margin:.35em 0 0}
+h2 .info,h3 .info,h4 .info,summary .info{position:relative;top:-.1em}
+.haken,.einst label.haken{align-items:flex-start}
 .scanner{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
 .scanner-inhalt{background:var(--card);border:1px solid var(--rand);border-radius:14px;padding:16px;max-width:480px;width:100%}
 .scanner-video{width:100%;border-radius:10px;background:#000;aspect-ratio:4/3;object-fit:cover}
 
 .einst{margin:18px 0;padding-bottom:6px;border-bottom:1px solid var(--rand)}.einst h3{margin:0 0 8px}
 .einst label{display:block;margin:8px 0}.einst label.haken{display:flex}
-.einst select{padding:8px 12px;border-radius:10px;border:1px solid var(--rand);background:var(--card);color:var(--text);font:inherit;margin-left:6px}
+.einst select{padding:8px 12px;border-radius:10px;border:1px solid var(--rand);background:var(--card);color:var(--text);font:inherit;margin:6px 0 0}
 a.knopf-link{display:inline-block;padding:8px 14px;border-radius:10px;border:1px solid var(--rand);background:var(--card)}
 
 /* Kopfzeile ueber die volle Breite (auch ueber der Seitenleiste); der Menue-Knopf sitzt genau ueber der Symbolspalte */

@@ -70,7 +70,7 @@ export function zeigeTeilen(root, ctx) {
   zeigeFelder();
   root.append(h("h2", null, "Teilen ", info("Dein Profil wird in einen Text (Link) oder eine Datei verpackt. Wer ihn öffnet, bekommt eine Kopie deines Stands von jetzt, mit nichts anderem als dem, was du gewählt hast. Später neu teilen heißt: Die Person öffnet den neuen Link und ersetzt die alte Kopie. Titel auf „Noch anschauen“ werden nie mitgeschickt.")),
     h("p", null, "Schick dein Profil an jemanden. Die Person öffnet es in ihrer Watchlog-App und sieht deine Bewertungen neben ihren eigenen. Dein Profil geht nur an die, denen du den Link oder die Datei gibst."),
-    zeile, h("label", { class: "haken" }, notizen, " Notizen mitschicken ", info("Deine Notizen zu jeder Sichtung gehen mit, wenn das Häkchen gesetzt ist. Ohne Häkchen sieht die andere Person nur deine Punkte.")),
+    zeile, h("label", { class: "haken" }, notizen, h("span", { class: "haken-text" }, "Notizen mitschicken ", info("Deine Notizen zu jeder Sichtung gehen mit, wenn das Häkchen gesetzt ist. Ohne Häkchen sieht die andere Person nur deine Punkte."))),
     h("p", { class: "hinweis" }, "Die Voreinstellung für Notizen änderst du unter „Einstellungen“."), erg, fehler);
   aktualisiere();
 }
@@ -80,7 +80,7 @@ export function zeigeEinstellungen(root, ctx) {
   const e = bib.zustand.einstellungen;
   const meld = h("p", { class: "hinweis", "aria-live": "polite" });
   const sichere = async () => { try { await ctx.speichern(); meld.textContent = "Gespeichert ✓"; } catch (_) { meld.textContent = ""; } };
-  const haken = (feld, text, erklaerung) => { const i = h("input", { type: "checkbox", checked: e[feld], onchange: () => { e[feld] = i.checked; sichere(); } }); return h("label", { class: "haken" }, i, " " + text + " ", info(erklaerung)); };
+  const haken = (feld, text, erklaerung) => { const i = h("input", { type: "checkbox", checked: e[feld], onchange: () => { e[feld] = i.checked; sichere(); } }); return h("label", { class: "haken" }, i, h("span", { class: "haken-text" }, text + " ", info(erklaerung))); };
 
   const name = h("input", { type: "text", maxlength: 40, value: bib.zustand.name || "", "aria-label": "Dein Name" });
   const nameOk = h("button", { class: "sekundaer", onclick: async () => { if (!name.value.trim()) { meld.textContent = "Der Name darf nicht leer sein."; return; } bib.setzeName(name.value); await sichere(); ctx.neu(); } }, "Name speichern");
@@ -100,6 +100,6 @@ export function zeigeEinstellungen(root, ctx) {
     h("section", { class: "einst" }, h("h3", null, "Teilen"),
       haken("notizenTeilen", "Beim Teilen standardmäßig meine Notizen mitschicken", "Beim Erstellen eines Pakets kannst du das für dieses eine Paket trotzdem ändern. Titel auf „Noch anschauen“ werden nie geteilt.")),
     h("section", { class: "einst" }, h("h3", null, "Daten"),
-      h("p", { class: "hinweis" }, "Deine Daten liegen nur in diesem Browser auf diesem Gerät" + (ctx.dauerhaft ? " (der Browser hat sie als dauerhaft markiert)." : ".") + " Sichere sie regelmäßig als Datei."),
+      h("p", { class: "hinweis" }, (istNativ() ? "Deine Daten liegen nur auf diesem Gerät" : "Deine Daten liegen nur in diesem Browser auf diesem Gerät") + (ctx.dauerhaft ? " (das Gerät hat sie als dauerhaft markiert)." : ".") + " Sichere sie regelmäßig als Datei."),
       h("div", { class: "zeile" }, h("a", { class: "knopf-link", href: "#/sicherung" }, "Zur Sicherung"))), meld);
 }
