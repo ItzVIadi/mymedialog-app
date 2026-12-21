@@ -31,3 +31,9 @@ export function aktualisierungsText(alt, neu) {
   const datum = alt.importiertAm ? " (gespeichert am " + alt.importiertAm.slice(0, 10).split("-").reverse().join(".") + ")" : "";
   return { warnung, text: "Gespeichert ist: „" + alt.name + "“ mit " + alt.titelAnzahl + " Titeln" + datum + ". Neu im Paket: „" + (neu.name || "Ohne Namen") + "“ mit " + n + " Titeln." + (warnung ? " Der Name ist anders als bisher. Ersetze das Profil nur, wenn du dem Absender traust." : "") };
 }
+
+// Datei zum Weitergeben eines Profils. ".watchlog" ist der fruehere Name und bleibt lesbar.
+export const PROFIL_DATEITYPEN = ".mymedialog,.watchlog,application/octet-stream";
+export function profilDateiName(name) {
+  return "mymedialog-" + (name || "profil").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + ".mymedialog";
+}

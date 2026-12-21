@@ -1,7 +1,7 @@
 import { h, info, leeren } from "./dom.js";
 import { oeffneScanner } from "./scanner.js";
 import { lesePaketRoh } from "../paket.js";
-import { paketAusHash, aktualisierungsText } from "../teilen.js";
+import { paketAusHash, aktualisierungsText, PROFIL_DATEITYPEN } from "../teilen.js";
 import { gesamtWertung, kategorienSpanne, spanneText, istGeplant } from "../model.js";
 import { abgleich, uebernehmeGeplant, vergleiche } from "../abgleich.js";
 import { vergleichsBlock } from "./vergleich.js";
@@ -35,7 +35,7 @@ export function zeigeEmpfangen(root, ctx, paket) {
 export function zeigeProfile(root, ctx) {
   const { bib } = ctx;
   const fehler = h("p", { class: "hinweis fehler", role: "alert" });
-  const datei = h("input", { type: "file", accept: ".watchlog,application/octet-stream", hidden: true, "aria-label": "Profil-Datei wählen" });
+  const datei = h("input", { type: "file", accept: PROFIL_DATEITYPEN, hidden: true, "aria-label": "Profil-Datei wählen" });
   datei.addEventListener("change", async () => {
     fehler.textContent = ""; const f = datei.files && datei.files[0]; if (!f) return;
     if (f.size > 30 * 1024 * 1024) { fehler.textContent = "Datei ist zu groß."; return; }
@@ -59,7 +59,7 @@ export function zeigeProfile(root, ctx) {
       : h("p", { class: "hinweis" }, "Noch kein Profil von jemand anderem. Öffne einen Link, den du bekommen hast, oder füge ihn hier ein."),
     h("div", { class: "zeile" }, h("button", { class: "haupt kein-abstand", onclick: scanne }, "📷 QR-Code scannen"), info("Die Kamera öffnet sich. Halte sie auf den QR-Code von der Teilen-Seite einer anderen Person. Danach siehst du, von wem das Profil ist, und bestätigst mit „Hinzufügen“. Die Kamera wird nur zum Scannen benutzt, es wird nichts gespeichert.")),
     h("div", { class: "zeile" }, feld, h("button", { class: "sekundaer", onclick: ok }, "Link öffnen")),
-    h("div", { class: "zeile" }, h("button", { class: "sekundaer", onclick: () => datei.click() }, "Profil-Datei öffnen (.watchlog)"), datei), fehler);
+    h("div", { class: "zeile" }, h("button", { class: "sekundaer", onclick: () => datei.click() }, "Profil-Datei öffnen (.mymedialog)"), datei), fehler);
 }
 
 export function zeigeFremdesProfil(root, ctx, id) {

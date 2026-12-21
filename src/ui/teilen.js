@@ -1,6 +1,6 @@
 import { h, info } from "./dom.js";
 import { erzeugePaket } from "../paket.js";
-import { auswahlIds, empfehlung, linkAus } from "../teilen.js";
+import { auswahlIds, empfehlung, linkAus, profilDateiName } from "../teilen.js";
 import { download, istNativ, basisAdresse, teileLink } from "./sicherung.js";
 import { artName } from "../arten.js";
 import { SORTIERUNGEN } from "../sortierung.js";
@@ -46,10 +46,10 @@ export function zeigeTeilen(root, ctx) {
       if (mein !== lauf) return; // veraltete Berechnung
       const e = empfehlung(paket.laenge);
       const link = linkAus(basisAdresse(), paket.text);
-      const dateiName = "mymedialog-" + (bib.zustand.name || "profil").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + ".watchlog";
+      const dateiName = profilDateiName(bib.zustand.name);
       const linkFeld = h("input", { type: "text", readonly: true, value: link, "aria-label": "Link zum Teilen" });
       const kopieren = h("button", { class: "haupt", disabled: e.link === "nein", onclick: async () => { try { await navigator.clipboard.writeText(link); kopieren.textContent = "Kopiert ✓"; } catch (_) { linkFeld.select(); kopieren.textContent = "Markiert – bitte Strg+C"; } } }, "Link kopieren");
-      const datei = h("button", { class: "sekundaer", onclick: () => download(dateiName, paket.bytes, "application/octet-stream") }, "Datei speichern (.watchlog)");
+      const datei = h("button", { class: "sekundaer", onclick: () => download(dateiName, paket.bytes, "application/octet-stream") }, "Datei speichern (.mymedialog)");
       const teilen = navigator.share || istNativ() ? h("button", { class: "sekundaer", onclick: () => teileLink("Mein Profil bei MyMedialog", link) }, "Teilen …") : null;
       let qr = null;
       if (e.qr) { try { qr = qrBild(link); } catch (_) { qr = null; } }
