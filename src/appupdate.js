@@ -29,3 +29,8 @@ export function gemerktesUpdate(aktuell, gespeichert) {
   if (!gespeichert || !istNeuer(gespeichert.version, aktuell) || !githubLink(gespeichert.link)) return null;
   return { version: gespeichert.version, link: gespeichert.link };
 }
+
+// Nachsehen beim App-Start und beim Zurueckkehren; die Minute Abstand haelt das GitHub-Limit ohne Anmeldung (60/h) sicher ein.
+export function pruefungFaellig(jetzt, zuletzt) {
+  return jetzt < zuletzt || jetzt - zuletzt >= 6e4;
+}

@@ -1,10 +1,14 @@
 import { h } from "./dom.js";
 import { istNativ } from "./sicherung.js";
-import { RELEASES_API, neuereVersion, gemerktesUpdate } from "../appupdate.js";
+import { RELEASES_API, neuereVersion, gemerktesUpdate, pruefungFaellig } from "../appupdate.js";
 
 // Meldet "Neue Version verfügbar": Der neue Service Worker wartet, bis der Nutzer auf "Aktualisieren" klickt.
 export function ueberwacheUpdates() {
   if (!("serviceWorker" in navigator)) return;
+  if (istNativ()) { // Die App bringt ihre Dateien mit: kein Service Worker, sonst erscheint dort nach jeder APK die Web-Leiste.
+    navigator.serviceWorker.getRegistrations().then((alle) => alle.forEach((r) => r.unregister())).catch(() => {});
+    return;
+  }
   let leiste = null, neuLaden = false;
   const zeige = (worker) => {
     if (leiste) return;
@@ -30,7 +34,7 @@ export function ueberwacheUpdates() {
 
 // Android-App: Sie bringt ihre Dateien fest mit und aktualisiert sich nicht selbst. Deshalb nachsehen, ob es auf GitHub eine neuere APK gibt.
 // Die eingebaute Version kommt aus src/appversion.js (wird nur beim Bauen der App erzeugt; in der Web-Version fehlt die Datei, dann passiert nichts).
-const LETZTE_PRUEFUNG = "watchlog.app-update-geprueft", GEFUNDEN = "watchlog.app-update-gefunden";
+const GEFUNDEN = "watchlog.app-update-gefunden";
 let offen = null; // { version, link, aktuell }, solange ein Update bereitsteht
 
 // Knopf fuer die Kopfzeile (null ohne Update). Die Kopfzeile wird bei jedem Seitenwechsel neu gebaut und holt ihn sich hier.
@@ -46,14 +50,15 @@ export async function pruefeAppUpdate(beiFund) {
   try { aktuell = (await import("../appversion.js")).APP_VERSION; } catch (_) { return; }
   const setze = (r) => { offen = r ? { ...r, aktuell } : null; if (beiFund) beiFund(); };
   try { const g = gemerktesUpdate(aktuell, JSON.parse(localStorage.getItem(GEFUNDEN))); if (g) setze(g); } catch (_) {}
+  let zuletzt = 0; // nur im Speicher: jeder App-Start sieht sofort nach
   const pruefe = async () => {
     try {
-      const jetzt = Date.now(), zuletzt = Number(localStorage.getItem(LETZTE_PRUEFUNG)) || 0;
-      if (jetzt - zuletzt < 36e5 && jetzt >= zuletzt) return; // hoechstens einmal pro Stunde (GitHub begrenzt Anfragen ohne Anmeldung)
+      const jetzt = Date.now();
+      if (!pruefungFaellig(jetzt, zuletzt)) return;
+      zuletzt = jetzt;
       const antwort = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
       if (!antwort.ok) return;
       const r = neuereVersion(aktuell, await antwort.json());
-      localStorage.setItem(LETZTE_PRUEFUNG, String(jetzt));
       if (r) localStorage.setItem(GEFUNDEN, JSON.stringify(r)); else localStorage.removeItem(GEFUNDEN);
       setze(r);
     } catch (_) { /* offline: spaeter nochmal */ }
