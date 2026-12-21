@@ -171,7 +171,7 @@ export function zeigeOrdner(root, ctx, gid) {
   } }, "Nach neuen Teilen suchen");
   root.append(h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"), h("h2", null, g.name),
     h("p", { class: "gesamt" }, w !== null ? "★ " + formatWertung(w) + " (Durchschnitt aus " + bewertet + (bewertet === 1 ? " bewerteten Teil)" : " bewerteten Teilen)") : "noch nicht bewertet"),
-    h("p", { class: "hinweis" }, anzahlText(g, anzahl) + (g.teile.every((x) => x.vonHand) ? " in diesem Ordner. " : " in deiner Bibliothek. "), info("Jeden Teil bewertest du einzeln. Die Wertung des Ordners ist der Durchschnitt der bewerteten Teile.")),
+    h("p", { class: "hinweis" }, anzahlText(g, anzahl, drin.filter((t) => teile.has(teilId(t)) && !istGeplant(t)).length) + (g.teile.every((x) => x.vonHand) ? " in diesem Ordner. " : ". "), info("Jeden Teil bewertest du einzeln. Die Wertung des Ordners ist der Durchschnitt der bewerteten Teile.")),
     zeilen.length ? h("ul", { class: "teile" }, zeilen) : h("p", { class: "leer" }, "Noch nichts in diesem Ordner."),
     h("div", { class: "zeile" }, g.teile.some((x) => !Object.hasOwn(z.titel, teilId(x))) || g.teile.some((x) => !x.vonHand) ? h("button", { type: "button", class: "haupt", onclick: () => { ctx.reihe = { bundle: { id: gid, name: g.name, teile: g.teile }, von: null }; ctx.gehe("#/reihe"); } }, "Teile ansehen und auswählen") : null,
       ),

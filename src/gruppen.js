@@ -1,6 +1,6 @@
 // Ordner fuer zusammengehoerige Titel (Staffeln, Filme, Ableger). Jeder Titel bleibt ein eigener Eintrag mit t.gruppe;
 // zustand.gruppen[id] merkt sich ALLE bekannten Teile, auch die (noch) nicht hinzugefuegten.
-import { newTitel, gesamtWertung, setzeGeplant } from "./model.js";
+import { newTitel, gesamtWertung, setzeGeplant, istGeplant } from "./model.js";
 import { staffelNr } from "./sources/folgen.js";
 
 export const teilId = (x) => x.quelle + ":" + x.quelleId;
@@ -34,6 +34,7 @@ export function zaehleGanz(e, zustand) {
   const alle = Object.values(zustand.titel).filter((t) => t.gruppe === e.id);
   const platz = new Set(zustand.gruppen[e.id].teile.map(teilId));
   e.anzahl = alle.filter((t) => platz.has(teilId(t))).length;
+  e.gesehen = alle.filter((t) => platz.has(teilId(t)) && !istGeplant(t)).length;
   e.gesamt = ordnerWertung(alle);
 }
 
@@ -175,7 +176,11 @@ export function setzeOrdnerBild(zustand, gid, bild) {
   if (bild) zustand.gruppen[gid].bild = bild; else delete zustand.gruppen[gid].bild;
 }
 
-export const anzahlText = (g, anzahl) => (g.teile.every((x) => x.vonHand) ? anzahl + " Titel" : anzahl + " von " + g.teile.length + " Teilen");
+// "1 von 12 gesehen": Teile auf der Merkliste und noch nicht hinzugefuegte zaehlen nicht als gesehen. Reine Hand-Ordner ohne Offenes: "3 Titel".
+export const anzahlText = (g, anzahl, gesehen = anzahl) => {
+  const hand = g.teile.every((x) => x.vonHand);
+  return hand && gesehen === anzahl ? anzahl + " Titel" : gesehen + " von " + (hand ? anzahl : g.teile.length) + " gesehen";
+};
 
 export function loeseOrdner(zustand, gid) {
   for (const t of Object.values(zustand.titel)) if (t.gruppe === gid) delete t.gruppe;

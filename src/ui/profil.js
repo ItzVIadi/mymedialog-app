@@ -1,4 +1,4 @@
-import { h, info } from "./dom.js";
+import { h, info, klickZaehlt } from "./dom.js";
 import { artName } from "../arten.js";
 import { istGeplant, setzeGeplant, newSichtung, setPunkt, durchschnitt, gesamtWertung, kategorienSpanne, spanneText, aendereTitel, datumText, heuteLokal } from "../model.js";
 import { sortiert, nutzen, grundstock, gehoertZu, genreKategorien, sichereKategorien } from "../categories.js";
@@ -68,6 +68,7 @@ function sichtungsFormular(ctx, t, alt, fertig) {
     const setze = () => { punkte[id] = Number(regler.value); regler.classList.remove("ungesetzt"); wert.textContent = regler.value; aktualisiere(); };
     regler.addEventListener("input", setze);
     regler.addEventListener("change", setze);
+    klickZaehlt(regler);
     const loesche = h("button", { type: "button", class: "link", "aria-label": "Bewertung zurücksetzen: " + katName(id), onclick: () => { delete punkte[id]; regler.value = 5; regler.classList.add("ungesetzt"); wert.textContent = "–"; aktualisiere(); } }, "×");
     ui[id] = { regler, wert };
     return h("div", { class: "punktzeile" }, h("span", { class: "kat" }, katName(id) + (aktiv ? "" : " (ausgeblendet)")), regler, wert, loesche);

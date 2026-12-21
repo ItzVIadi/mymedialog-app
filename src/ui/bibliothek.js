@@ -122,7 +122,7 @@ export function zeigeBibliothek(root, ctx) {
     const bild = e.bild || e.erster.bild;
     return h("a", { class: "kachel ordner", href: ziel, "aria-label": "Ordner " + e.name + " öffnen" },
       h("div", { class: "kachel-bild" }, bild ? h("img", { src: bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, e.name.slice(0, 1)), h("span", { class: "ordner-zeichen", title: "Ordner mit mehreren Teilen", "aria-hidden": "true" }, "📁")),
-      h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, anzahlText(bib.zustand.gruppen[e.id], e.anzahl)),
+      h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, anzahlText(bib.zustand.gruppen[e.id], e.anzahl, e.gesehen)),
         w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet")));
   }
 

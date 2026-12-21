@@ -162,9 +162,9 @@ label.mehr-eintrag .gname{flex:1}
 .seitenleiste .symbol{width:24px;text-align:center;font-size:18px;flex:none}
 .seitenleiste .text{opacity:0;transition:opacity .12s}.seitenleiste.offen .text{opacity:1}
 .abdeckung{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:6}
-body{padding-left:56px}body.ohne-menue{padding-left:0}body.ohne-menue .seitenleiste{display:none}
+body{padding-left:calc(56px + env(safe-area-inset-left))}body.ohne-menue{padding-left:env(safe-area-inset-left)}body.ohne-menue .seitenleiste{display:none}
 @media (max-width:699px){
-  body{padding-left:0}
+  body{padding-left:env(safe-area-inset-left)}
   .seitenleiste{width:230px;transform:translateX(-100%);transition:transform .2s ease}
   .seitenleiste.offen{transform:none;width:230px}
   .seitenleiste .text{opacity:1}
@@ -250,7 +250,7 @@ input.nr-feld{width:120px;flex:none}
 .labelkopf{display:block}
 .raster>.leer{grid-column:1/-1}
 /* Handy mit Notch / Home-Balken (iPhone): Inhalte nicht darunter schieben */
-body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
+body{padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
 .update-leiste{bottom:calc(16px + env(safe-area-inset-bottom))}
 
 .sicherungs-leiste.verlust{border-color:rgba(230,100,100,.6);background:rgba(230,100,100,.12)}

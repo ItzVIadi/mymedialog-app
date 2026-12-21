@@ -16,6 +16,15 @@ export function h(tag, attrs, ...kinder) {
 }
 export function leeren(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
 
+// Ein unberuehrter Regler steht schon auf 5: ein Klick darauf aendert nichts und loest kein input/change aus, soll aber zaehlen.
+export function klickZaehlt(regler) {
+  regler.addEventListener("click", () => {
+    if (!regler.classList.contains("ungesetzt")) return;
+    regler.dispatchEvent(new Event("input", { bubbles: true }));
+    regler.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
 // Kleiner Kreis mit "i": Klick zeigt/versteckt eine Erklaerung direkt daneben.
 export function info(text) {
   const box = h("span", { class: "info-text", role: "note", hidden: true }, text);

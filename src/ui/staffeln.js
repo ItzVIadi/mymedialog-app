@@ -1,4 +1,4 @@
-import { h, info } from "./dom.js";
+import { h, info, klickZaehlt } from "./dom.js";
 import { setPunkt, staffelFinden, folgeFinden, staffelEntfernen, staffelWert, durchschnitt, punkteMittel, folgenMittel } from "../model.js";
 import { sortiert, nutzen, grundstock, gehoertZu } from "../categories.js";
 import { formatWertung } from "../sortierung.js";
@@ -28,6 +28,7 @@ function punkteEditor(ctx, t, hole, geaendert) {
       if (neu) bib.zustand.kategorien = nutzen(bib.zustand.kategorien, id);
       await geaendert();
     });
+    klickZaehlt(regler);
     const weg = h("button", { type: "button", class: "link", "aria-label": "Bewertung zurücksetzen: " + name(id), onclick: async () => { const o = hole(false); if (o && id in o.punkte) { delete o.punkte[id]; await geaendert(); } } }, "×");
     return h("div", { class: "punktzeile" }, h("span", { class: "kat" }, name(id)), regler, wert, weg);
   };
