@@ -1,6 +1,8 @@
 import { h, info } from "./dom.js";
 import { artName } from "../arten.js";
 import { newTitel, setzeGeplant } from "../model.js";
+import { reiheHinweis } from "./reihe.js";
+import { gruppeVon } from "../gruppen.js";
 
 // Vorschau eines Suchtreffers: ansehen, ohne etwas zu speichern. Erst "Hinzufuegen" legt den Titel an.
 export function zeigeVorschau(root, ctx) {
@@ -17,6 +19,7 @@ export function zeigeVorschau(root, ctx) {
     fehler.textContent = "";
     try {
       const n = newTitel(t); if (geplant) setzeGeplant(n, true);
+      const gid = gruppeVon(bib.zustand, id); if (gid) n.gruppe = gid;
       const r = bib.titelHinzufuegen(n);
       if (r.neu) await ctx.speichern();
       ctx.vorschau = null;
@@ -32,8 +35,9 @@ export function zeigeVorschau(root, ctx) {
 
   const genres = (t.genres || []).slice(0, 8);
   root.append(
-    h("div", { class: "vorschau-kopf" }, h("a", { href: "#/neu", class: "zurueck" }, "← Zurück zur Suche"), knopf),
+    h("div", { class: "vorschau-kopf" }, h("a", { href: ctx.zurueck === "#/entdecken" ? "#/entdecken" : "#/neu", class: "zurueck" }, "← Zurück"), knopf),
     wahl, fehler,
+    reiheHinweis(ctx, t),
     h("p", { class: "hinweis" }, "Vorschau: Dieser Titel ist noch nicht in deiner Bibliothek. ", info("Du siehst nur, was die Suche gefunden hat. Erst wenn du oben rechts auf „Hinzufügen“ klickst und wählst, wird er gespeichert.")),
     h("div", { class: "profil-kopf" },
       t.bild ? h("img", { src: t.bild, alt: "" }) : h("div", { class: "ohnebild" }, t.titel.slice(0, 1)),

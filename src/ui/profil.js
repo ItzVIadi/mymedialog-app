@@ -8,6 +8,7 @@ import { entwurfAnbinden } from "./entwurf-ui.js";
 import { diktatMoeglich, startDiktat, textEinfuegen } from "./sprache.js";
 import { findeEntwurf } from "../entwurf.js";
 import { staffelBlock, oeffneBlock } from "./staffeln.js";
+import { reiheHinweis } from "./reihe.js";
 import { normalisiereGenres, alleGenres, eigenesGenreHinzufuegen, eigenesGenreEntfernen } from "../genres.js";
 
 const kategorieName = (bib, id, extra) => { const c = bib.zustand.kategorien.find((k) => k.id === id); return c ? c.name : ((extra || []).find((g) => g.id === id) || {}).name || id; };
@@ -199,7 +200,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   root.append(...[
     h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"),
     vorhanden ? h("p", { class: "hinweis" }, "Dieser Titel ist schon in deiner Bibliothek.") : null,
-    kopf, geplantBox, genreBlock, h("h3", null, "Bewertungen"),
+    kopf, reiheHinweis(ctx, t), geplantBox, genreBlock, h("h3", null, "Bewertungen"),
     t.sichtungen.length || st.was ? null : h("p", { class: "leer" }, "Noch keine Bewertung. Bewerte, was du gesehen hast."),
     zeichneSichtungen(), platz, bildDetails,
     h("p", null, h("button", { class: "link gefahr", onclick: async () => { if (confirm("„" + t.titel + "“ mit allen Bewertungen löschen?")) { bib.titelEntfernen(t.id); await ctx.speichern(); ctx.gehe("#/"); } } }, "Titel löschen")),

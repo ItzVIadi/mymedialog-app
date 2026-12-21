@@ -1,7 +1,7 @@
 import { h, leeren, info } from "./dom.js";
 import { artName } from "../arten.js";
 import { sucheAlle } from "../sources/suche.js";
-import { istGeplant } from "../model.js";
+import { trefferZeile } from "./treffer.js";
 
 export function zeigeHinzufuegen(root, ctx) {
   const { bib, tmdbKey, rawgKey, speichern, gehe } = ctx;
@@ -44,25 +44,12 @@ export function zeigeHinzufuegen(root, ctx) {
     }
     liste.append(eigenLink());
     const passend = r.treffer.filter((x) => S.filterArt === "alle" || x.art === S.filterArt);
-    for (const t of passend.slice(0, S.zeige || 20)) {
-      const da = Object.hasOwn(bib.zustand.titel, t.quelle + ":" + t.quelleId) ? bib.zustand.titel[t.quelle + ":" + t.quelleId] : null;
-      liste.append(h("button", { class: "treffer-zeile" + (da ? " vorhanden" : ""), onclick: () => waehle(t) },
-        t.bild ? h("img", { src: t.bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild klein" }, t.titel.slice(0, 1)),
-        h("div", { class: "kachel-text" }, h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr, t.sprachen.join(", "), (t.autoren || []).join(", ")].filter(Boolean).join(" · ")), h("span", { class: "genres" }, t.genres.slice(0, 4).join(", ")), da ? h("span", { class: "schon" }, istGeplant(da) ? "✓ Schon auf deiner Merkliste" : "✓ Schon in deiner Bibliothek") : null)));
-    }
+    for (const t of passend.slice(0, S.zeige || 20)) liste.append(trefferZeile(ctx, t));
     const rest = passend.length - (S.zeige || 20);
     if (rest > 0) liste.append(h("button", { type: "button", class: "sekundaer", onclick: () => { S.zeige = (S.zeige || 20) + 20; zeigeTreffer(); } }, "Mehr anzeigen (" + rest + " weitere)"));
   }
 
-  // Ein Klick auf einen Treffer zeigt zuerst nur die Vorschau; gespeichert wird erst mit "Hinzufuegen" dort.
-  function waehle(t) {
-    const id = t.quelle + ":" + t.quelleId;
-    if (Object.hasOwn(bib.zustand.titel, id)) { gehe("#/titel/" + encodeURIComponent(id) + "?vorhanden=1"); return; }
-    ctx.vorschau = t;
-    gehe("#/vorschau");
-  }
-
-  root.append(h("h2", null, "Hinzufügen"), feld, hinweis, liste, h("div", { class: "aktion-zeile" }, h("a", { class: "knopf-link haupt-knopf", href: "#/eigen" }, "Eigenen Titel anlegen"), h("span", { class: "hinweis" }, "Für alles, was die Suche nicht kennt: Buch, Spiel, Film … mit eigenem Bild.")));
+  root.append(h("h2", null, "Hinzufügen"), feld, h("p", null, h("a", { class: "knopf-link", href: "#/entdecken" }, "Entdecken: beliebte und beste Titel")), hinweis, liste, h("div", { class: "aktion-zeile" }, h("a", { class: "knopf-link haupt-knopf", href: "#/eigen" }, "Eigenen Titel anlegen"), h("span", { class: "hinweis" }, "Für alles, was die Suche nicht kennt: Buch, Spiel, Film … mit eigenem Bild.")));
   if (rawgKey) root.append(h("p", { class: "hinweis" }, "Spieledaten von ", h("a", { href: "https://rawg.io", target: "_blank", rel: "noopener noreferrer" }, "RAWG")));
   if (S.letzte) { feld.value = S.text; zeigeTreffer(); }
   setTimeout(() => feld.focus(), 0);

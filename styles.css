@@ -31,7 +31,7 @@ button.haupt{margin-top:12px;padding:12px 20px;border:0;border-radius:10px;backg
 .hinweis{color:var(--leise);font-size:14px;min-height:1.2em}
 .leer{color:var(--leise);padding:24px 0}
 .profil-kopf{display:flex;gap:16px}
-.profil-kopf img,.profil-kopf .ohnebild{width:140px;flex:none;border-radius:10px}
+.profil-kopf img,.profil-kopf .ohnebild{width:140px;flex:none;border-radius:10px;align-self:flex-start;aspect-ratio:2/3;height:auto;object-fit:cover}
 .alt,.genres{color:var(--leise)}
 .sicherung{margin-top:32px;color:var(--leise);font-size:14px}
 button.link{background:var(--card);border:1px solid var(--rand);border-radius:10px;color:var(--text);text-decoration:none;padding:7px 13px}
@@ -289,3 +289,21 @@ p:has(>button.link){display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .punktzeile>button{margin:0;padding:4px 10px}
 /* Leere Meldezeilen duerfen keine Luecken erzeugen (bleiben fuer Vorleseprogramme vorhanden). */
 p.hinweis:empty{margin:0}
+
+/* Ordner und Reihen */
+.kachel.ordner{text-decoration:none;box-shadow:4px 4px 0 -1px var(--card),4px 4px 0 0 var(--rand),8px 8px 0 -1px var(--card),8px 8px 0 0 var(--rand);margin:0 8px 8px 0}
+.kachel.ordner .kachel-text{cursor:pointer}
+.reihe-hinweis{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;margin:12px 0;border:1px solid var(--akzent,#6ea8fe);border-radius:12px}
+.reihe-hinweis[hidden]{display:none}
+ul.teile{list-style:none;padding:0;margin:14px 0;display:flex;flex-direction:column;gap:10px}
+.teil{display:flex;gap:12px;background:var(--card);border:1px solid var(--rand);border-radius:12px;overflow:hidden}
+.teil>img,.teil>.ohnebild{width:64px;flex:none;align-self:flex-start;aspect-ratio:2/3;object-fit:cover}
+.teil.fehlt>img,.teil.fehlt>.ohnebild{opacity:.45}
+.teil-text{display:flex;flex-direction:column;gap:5px;padding:8px 10px 10px 0;min-width:0;flex:1}
+.teil-text>span{color:var(--leise);font-size:13px}
+.teil-text>span.wertung{color:inherit;font-size:15px}
+.teil-text>span.chips{margin:0}
+.teil-text a{color:inherit}
+.teil-text select{max-width:100%;align-self:flex-start}
+
+.ordner-speichern{position:sticky;bottom:12px;width:100%;box-shadow:0 4px 18px rgba(0,0,0,.45);z-index:2}

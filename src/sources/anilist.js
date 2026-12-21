@@ -9,12 +9,14 @@ const FRAGE = "query($s:String){Page(perPage:25){media(search:$s){id title{romaj
 export async function suche(text, { fetch: f = fetch, signal } = {}) {
   const j = await holeJson(f, "https://graphql.anilist.co", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query: FRAGE, variables: { s: text } }), signal });
   const media = (j && j.data && j.data.Page && j.data.Page.media) || [];
-  return media.filter((m) => ANIME.has(m.format) || MANGA.has(m.format)).map((m) => {
+  return media.filter((m) => ANIME.has(m.format) || MANGA.has(m.format)).map(ausMedium);
+}
+
+export function ausMedium(m) {
     const haupt = m.title.english || m.title.romaji || m.title.native;
     const alt = [m.title.romaji, m.title.native, m.title.english].filter((x) => x && x !== haupt);
     return {
       quelle: "anilist", quelleId: String(m.id), titel: haupt, titelAlt: Array.from(new Set(alt)), jahr: m.seasonYear || null, art: ANIME.has(m.format) ? "anime" : "manga",
       bild: (m.coverImage && (m.coverImage.large || m.coverImage.medium)) || null, genres: normalisiereGenres(m.genres), sprachen: sprache(LAND[m.countryOfOrigin] || "ja"),
     };
-  });
 }

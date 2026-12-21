@@ -30,6 +30,16 @@ function pruefeStaffeln(liste) {
   });
 }
 
+const GID = /^[a-z0-9-]{1,20}:[A-Za-z0-9_-]{1,40}$/;
+// Ordner aus einer Sicherung: nur bekannte Felder, Bilder nur https.
+function pruefeGruppe(g) {
+  if (!g || typeof g !== "object" || !istText(g.name) || !g.name.trim() || g.name.length > 500 || !Array.isArray(g.teile) || g.teile.length > 200) throw KAPUTT();
+  return { name: g.name, teile: g.teile.map((x) => {
+    if (!x || !istText(x.quelle) || !istText(x.quelleId) || !istText(x.titel) || !istText(x.art) || !/^[a-z0-9-]{1,30}$/.test(x.art)) throw KAPUTT();
+    return { quelle: x.quelle, quelleId: x.quelleId, titel: x.titel, art: x.art, titelAlt: textListe(x.titelAlt || []), jahr: typeof x.jahr === "number" ? x.jahr : null, format: istText(x.format) ? x.format : "", folgen: typeof x.folgen === "number" ? x.folgen : null, bild: bildOk(x.bild), genres: textListe(x.genres || []), sprachen: textListe(x.sprachen || []) };
+  }) };
+}
+
 // Prueft und bereinigt einen Titel aus einer fremden Datei; unbekannte Felder werden verworfen.
 function pruefeTitel(schluessel, t) {
   if (!t || typeof t !== "object" || Array.isArray(t)) throw KAPUTT();
@@ -50,7 +60,7 @@ function pruefeTitel(schluessel, t) {
     id: t.id, quelle: istText(t.quelle) ? t.quelle : "eigen", quelleId: t.quelleId === undefined ? t.id : String(t.quelleId),
     titel: t.titel, titelAlt: textListe(t.titelAlt || []), jahr: t.jahr ?? null, art: t.art, bild: bildOk(t.bild),
     genres: textListe(t.genres || []), eigeneGenres: textListe(t.eigeneGenres || []), sprachen: textListe(t.sprachen || []),
-    sichtungen, ...(t.geplant === true ? { geplant: true } : {}), hinzugefuegt: istText(t.hinzugefuegt) ? t.hinzugefuegt : undefined,
+    sichtungen, ...(t.geplant === true ? { geplant: true } : {}), ...(istText(t.gruppe) && GID.test(t.gruppe) ? { gruppe: t.gruppe } : {}), hinzugefuegt: istText(t.hinzugefuegt) ? t.hinzugefuegt : undefined,
   };
 }
 
@@ -64,6 +74,7 @@ export function exportiere(zustand) {
 export function ergaenzeAus(neu, z) {
   if (!z || typeof z.titel !== "object" || z.titel === null || Array.isArray(z.titel)) throw new Error("Sicherung ist beschädigt");
   const geprueft = Object.entries(z.titel).map(([id, roh]) => [id, pruefeTitel(id, roh)]); // erst alles pruefen, dann aendern
+  const gruppen = Object.entries(z.gruppen || {}).filter(([id]) => GID.test(id)).map(([id, g]) => [id, pruefeGruppe(g)]);
   let hinzugefuegt = 0, uebersprungen = 0;
   // Auf einem neuen Geraet (noch leere Bibliothek) die Profil-ID der Sicherung uebernehmen, damit Freunde dich wiedererkennen
   if (!Object.keys(neu.titel).length && /^[0-9a-f]{16}$/.test(z.profilId || "")) neu.profilId = z.profilId;
@@ -76,6 +87,8 @@ export function ergaenzeAus(neu, z) {
     for (const s of t.sichtungen) if (!ids.has(s.id)) { da.sichtungen.push(s); ergaenzt++; }
     if (ergaenzt) hinzugefuegt++; else uebersprungen++;
   }
+  for (const [id, g] of gruppen) { neu.gruppen = neu.gruppen || {}; if (!Object.hasOwn(neu.gruppen, id)) neu.gruppen[id] = g; }
+  for (const [id, t] of geprueft) if (t.gruppe && neu.titel[id] && !neu.titel[id].gruppe) neu.titel[id].gruppe = t.gruppe;
   if (Array.isArray(z.kategorien)) {
     const ids = new Set(neu.kategorien.map((c) => c.id));
     for (const c of z.kategorien) if (c && c.id && !ids.has(c.id)) neu.kategorien.push(clone(c));

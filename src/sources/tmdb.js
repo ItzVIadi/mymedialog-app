@@ -11,7 +11,10 @@ export async function suche(text, { fetch: f = fetch, key, signal } = {}) {
   if (j && j.total_pages > 1) {
     try { ergebnisse = ergebnisse.concat((await holeJson(f, url + "&page=2", { signal })).results || []); } catch (_) { /* Seite 1 reicht dann */ }
   }
-  return ergebnisse.filter((x) => x.media_type === "movie" || x.media_type === "tv").map((x) => {
+  return ergebnisse.filter((x) => x.media_type === "movie" || x.media_type === "tv").map(ausErgebnis);
+}
+
+export function ausErgebnis(x) {
     const film = x.media_type === "movie";
     const titel = film ? x.title : x.name;
     const orig = film ? x.original_title : x.original_name;
@@ -19,5 +22,4 @@ export async function suche(text, { fetch: f = fetch, key, signal } = {}) {
       quelle: "tmdb", quelleId: (film ? "movie-" : "tv-") + x.id, titel, titelAlt: orig && orig !== titel ? [orig] : [], jahr: jahrAus(film ? x.release_date : x.first_air_date), art: film ? "film" : "serie",
       bild: x.poster_path ? "https://image.tmdb.org/t/p/w342" + x.poster_path : null, genres: normalisiereGenres((x.genre_ids || []).map((id) => GENRES[id]).filter(Boolean)), sprachen: sprache(x.original_language),
     };
-  });
 }

@@ -5,6 +5,8 @@ import { exportiere, importiere } from "../exportimport.js";
 import { zeigeBibliothek } from "./bibliothek.js";
 import { zeigeHinzufuegen } from "./hinzufuegen.js";
 import { zeigeVorschau } from "./vorschau.js";
+import { zeigeReihe, zeigeOrdner } from "./reihe.js";
+import { zeigeEntdecken } from "./entdecken.js";
 import { zeigeProfil } from "./profil.js";
 import { zeigeEigenenTitel } from "./eigener-titel.js";
 import { zeigeKategorien } from "./kategorien.js";
@@ -55,7 +57,7 @@ async function start() {
   const vorUpdate = () => sichereVorUpdate(ctx);
   function navigation() {
     const aktiv = "#/" + (location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] || "");
-    const gefunden = EINTRAEGE.find(([ziel]) => ziel === (aktiv === "#/vorschau" || aktiv === "#/eigen" ? "#/neu" : aktiv)) || (aktiv.startsWith("#/titel") ? EINTRAEGE[0] : null);
+    const gefunden = EINTRAEGE.find(([ziel]) => ziel === (["#/vorschau", "#/eigen", "#/entdecken", "#/reihe"].includes(aktiv) ? "#/neu" : aktiv)) || (aktiv.startsWith("#/titel") || aktiv === "#/ordner" ? EINTRAEGE[0] : null);
     const hat = !!bib.zustand.name;
     document.body.classList.toggle("ohne-menue", !hat);
     leeren(seitenleiste);
@@ -116,6 +118,9 @@ async function start() {
     const teile = (pfad || "/").split("/").filter(Boolean);
     if (teile[0] === "neu") zeigeHinzufuegen(root, ctx);
     else if (teile[0] === "vorschau") zeigeVorschau(root, ctx);
+    else if (teile[0] === "reihe") zeigeReihe(root, ctx);
+    else if (teile[0] === "ordner" && teile[1]) zeigeOrdner(root, ctx, sichererName(teile[1]));
+    else if (teile[0] === "entdecken") zeigeEntdecken(root, ctx);
     else if (teile[0] === "eigen") zeigeEigenenTitel(root, ctx, new URLSearchParams(abfrage || "").get("name") || "");
     else if (teile[0] === "kategorien") zeigeKategorien(root, ctx);
     else if (teile[0] === "sicherung") zeigeSicherung(root, ctx);

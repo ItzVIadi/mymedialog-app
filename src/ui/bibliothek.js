@@ -5,6 +5,7 @@ import { alleGenres, filtereNachGenres } from "../genres.js";
 import { ansichtSteuerung } from "./ansicht.js";
 import { sicherungsLeiste, verlustLeiste } from "./sicherungsleiste.js";
 import { sortiereTitel, formatWertung, SORTIERUNGEN } from "../sortierung.js";
+import { gruppiere, ordnerWertung } from "../gruppen.js";
 import { abgleich, uebernehmeGeplant, unterschied, beideGesehen } from "../abgleich.js";
 
 // Ein offenes Schnellmenue zur Zeit; Klick daneben oder Escape schliesst es.
@@ -102,6 +103,17 @@ export function zeigeBibliothek(root, ctx) {
     return karte;
   }
 
+  // Ein Ordner als Kachel: erstes Bild, Anzahl der Teile in dieser Ansicht und die Wertung ueber alle bewerteten Teile
+  function ordnerKachel(e) {
+    const ziel = "#/ordner/" + encodeURIComponent(e.id);
+    const w = ordnerWertung(Object.values(bib.zustand.titel).filter((t) => t.gruppe === e.id));
+    const bild = e.titel.map((t) => t.bild).find(Boolean);
+    return h("a", { class: "kachel ordner", href: ziel, "aria-label": "Ordner " + e.name + " öffnen" },
+      h("div", { class: "kachel-bild" }, bild ? h("img", { src: bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, e.name.slice(0, 1))),
+      h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, "📁 " + e.titel.length + " von " + e.teile + " Teilen"),
+        w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet")));
+  }
+
   function zeichne() {
     zeichneUmschalter();
     leeren(chips);
@@ -159,7 +171,7 @@ export function zeigeBibliothek(root, ctx) {
     leeren(raster);
     const q = text.trim().toLowerCase();
     const gefiltert = alleTitel
-      .filter((t) => (art === "alle" || t.art === art) && (!q || [t.titel].concat(t.titelAlt || []).some((n) => n.toLowerCase().includes(q))))
+      .filter((t) => (art === "alle" || t.art === art) && (!q || [t.titel, ((bib.zustand.gruppen || {})[t.gruppe] || {}).name || ""].concat(t.titelAlt || []).some((n) => n.toLowerCase().includes(q))))
     ;
     let liste = filtereNachGenres(gefiltert, genres, genreModus);
     if (fp && sortFremd === "unterschied") liste = liste.slice().sort((a, b) => (unterschied(zeilen.get(b.id)) ?? -1) - (unterschied(zeilen.get(a.id)) ?? -1) || a.titel.localeCompare(b.titel, "de"));
@@ -169,7 +181,8 @@ export function zeigeBibliothek(root, ctx) {
       raster.append(h("p", { class: "leer" }, fp ? "Hier ist nichts, was zu deiner Auswahl passt." : ansicht === "geplant" && !gesamt ? "Hier landen Titel, die du noch anschauen willst. Beim Hinzufügen oder im Profil eines anderen wählst du „Noch anschauen“." : gesamt ? "Nichts gefunden." : "Noch leer. Tippe oben auf „Hinzufügen“ und suche deinen ersten Titel."));
       return;
     }
-    for (const t of liste) raster.append(fp ? fremdKachel(zeilen.get(t.id)) : kachel(t));
+    if (fp) { for (const t of liste) raster.append(fremdKachel(zeilen.get(t.id))); return; }
+    for (const e of gruppiere(liste, bib.zustand.gruppen)) raster.append(e.typ === "ordner" ? ordnerKachel(e) : kachel(e.t));
   }
   const umschalter = h("div", { class: "umschalter", role: "tablist" });
   function zeichneUmschalter() {
