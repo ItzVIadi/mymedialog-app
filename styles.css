@@ -260,3 +260,8 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 /* Angeschaut / Noch anschauen samt Info-Knopf in einer Zeile (auch auf schmalen Handys) */
 .umschalter>.chip{padding-left:10px;padding-right:10px}
 .umschalter>.info{margin-left:0;flex:none}
+
+/* Update-Knopf oben rechts (nur Android-App, wenn eine neuere Version bereitsteht) */
+.update-knopf{border:2px solid #4ade80;color:#4ade80;background:transparent;border-radius:10px;padding:6px 12px;font-weight:700;font-size:15px;line-height:1.2;cursor:pointer;margin:0}
+.kopf.mit-update .kopf-rechts .name,.kopf.mit-update .kopf-rechts .status.gespeichert{display:none}
+@media (max-width:420px){.kopf.mit-update .marke h1{font-size:17px}.update-knopf{padding:5px 9px;font-size:14px}}

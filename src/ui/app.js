@@ -1,5 +1,5 @@
 import { h, leeren } from "./dom.js";
-import { ueberwacheUpdates, pruefeAppUpdate } from "./update.js";
+import { ueberwacheUpdates, pruefeAppUpdate, updateKnopf } from "./update.js";
 import { Bibliothek, speicherIndexedDB } from "../store.js";
 import { exportiere, importiere } from "../exportimport.js";
 import { zeigeBibliothek } from "./bibliothek.js";
@@ -61,7 +61,8 @@ async function start() {
     leeren(kopf);
     kopf.append(hat ? menueKnopf : h("span", { class: "menue-platz" }),
       h("a", { class: "marke", href: "#/", "aria-label": "MyMedialog, zur Bibliothek" }, h("img", { src: "icons/icon-192.png", alt: "", width: 32, height: 32 }), h("h1", null, "MyMedialog")),
-      h("div", { class: "kopf-rechts" }, hat ? status : null, hat ? h("span", { class: "name" }, bib.zustand.name) : null));
+      h("div", { class: "kopf-rechts" }, updateKnopf(), hat ? status : null, hat ? h("span", { class: "name" }, bib.zustand.name) : null));
+    kopf.classList.toggle("mit-update", !!updateKnopf());
   }
 
   function zeigeNamensfrage() {
@@ -121,6 +122,6 @@ async function start() {
   window.addEventListener("hashchange", route);
   route();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) ueberwacheUpdates();
-  pruefeAppUpdate();
+  pruefeAppUpdate(navigation);
 }
 start().catch((e) => { root.textContent = "Fehler beim Start: " + e.message; console.error(e); });

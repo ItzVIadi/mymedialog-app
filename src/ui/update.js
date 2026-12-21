@@ -1,6 +1,6 @@
 import { h } from "./dom.js";
 import { istNativ } from "./sicherung.js";
-import { RELEASES_API, neuereVersion } from "../appupdate.js";
+import { RELEASES_API, neuereVersion, gemerktesUpdate } from "../appupdate.js";
 
 // Meldet "Neue Version verfügbar": Der neue Service Worker wartet, bis der Nutzer auf "Aktualisieren" klickt.
 export function ueberwacheUpdates() {
@@ -30,28 +30,32 @@ export function ueberwacheUpdates() {
 
 // Android-App: Sie bringt ihre Dateien fest mit und aktualisiert sich nicht selbst. Deshalb nachsehen, ob es auf GitHub eine neuere APK gibt.
 // Die eingebaute Version kommt aus src/appversion.js (wird nur beim Bauen der App erzeugt; in der Web-Version fehlt die Datei, dann passiert nichts).
-const LETZTE_PRUEFUNG = "watchlog.app-update-geprueft";
-export async function pruefeAppUpdate() {
+const LETZTE_PRUEFUNG = "watchlog.app-update-geprueft", GEFUNDEN = "watchlog.app-update-gefunden";
+let offen = null; // { version, link, aktuell }, solange ein Update bereitsteht
+
+// Knopf fuer die Kopfzeile (null ohne Update). Die Kopfzeile wird bei jedem Seitenwechsel neu gebaut und holt ihn sich hier.
+export function updateKnopf() {
+  if (!offen) return null;
+  const { version, link, aktuell } = offen;
+  return h("button", { type: "button", class: "update-knopf", "aria-label": "Update auf Version " + version + " herunterladen (installiert: " + aktuell + ")", title: "Neue Version " + version, onclick: () => window.open(link, "_system") }, "Update");
+}
+
+export async function pruefeAppUpdate(beiFund) {
   if (!istNativ()) return;
   let aktuell;
   try { aktuell = (await import("../appversion.js")).APP_VERSION; } catch (_) { return; }
-  const zeigen = (r) => {
-    if (document.querySelector(".app-update-leiste")) return;
-    const leiste = h("div", { class: "update-leiste app-update-leiste", role: "status" },
-      h("span", null, "Neue App-Version " + r.version + " (du hast " + aktuell + ")."),
-      h("button", { type: "button", class: "haupt kein-abstand", onclick: () => { window.open(r.link, "_system"); } }, "Herunterladen"),
-      h("button", { type: "button", class: "sekundaer kein-abstand", "aria-label": "Später", onclick: () => leiste.remove() }, "Später"));
-    document.body.append(leiste);
-  };
+  const setze = (r) => { offen = r ? { ...r, aktuell } : null; if (beiFund) beiFund(); };
+  try { const g = gemerktesUpdate(aktuell, JSON.parse(localStorage.getItem(GEFUNDEN))); if (g) setze(g); } catch (_) {}
   const pruefe = async () => {
     try {
       const jetzt = Date.now(), zuletzt = Number(localStorage.getItem(LETZTE_PRUEFUNG)) || 0;
-      if (jetzt - zuletzt < 36e5) return; // hoechstens einmal pro Stunde (GitHub begrenzt Anfragen ohne Anmeldung)
-      localStorage.setItem(LETZTE_PRUEFUNG, String(jetzt));
+      if (jetzt - zuletzt < 36e5 && jetzt >= zuletzt) return; // hoechstens einmal pro Stunde (GitHub begrenzt Anfragen ohne Anmeldung)
       const antwort = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
       if (!antwort.ok) return;
       const r = neuereVersion(aktuell, await antwort.json());
-      if (r) zeigen(r);
+      localStorage.setItem(LETZTE_PRUEFUNG, String(jetzt));
+      if (r) localStorage.setItem(GEFUNDEN, JSON.stringify(r)); else localStorage.removeItem(GEFUNDEN);
+      setze(r);
     } catch (_) { /* offline: spaeter nochmal */ }
   };
   pruefe();

@@ -23,3 +23,9 @@ export function neuereVersion(aktuell, release) {
   const link = apk ? apk.browser_download_url : (githubLink(release.html_url) ? release.html_url : null);
   return link ? { version: release.tag_name.replace(/^v/, ""), link } : null;
 }
+
+// Zuletzt gefundenes Update (aus localStorage) wieder anzeigen, solange es neuer als die eingebaute Version und der Link von GitHub ist.
+export function gemerktesUpdate(aktuell, gespeichert) {
+  if (!gespeichert || !istNeuer(gespeichert.version, aktuell) || !githubLink(gespeichert.link)) return null;
+  return { version: gespeichert.version, link: gespeichert.link };
+}
