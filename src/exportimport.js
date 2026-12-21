@@ -70,6 +70,15 @@ export function exportiere(zustand) {
   return JSON.stringify({ format: "mymedialog", version: 1, exportiertAm: new Date().toISOString(), zustand }, null, 1);
 }
 
+export function pruefeEinstellungen(roh) {
+  const ein = roh && typeof roh === "object" && !Array.isArray(roh) ? roh : {};
+  return {
+    notizenTeilen: ein.notizenTeilen !== false, hoverMenue: ein.hoverMenue !== false,
+    sortierung: ["wertung-ab", "wertung-auf", "az", "neu"].includes(ein.sortierung) ? ein.sortierung : "zuletzt",
+    standardTon: istText(ein.standardTon) ? ein.standardTon.slice(0, 40) : "",
+  };
+}
+
 // Fuegt Titel, Bewertungen, Kategorien und Arten aus `z` in `neu` ein (nur Fehlendes; Vorhandenes bleibt). Prueft `z` vorher vollstaendig.
 export function ergaenzeAus(neu, z) {
   if (!z || typeof z.titel !== "object" || z.titel === null || Array.isArray(z.titel)) throw new Error("Sicherung ist beschädigt");
@@ -77,7 +86,9 @@ export function ergaenzeAus(neu, z) {
   const gruppen = Object.entries(z.gruppen || {}).filter(([id]) => GID.test(id)).map(([id, g]) => [id, pruefeGruppe(g)]);
   let hinzugefuegt = 0, uebersprungen = 0;
   // Auf einem neuen Geraet (noch leere Bibliothek) die Profil-ID der Sicherung uebernehmen, damit Freunde dich wiedererkennen
-  if (!Object.keys(neu.titel).length && /^[0-9a-f]{16}$/.test(z.profilId || "")) neu.profilId = z.profilId;
+  const leer = !Object.keys(neu.titel).length;
+  if (leer && z.einstellungen) neu.einstellungen = pruefeEinstellungen(z.einstellungen); // sonst wuerden z. B. Notizen wieder mitgeschickt
+  if (leer && /^[0-9a-f]{16}$/.test(z.profilId || "")) neu.profilId = z.profilId;
   for (const [id, t] of geprueft) {
     if (t.hinzugefuegt === undefined) delete t.hinzugefuegt;
     if (!Object.hasOwn(neu.titel, id)) { Object.defineProperty(neu.titel, id, { value: t, enumerable: true, writable: true, configurable: true }); hinzugefuegt++; continue; }
@@ -85,11 +96,13 @@ export function ergaenzeAus(neu, z) {
     const ids = new Set(da.sichtungen.map((s) => s.id));
     let ergaenzt = 0;
     for (const s of t.sichtungen) if (!ids.has(s.id)) { da.sichtungen.push(s); ergaenzt++; }
-    if (ergaenzt) hinzugefuegt++; else uebersprungen++;
+    if (ergaenzt) { hinzugefuegt++; delete da.geplant; } else uebersprungen++; // mit neuer Bewertung ist der Titel gesehen
   }
   for (const [id, g] of gruppen) { neu.gruppen = neu.gruppen || {}; if (!Object.hasOwn(neu.gruppen, id)) neu.gruppen[id] = g; }
   for (const [id, t] of geprueft) if (t.gruppe && neu.titel[id] && !neu.titel[id].gruppe) neu.titel[id].gruppe = t.gruppe;
   if (Array.isArray(z.kategorien)) {
+    // Leere Bibliothek: Name, Ausblenden und "gilt fuer" der Grundkategorien aus der Sicherung nehmen
+    if (leer) neu.kategorien = neu.kategorien.map((c) => { const s = z.kategorien.find((x) => x && x.id === c.id); return s && istText(s.name) && s.name.trim() ? { id: c.id, name: s.name, benutzt: Number.isInteger(s.benutzt) ? s.benutzt : 0, aktiv: s.aktiv !== false, ...(Array.isArray(s.arten) ? { arten: s.arten.filter(istText) } : {}) } : c; });
     const ids = new Set(neu.kategorien.map((c) => c.id));
     for (const c of z.kategorien) if (c && c.id && !ids.has(c.id)) neu.kategorien.push(clone(c));
   }

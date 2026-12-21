@@ -21,7 +21,8 @@ export function textEinfuegen(feld, text) {
   const v = feld.value;
   const a = feld.selectionStart ?? v.length, b = feld.selectionEnd ?? v.length;
   const vor = v.slice(0, a), nach = v.slice(b);
-  const mitLeer = (vor && !/\s$/.test(vor) ? " " : "") + text + (nach && !/^\s/.test(nach) ? " " : "");
+  let mitLeer = (vor && !/\s$/.test(vor) ? " " : "") + text + (nach && !/^\s/.test(nach) ? " " : "");
+  if (feld.maxLength > 0) mitLeer = mitLeer.slice(0, Math.max(0, feld.maxLength - vor.length - nach.length)); // die Grenze des Felds gilt sonst nur beim Tippen
   feld.value = vor + mitLeer + nach;
   const pos = (vor + mitLeer).length;
   feld.setSelectionRange && feld.setSelectionRange(pos, pos);

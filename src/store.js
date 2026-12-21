@@ -1,6 +1,7 @@
 import { neueKategorien, ergaenzeStandard, bereinigeFrueheres } from "./categories.js";
 import { standardArten } from "./arten.js";
-import { ergaenzeAus } from "./exportimport.js";
+import { ergaenzeAus, pruefeEinstellungen } from "./exportimport.js";
+import { basisVon, fuehreZusammen } from "./zusammenfuehren.js";
 import { neueProfilId, dekodiere, nachBase64url, vonBase64url } from "./paket.js";
 
 export function speicherImArbeitsspeicher() {
@@ -58,17 +59,13 @@ export class Bibliothek {
     }
     if (!Array.isArray(zustand.arten)) zustand.arten = standardArten(); // aeltere Bibliothek
     zustand.kategorien = bereinigeFrueheres(ergaenzeStandard(zustand.kategorien), zustand.titel);
-    const ein = zustand.einstellungen && typeof zustand.einstellungen === "object" && !Array.isArray(zustand.einstellungen) ? zustand.einstellungen : {};
-    zustand.einstellungen = {
-      notizenTeilen: ein.notizenTeilen !== false, hoverMenue: ein.hoverMenue !== false,
-      sortierung: ["wertung-ab", "wertung-auf", "az", "neu"].includes(ein.sortierung) ? ein.sortierung : "zuletzt",
-      standardTon: typeof ein.standardTon === "string" ? ein.standardTon.slice(0, 40) : "",
-    };
+    zustand.einstellungen = pruefeEinstellungen(zustand.einstellungen);
     let neueId = false;
     if (!/^[0-9a-f]{16}$/.test(zustand.profilId || "")) { zustand.profilId = neueProfilId(); neueId = true; }
     if (!zustand.fremde || typeof zustand.fremde !== "object" || Array.isArray(zustand.fremde)) zustand.fremde = {};
     const b = new Bibliothek(adapter, zustand);
     if (neueId) b._dirty = true; // soll beim naechsten Speichern/Ausblenden festgeschrieben werden
+    b._basis = basisVon(zustand); // letzter gemeinsamer Stand mit anderen Fenstern
     b.warnung = warnung; b.sicherungsKey = sicherungsKey;
     return b;
   }
@@ -83,18 +80,31 @@ export class Bibliothek {
   }
   // Fuer "Tab wird ausgeblendet": nur schreiben, wenn es noch Ungespeichertes gibt (sonst koennte ein veralteter Tab neuere Daten ueberschreiben).
   speichernWennNoetig() { return this._dirty ? this.speichern() : Promise.resolve(); }
+  // Hat ein anderes Fenster inzwischen gespeichert, dessen Aenderungen uebernehmen. true, wenn es etwas gab.
+  _uebernimm(stand) {
+    const fremd = stand && typeof stand.rev === "number" ? stand.rev : 0;
+    if (!gueltig(stand) || fremd <= (this.zustand.rev || 0)) return false;
+    if (this._basis) { fuehreZusammen(this.zustand, this._basis, stand); this._basis = basisVon(stand); }
+    else { try { ergaenzeAus(this.zustand, stand); } catch (_) { /* beschaedigter Fremdstand: nicht uebernehmen */ } }
+    this.zustand.rev = fremd;
+    return true;
+  }
+  // Nur lesen: Neues aus anderen Fenstern holen, ohne zu speichern.
+  async uebernehmeFremdes() { return this._uebernimm(await this.adapter.get("zustand")); }
   async _schreibe() {
     const meldung = (s) => { try { if (this.beiStatus) this.beiStatus(s); } catch (_) {} };
     meldung("speichert");
     try {
       // Mehrere Tabs: hat ein anderer Tab inzwischen geschrieben, dessen Neuerungen zuerst uebernehmen (nichts geht verloren).
       const stand = await this.adapter.get("zustand");
-      const fremd = stand && typeof stand.rev === "number" ? stand.rev : 0;
-      if (gueltig(stand) && fremd > (this.zustand.rev || 0)) { try { ergaenzeAus(this.zustand, stand); } catch (_) { /* beschaedigter Fremdstand: nicht uebernehmen */ } }
-      this.zustand.rev = Math.max(fremd, this.zustand.rev || 0) + 1;
-      this._dirty = false;
+      this._uebernimm(stand);
       await this._sichereVorher(stand);
-      await this.adapter.set("zustand", this.zustand);
+      this._dirty = false;
+      const rev = this.zustand.rev || 0, basis = basisVon(this.zustand);
+      this.zustand.rev = rev + 1;
+      try { await this.adapter.set("zustand", this.zustand); }
+      catch (e) { this.zustand.rev = rev; throw e; } // sonst wuerde der naechste Versuch Aenderungen des anderen Fensters uebersehen
+      this._basis = basis;
       await this.merkeStand(false);
     } catch (e) { this._dirty = true; meldung("fehler"); throw e; }
     meldung("gespeichert");
@@ -148,9 +158,11 @@ export class Bibliothek {
     if (!Object.hasOwn(this.zustand.fremde, profilId)) return null;
     const e = this.zustand.fremde[profilId];
     this._profile = this._profile || new Map();
-    const key = profilId + ":" + e.paket.length;
-    if (!this._profile.has(key)) this._profile.set(key, dekodiere(vonBase64url(e.paket)));
-    return this._profile.get(key);
+    const da = this._profile.get(profilId);
+    if (da && da.paket === e.paket) return da.profil;
+    const profil = dekodiere(vonBase64url(e.paket));
+    this._profile.set(profilId, { paket: e.paket, profil });
+    return profil;
   }
   async profilHinzufuegen(profil, roh) {
     if (profil.profilId === this.zustand.profilId) throw new Error("Das ist dein eigenes Profil.");

@@ -46,8 +46,20 @@ async function start() {
   if (bib.warnung) { alarm.hidden = false; alarm.textContent = bib.warnung; }
   const ctx = { bib, adapter, tmdbKey, rawgKey, beimSchliessen: new Set(), speichern: async () => { try { await bib.speichern(); alarm.hidden = true; } catch (e) { alarm.hidden = false; alarm.textContent = "Speichern ist fehlgeschlagen (" + e.message + "). Bitte jetzt „Jetzt sichern“ nutzen, damit nichts verloren geht."; throw e; } }, gehe: (hash) => { location.hash = hash; }, ersetze: (hash) => location.replace(hash), neu: () => route() };
 
+  // Mehrere Fenster: nach jedem Speichern Bescheid geben; die anderen holen sich den neuen Stand.
+  const kanal = typeof BroadcastChannel === "function" ? new BroadcastChannel("mymedialog") : null;
+  const holeNeues = async () => {
+    try {
+      if (!(await bib.uebernehmeFremdes())) return;
+      const f = document.activeElement; // nicht neu zeichnen, solange jemand etwas eingibt
+      if (!root.querySelector("form") && !(f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) route();
+    } catch (_) { /* beim naechsten Speichern wird ohnehin abgeglichen */ }
+  };
+  if (kanal) kanal.onmessage = holeNeues;
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") holeNeues(); });
+
   let statusText = "";
-  bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
+  bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); if (kanal) kanal.postMessage("gespeichert"); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
 
   // Kopfzeile: Logo und Name in der Mitte, links der Knopf fuer die Seitenleiste, rechts Speicherstatus und Name.
   const EINTRAEGE = [["#/", "📚", "Bibliothek"], ["#/neu", "➕", "Hinzufügen"], ["#/kategorien", "🏷️", "Kategorien"], ["#/teilen", "🔗", "Teilen"], ["#/profile", "👥", "Profile"], ["#/sicherung", "💾", "Sicherung"], ["#/einstellungen", "⚙️", "Einstellungen"]];
@@ -115,12 +127,18 @@ async function start() {
     feld.focus();
   }
 
+  let seite = null;
   function route() {
     for (const f of ctx.beimSchliessen) { try { f(); } catch (_) {} } // offene Entwuerfe vor dem Wechsel sichern
     ctx.beimSchliessen.clear();
+    // Suche, Filter und Stelle der Bibliothek gelten weiter, wenn man aus einem Titel oder Ordner zurueckkommt; ueber andere Seiten beginnt sie neu.
+    const vorher = seite;
+    seite = location.hash.replace(/^#\/?/, "").split(/[/?]/)[0];
+    if (!["", "titel", "ordner"].includes(seite)) ctx.bibliothekAnsicht = null;
     setzeLeiste(false);
     navigation();
     leeren(root);
+    if (vorher !== seite) scrollTo(0, 0);
     if (!bib.zustand.name) return zeigeNamensfrage();
     const empfangen = paketAusHash(location.hash);
     if (empfangen) return zeigeEmpfangen(root, ctx, empfangen);

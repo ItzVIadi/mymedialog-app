@@ -41,6 +41,9 @@ export function neueProfilId() {
   return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+// Der Empfaenger lehnt zu lange Texte ab: beim Schreiben kuerzen (gezaehlt in ganzen Zeichen wie beim Lesen).
+const kurz = (s, max) => { s = String(s ?? ""); return s.length <= max ? s : [...s].slice(0, max).join(""); };
+
 class Schreiber {
   constructor() { this.b = []; }
   byte(n) { this.b.push(n & 255); }
@@ -84,7 +87,7 @@ export function kodiere(zustand, opts = {}) {
   if (kats.length > MAX_KATEGORIEN) throw new Error("Zu viele Kategorien im Paket");
 
   const texte = []; const index = new Map();
-  const nr = (s) => { s = String(s || ""); if (!index.has(s)) { index.set(s, texte.length); texte.push(s); } return index.get(s); };
+  const nr = (s) => { s = kurz(s || "", GRENZE.text); if (!index.has(s)) { index.set(s, texte.length); texte.push(s); } return index.get(s); };
   const genresVon = (t) => { const aus = []; for (const g of [].concat(t.genres || [], t.eigeneGenres || [])) if (typeof g === "string" && g.trim() && !aus.includes(g)) aus.push(g); return aus; };
   // Textliste vor dem Schreiben fuellen (feste Reihenfolge = deterministisch)
   for (const t of titel) { nr(t.id.slice(0, t.id.indexOf(":"))); nr(t.art); genresVon(t).forEach(nr); for (const s of t.sichtungen) { nr(s.ton); nr(s.untertitel); } }
@@ -96,8 +99,8 @@ export function kodiere(zustand, opts = {}) {
   const w = new Schreiber();
   w.byte(MAGIC[0]); w.byte(MAGIC[1]); w.byte(version); w.byte(notizen ? 1 : 0);
   for (const x of hexZuBytes(profilId)) w.byte(x);
-  w.str(opts.name ?? zustand.name ?? "");
-  w.varint(kats.length); for (const k of kats) { w.str(k); w.str(katNamen.get(k) || k); }
+  w.str(kurz(opts.name ?? zustand.name, GRENZE.name));
+  w.varint(kats.length); for (const k of kats) { w.str(k); w.str(kurz(katNamen.get(k) || k, GRENZE.katName)); }
   w.varint(texte.length); for (const s of texte) w.str(s);
   w.varint(titel.length);
   const maskBytes = Math.ceil(kats.length / 8);
@@ -109,19 +112,19 @@ export function kodiere(zustand, opts = {}) {
   };
   for (const t of titel) {
     const i = t.id.indexOf(":");
-    w.varint(nr(t.id.slice(0, i))); w.str(t.id.slice(i + 1)); w.str(t.titel); w.varint(nr(t.art)); w.varint(jahrVon(t.jahr));
+    w.varint(nr(t.id.slice(0, i))); w.str(t.id.slice(i + 1)); w.str(kurz(t.titel, GRENZE.titel)); w.varint(nr(t.art)); w.varint(jahrVon(t.jahr));
     const g = genresVon(t); w.varint(g.length); for (const x of g) w.varint(nr(x));
     w.varint(t.sichtungen.length);
     for (const s of t.sichtungen) {
       w.varint(nr(s.ton)); w.varint(nr(s.untertitel)); w.varint(tageVon(s.datum));
       schreibePunkte(s.punkte);
-      if (notizen) w.str(s.notiz || "");
+      if (notizen) w.str(kurz(s.notiz, GRENZE.notiz));
       if (version >= 2) {
         const sts = s.staffeln || []; w.varint(sts.length);
         for (const st of sts) {
-          w.varint(st.nr); w.str(st.name || ""); schreibePunkte(st.punkte);
+          w.varint(st.nr); w.str(kurz(st.name, GRENZE.stName)); schreibePunkte(st.punkte);
           const fs = st.folgen || []; w.varint(fs.length);
-          for (const f of fs) { w.varint(f.nr); w.str(f.name || ""); schreibePunkte(f.punkte); }
+          for (const f of fs) { w.varint(f.nr); w.str(kurz(f.name, GRENZE.stName)); schreibePunkte(f.punkte); }
         }
       }
     }

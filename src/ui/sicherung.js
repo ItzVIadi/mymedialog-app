@@ -1,7 +1,7 @@
 import { h } from "./dom.js";
 import { exportiere, importiere } from "../exportimport.js";
 import { ordnerMoeglich, ordnerStatus, ordnerZuletzt, ordnerFehler, waehleOrdner } from "./autosicherung.js";
-import { zaehleStand, istIosGeraet, sicherungsWeg, dateiName } from "../sicherungshinweis.js";
+import { zaehleStand, stempel, istIosGeraet, sicherungsWeg, dateiName } from "../sicherungshinweis.js";
 
 export const sicherungsName = () => dateiName({ ios: istIos(), datum: new Date() });
 
@@ -42,7 +42,7 @@ export function merkeDaten(zustand) { try { const n = zaehleStand(zustand).titel
 export function vergissDaten() { try { localStorage.setItem(HATTE, JSON.stringify({ titel: 0, zeit: new Date().toISOString() })); } catch (_) {} }
 export function spaeterBis() { try { return localStorage.getItem(SPAETER); } catch (_) { return null; } }
 export function verschiebeErinnerung(stunden = 24) { try { localStorage.setItem(SPAETER, new Date(Date.now() + stunden * 36e5).toISOString()); } catch (_) {} }
-function merkeSicherung(zustand) { try { localStorage.setItem(MERKEN, JSON.stringify(Object.assign({ zeit: new Date().toISOString() }, zaehleStand(zustand)))); localStorage.removeItem(SPAETER); } catch (_) {} }
+function merkeSicherung(zustand) { try { localStorage.setItem(MERKEN, JSON.stringify(Object.assign({ zeit: new Date().toISOString(), stempel: stempel(zustand) }, zaehleStand(zustand)))); localStorage.removeItem(SPAETER); } catch (_) {} }
 
 // Speichert die Sicherungsdatei: Android-App = "Speichern unter" (Ordner selbst waehlen), iPhone/iPad = Menue mit "In Dateien sichern",
 // sonst Download. Gibt true zurueck, wenn die Sicherung ausgegeben wurde (false: abgebrochen oder fehlgeschlagen).

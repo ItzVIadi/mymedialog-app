@@ -31,16 +31,17 @@ const katKurz = (sp) => (sp ? (sp.min === sp.max ? sp.min : sp.min + "–" + sp.
 export function zeigeBibliothek(root, ctx) {
   const { bib } = ctx;
   hoverErlaubt = bib.zustand.einstellungen.hoverMenue !== false;
-  let von = "ich"; // "ich" oder die Kennung eines gespeicherten fremden Profils
-  let beziehung = "alle"; // nur in fremder Ansicht: alle | beide | fehlt
-  let sortFremd = "wertung-ab";
-  let ansicht = "gesehen"; // "gesehen" oder "geplant" (Noch anschauen)
-  let art = "alle";
-  let text = "";
+  const alt = ctx.bibliothekAnsicht || {}; // beim Zurueckkommen aus einem Titel oder Ordner (siehe app.js), sonst leer
+  let von = alt.von || "ich"; // "ich" oder die Kennung eines gespeicherten fremden Profils
+  let beziehung = alt.beziehung || "alle"; // nur in fremder Ansicht: alle | beide | fehlt
+  let sortFremd = alt.sortFremd || "wertung-ab";
+  let ansicht = alt.ansicht || "gesehen"; // "gesehen" oder "geplant" (Noch anschauen)
+  let art = alt.art || "alle";
+  let text = alt.text || "";
   let offen = false;
-  let genres = [];
-  let ordnerFremd = null; // fremde Ansicht: geoeffneter Ordner
-  let genreModus = "alle";
+  let genres = alt.genres || [];
+  let ordnerFremd = alt.ordnerFremd || null; // fremde Ansicht: geoeffneter Ordner
+  let genreModus = alt.genreModus || "alle";
   let genreOffen = false;
   let plusOffen = false;
   let sortierung = (() => { const e = bib.zustand.einstellungen.sortierung; if (e && e !== "zuletzt") return e; try { return localStorage.getItem("mymedialog.sortierung") || "wertung-ab"; } catch (_) { return "wertung-ab"; } })();
@@ -48,7 +49,7 @@ export function zeigeBibliothek(root, ctx) {
   const raster = h("div", { class: "raster" });
   const kachelAnsicht = ansichtSteuerung(raster, () => { offen = false; genreOffen = false; zeichne(); });
   listenZu = () => { if (offen || genreOffen || kachelAnsicht.offen) { offen = false; genreOffen = false; kachelAnsicht.schliesse(); zeichne(); } };
-  const suchfeld = h("input", { type: "search", placeholder: "In der Bibliothek suchen…", "aria-label": "Suche in der Bibliothek", oninput: (e) => { text = e.target.value; zeichne(); } });
+  const suchfeld = h("input", { type: "search", value: text, placeholder: "In der Bibliothek suchen…", "aria-label": "Suche in der Bibliothek", oninput: (e) => { text = e.target.value; zeichne(); } });
   const chips = h("div", { class: "chips" });
   const genreLeiste = h("div", { class: "chips genre-leiste" });
   const auswahl = h("select", { "aria-label": "Sortierung", onchange: (e) => {
@@ -241,4 +242,6 @@ export function zeigeBibliothek(root, ctx) {
   }
   root.append(verlustLeiste(ctx.bib.zustand) || "", sicherungsLeiste(ctx) || "", h("h2", null, "Bibliothek"), umschalter, suchfeld, h("div", { class: "leiste" }, chips, auswahl), genreLeiste, raster);
   zeichne();
+  if (alt.y) scrollTo(0, alt.y);
+  ctx.beimSchliessen.add(() => { ctx.bibliothekAnsicht = { von, beziehung, sortFremd, ansicht, art, text, genres, ordnerFremd, genreModus, y: scrollY }; });
 }
