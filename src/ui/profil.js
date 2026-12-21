@@ -1,6 +1,6 @@
 import { h, info } from "./dom.js";
 import { artName } from "../arten.js";
-import { istGeplant, setzeGeplant, newSichtung, setPunkt, durchschnitt, gesamtWertung, kategorienSpanne, spanneText } from "../model.js";
+import { istGeplant, setzeGeplant, newSichtung, setPunkt, durchschnitt, gesamtWertung, kategorienSpanne, spanneText, aendereTitel } from "../model.js";
 import { sortiert, nutzen, grundstock, gehoertZu, genreKategorien, sichereKategorien } from "../categories.js";
 import { formatWertung } from "../sortierung.js";
 import { bildWahl } from "./bildwahl.js";
@@ -8,7 +8,7 @@ import { entwurfAnbinden } from "./entwurf-ui.js";
 import { diktatMoeglich, startDiktat, textEinfuegen } from "./sprache.js";
 import { findeEntwurf } from "../entwurf.js";
 import { staffelBlock, oeffneBlock } from "./staffeln.js";
-import { folgenArt, ausOrdner } from "../gruppen.js";
+import { folgenArt, ausOrdner, gleicheTeilAn } from "../gruppen.js";
 import { reiheHinweis, ordnerWahl } from "./reihe.js";
 import { normalisiereGenres, alleGenres, eigenesGenreHinzufuegen, eigenesGenreEntfernen } from "../genres.js";
 
@@ -196,6 +196,12 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
     st.genreOffen ? h("div", { class: "plus-form" }, genreFeld, h("button", { class: "sekundaer", onclick: () => genreAendern((x) => eigenesGenreHinzufuegen(x, genreFeld.value)) }, "Hinzufügen")) : null, genreFehler);
   if (st.genreOffen) setTimeout(() => genreFeld.focus(), 0);
   genreFeld.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); genreAendern((x) => eigenesGenreHinzufuegen(x, genreFeld.value)); } });
+  const titelFeld = h("input", { type: "text", maxlength: 200, value: t.titel, "aria-label": "Name des Titels" });
+  const jahrFeld = h("input", { type: "text", inputmode: "numeric", maxlength: 4, value: t.jahr || "", "aria-label": "Jahr" });
+  const titelFehler = h("p", { class: "hinweis fehler", role: "alert" });
+  const titelDetails = h("details", { class: "titel-aendern" }, h("summary", null, "Name und Jahr ändern"),
+    h("div", { class: "formular" }, h("label", null, "Name", titelFeld), h("label", null, "Jahr", jahrFeld), titelFehler,
+      h("button", { type: "button", class: "sekundaer", onclick: async () => { try { aendereTitel(t, { titel: titelFeld.value, jahr: jahrFeld.value }); gleicheTeilAn(bib.zustand, t.id); await ctx.speichern(); ctx.neu(); } catch (e) { titelFehler.textContent = e.message; } } }, "Änderung speichern")));
   const bildDetails = h("details", { class: "bild-aendern", open: !!st.bildOffen, ontoggle: (e) => { st.bildOffen = e.target.open; } }, h("summary", null, "Bild ändern"), bildWahl({ start: t.bild, beiAenderung: (b) => { if (b !== t.bild) bildAendern(b).then(() => ctx.neu()); } }));
   // Zustand der Bearbeitung ueber Neuzeichnen hinweg merken
   if (!st.was) findeEntwurf(ctx.adapter, "sichtung:" + t.id + ":").then((e) => { if (!e || st.was) return; const sid = e.key.split(":").pop(); if (sid === "neu" || t.sichtungen.some((s) => s.id === sid)) { st.was = sid; ctx.neu(); } }).catch(() => {});
@@ -204,7 +210,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
     vorhanden ? h("p", { class: "hinweis" }, "Dieser Titel ist schon in deiner Bibliothek.") : null,
     kopf, reiheHinweis(ctx, t), ordnerWahl(ctx, t), geplantBox, genreBlock, h("h3", null, "Bewertungen"),
     t.sichtungen.length || st.was ? null : h("p", { class: "leer" }, "Noch keine Bewertung. Bewerte, was du gesehen hast."),
-    zeichneSichtungen(), platz, bildDetails,
+    zeichneSichtungen(), platz, bildDetails, titelDetails,
     h("p", null, h("button", { class: "link gefahr", onclick: async () => { if (confirm("„" + t.titel + "“ mit allen Bewertungen löschen?")) { ausOrdner(bib.zustand, t.id); bib.titelEntfernen(t.id); await ctx.speichern(); ctx.gehe("#/"); } } }, "Titel löschen")),
   ].filter(Boolean));
 }

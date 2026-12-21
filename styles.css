@@ -314,3 +314,13 @@ ul.teile{list-style:none;padding:0;margin:14px 0;display:flex;flex-direction:col
 
 .bild-aendern { margin-top: 20px; }
 .ordner-wahl { margin: 14px 0; }
+.ordner-pflege, .titel-aendern { margin: 16px 0; }
+.ordner-pflege > details { margin: 12px 0; }
+.dazu-liste { list-style: none; margin: 0; padding: 0; }
+.dazu-liste li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--rand); }
+.dazu-liste li span { min-width: 0; overflow-wrap: anywhere; }
+.dazu-liste li button { flex: none; }
+.ordner-kopf { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cursor: pointer; }
+@media (max-width: 420px) { .umschalter { gap: 6px; } .umschalter > .chip { padding-left: 8px; padding-right: 8px; font-size: 14px; } }
+.kachel-unten > .abgleich, .kachel-unten > button.sekundaer { margin: 0 10px 10px; align-self: flex-start; }

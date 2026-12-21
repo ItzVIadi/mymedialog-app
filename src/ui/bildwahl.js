@@ -10,7 +10,7 @@ export function bildWahl({ start = null, beiAenderung }) {
   const knopf = h("button", { type: "button", class: "sekundaer", onclick: () => datei.click() }, "Datei oder Galerie wählen");
   const weg = h("button", { type: "button", class: "link", onclick: () => setze(null) }, "Bild entfernen");
   const feld = h("div", { class: "bildfeld", tabindex: 0, role: "group", "aria-label": "Bild hinzufügen" },
-    vorschau, h("div", { class: "bild-bedienung" }, h("p", null, "Bild hierher ziehen, mit Strg+V einfügen (z. B. aus dem Snipping Tool) oder:"), knopf, weg), datei);
+    vorschau, h("div", { class: "bild-bedienung" }, h("p", null, matchMedia("(pointer: coarse)").matches ? "Aus der Galerie oder mit der Kamera:" : "Bild hierher ziehen, mit Strg+V einfügen (z. B. aus dem Snipping Tool) oder:"), knopf, weg), datei);
 
   function setze(neu) {
     bild = neu;

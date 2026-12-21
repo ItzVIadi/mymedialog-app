@@ -26,6 +26,15 @@ async function ladeSchluessel() {
 
 const sichererName = (x) => { try { return decodeURIComponent(x); } catch (_) { return x; } };
 
+// Laedt ein Titelbild nicht (weg, kaputt, ohne Netz), steht dort der Anfangsbuchstabe statt einer leeren Flaeche.
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  const kasten = img.closest(".kachel, .teil, .profil-kopf");
+  const name = kasten && kasten.querySelector("strong, h2");
+  if (name) img.replaceWith(h("div", { class: kasten.classList.contains("teil") ? "ohnebild klein" : "ohnebild" }, name.textContent.slice(0, 1)));
+}, true);
+
 async function start() {
   const adapter = speicherIndexedDB();
   const bib = await Bibliothek.laden(adapter);

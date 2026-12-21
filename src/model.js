@@ -56,6 +56,15 @@ export function folgeFinden(staffel, nr, anlegen, name) {
 }
 export function staffelEntfernen(sichtung, staffel) { sichtung.staffeln = (sichtung.staffeln || []).filter((x) => x !== staffel); }
 
+// Name und Jahr eines Titels nachtraeglich aendern (Jahr leer = keines).
+export function aendereTitel(t, { titel, jahr }) {
+  const name = String(titel || "").trim();
+  if (!name || name.length > 200) throw new Error("Bitte einen Namen mit 1 bis 200 Zeichen eingeben.");
+  const s = String(jahr ?? "").trim();
+  if (s && (!/^\d{4}$/.test(s) || Number(s) < 1850 || Number(s) > new Date().getFullYear() + 5)) throw new Error("Das Jahr muss eine vierstellige Zahl sein, z. B. 2019.");
+  t.titel = name; t.jahr = s ? Number(s) : null;
+}
+
 // "Noch anschauen": Titel, den man erst spaeter sehen will. Nur ein Merker, keine Wertung; eine Bewertung hebt ihn auf.
 export const istGeplant = (t) => t.geplant === true;
 export function setzeGeplant(t, wert) { if (wert) t.geplant = true; else delete t.geplant; }

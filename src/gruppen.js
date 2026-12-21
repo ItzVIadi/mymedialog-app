@@ -16,7 +16,7 @@ export function gruppiere(liste, gruppen) {
   for (const t of liste) {
     const g = t.gruppe && gruppen && gruppen[t.gruppe];
     if (!g) { aus.push({ typ: "titel", t }); continue; }
-    if (!ordner.has(t.gruppe)) { const e = { typ: "ordner", id: t.gruppe, name: g.name, titel: [], teile: g.teile.length }; ordner.set(t.gruppe, e); aus.push(e); }
+    if (!ordner.has(t.gruppe)) { const e = { typ: "ordner", id: t.gruppe, name: g.name, titel: [], teile: g.teile.length, bild: g.bild || null }; ordner.set(t.gruppe, e); aus.push(e); }
     ordner.get(t.gruppe).titel.push(t);
   }
   for (const e of ordner.values()) {
@@ -53,7 +53,10 @@ export function gruppeVon(zustand, id) {
 export function merkeBundle(bib, bundle, auswahl = {}) {
   const z = bib.zustand;
   z.gruppen = z.gruppen || {};
-  z.gruppen[bundle.id] = { name: bundle.name, teile: bundle.teile };
+  // Eigener Name, eigenes Bild und von Hand dazugelegte Titel bleiben, wenn die Reihe erneut gespeichert wird.
+  const alt = z.gruppen[bundle.id];
+  const bekannt = new Set(bundle.teile.map(teilId));
+  z.gruppen[bundle.id] = { ...alt, name: alt ? alt.name : bundle.name, teile: bundle.teile.concat(((alt && alt.teile) || []).filter((x) => x.vonHand && !bekannt.has(teilId(x)))) };
   for (const teil of bundle.teile) {
     const id = teilId(teil);
     if (Object.hasOwn(z.titel, id)) { z.titel[id].gruppe = bundle.id; continue; }
@@ -123,8 +126,7 @@ export function inOrdner(zustand, id, { gid, name } = {}) {
   if (t.gruppe && t.gruppe !== gid) ausOrdner(zustand, id);
   const g = zustand.gruppen[gid];
   if (!g.teile.some((x) => teilId(x) === id)) g.teile.push({ quelle: t.quelle, quelleId: t.quelleId, titel: t.titel, art: t.art, titelAlt: t.titelAlt || [], jahr: typeof t.jahr === "number" ? t.jahr : null, format: "", folgen: null, bild: null, genres: t.genres || [], sprachen: t.sprachen || [], vonHand: true });
-  // Reine Hand-Ordner bleiben nach Namen geordnet ("Teil 2" vor "Teil 10"), egal in welcher Reihenfolge man hineinlegt.
-  if (g.teile.every((x) => x.vonHand)) g.teile.sort((a, b) => a.titel.localeCompare(b.titel, "de", { numeric: true }));
+  ordneHandTeile(g);
   t.gruppe = gid;
   return gid;
 }
@@ -139,6 +141,33 @@ export function ausOrdner(zustand, id) {
   }
   if (t) delete t.gruppe;
 }
+
+// Von Hand dazugelegte Titel stehen als Kopie in der Teileliste: nach "Name und Jahr aendern" nachziehen.
+export function gleicheTeilAn(zustand, id) {
+  const t = zustand.titel[id];
+  const g = t && t.gruppe && (zustand.gruppen || {})[t.gruppe];
+  const x = g && g.teile.find((y) => y.vonHand && teilId(y) === id);
+  if (!x) return;
+  x.titel = t.titel; x.jahr = typeof t.jahr === "number" ? t.jahr : null;
+  ordneHandTeile(g);
+}
+
+// Reine Hand-Ordner bleiben nach Namen geordnet ("Teil 2" vor "Teil 10"), egal in welcher Reihenfolge man hineinlegt.
+function ordneHandTeile(g) {
+  if (g.teile.every((x) => x.vonHand)) g.teile.sort((a, b) => a.titel.localeCompare(b.titel, "de", { numeric: true }));
+}
+
+export function benenneOrdner(zustand, gid, name) {
+  if (!String(name || "").trim()) throw new Error("Bitte einen Namen für den Ordner eingeben.");
+  zustand.gruppen[gid].name = String(name).trim().slice(0, 200);
+}
+
+// Eigenes Ordnerbild; null = wieder das Bild des zuerst erschienenen Titels.
+export function setzeOrdnerBild(zustand, gid, bild) {
+  if (bild) zustand.gruppen[gid].bild = bild; else delete zustand.gruppen[gid].bild;
+}
+
+export const anzahlText = (g, anzahl) => (g.teile.every((x) => x.vonHand) ? anzahl + " Titel" : anzahl + " von " + g.teile.length + " Teilen");
 
 export function loeseOrdner(zustand, gid) {
   for (const t of Object.values(zustand.titel)) if (t.gruppe === gid) delete t.gruppe;

@@ -5,7 +5,7 @@ import { alleGenres, filtereNachGenres } from "../genres.js";
 import { ansichtSteuerung } from "./ansicht.js";
 import { sicherungsLeiste, verlustLeiste } from "./sicherungsleiste.js";
 import { sortiereTitel, formatWertung, SORTIERUNGEN } from "../sortierung.js";
-import { gruppiere, ordnerWertung, sortiereEintraege, ausOrdner } from "../gruppen.js";
+import { gruppiere, ordnerWertung, sortiereEintraege, ausOrdner, anzahlText } from "../gruppen.js";
 import { abgleich, uebernehmeGeplant, unterschied, beideGesehen } from "../abgleich.js";
 
 // Ein offenes Schnellmenue zur Zeit; Klick daneben oder Escape schliesst es.
@@ -31,6 +31,7 @@ export function zeigeBibliothek(root, ctx) {
   let text = "";
   let offen = false;
   let genres = [];
+  let ordnerFremd = null; // fremde Ansicht: geoeffneter Ordner
   let genreModus = "alle";
   let genreOffen = false;
   let plusOffen = false;
@@ -64,7 +65,8 @@ export function zeigeBibliothek(root, ctx) {
       ? h("span", { class: "abgleich " + status }, (status === "vielleicht" ? "Vielleicht: " : "") + (merk ? "auf deiner Merkliste" : "Du: " + (meinW !== null ? "★ " + formatWertung(meinW) : "unbewertet") + (dif !== null && dif >= 3 ? " · Unterschied " + formatWertung(dif) : "")))
       : h("button", { class: "sekundaer", onclick: async () => { try { uebernehmeGeplant(bib, t); await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ } zeichne(); } }, "Noch anschauen");
     const ziel = mein ? "#/titel/" + encodeURIComponent(mein.id) : null;
-    const bild = h("div", { class: "ohnebild" }, t.titel.slice(0, 1));
+    // Bilder reisen im Profil nicht mit: fuer Titel, die man selbst hat, das eigene Bild zeigen.
+    const bild = mein && mein.bild ? h("img", { src: mein.bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, t.titel.slice(0, 1));
     return h("div", { class: "kachel" + (dif !== null && dif >= 3 ? " gross-unterschied" : "") },
       ziel ? h("a", { class: "kachel-bild", href: ziel, "aria-label": t.titel + " bei mir öffnen" }, bild) : h("div", { class: "kachel-bild" }, bild),
       h("div", { class: "kachel-unten" }, h("div", { class: "kachel-text" }, h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ")), wertung), unten));
@@ -107,10 +109,10 @@ export function zeigeBibliothek(root, ctx) {
   function ordnerKachel(e) {
     const ziel = "#/ordner/" + encodeURIComponent(e.id);
     const w = e.gesamt;
-    const bild = e.erster.bild;
+    const bild = e.bild || e.erster.bild;
     return h("a", { class: "kachel ordner", href: ziel, "aria-label": "Ordner " + e.name + " öffnen" },
       h("div", { class: "kachel-bild" }, bild ? h("img", { src: bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, e.name.slice(0, 1)), h("span", { class: "ordner-zeichen", title: "Ordner mit mehreren Teilen", "aria-hidden": "true" }, "📁")),
-      h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, e.anzahl + " von " + e.teile + " Teilen"),
+      h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, anzahlText(bib.zustand.gruppen[e.id], e.anzahl)),
         w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet")));
   }
 
@@ -181,11 +183,31 @@ export function zeigeBibliothek(root, ctx) {
       raster.append(h("p", { class: "leer" }, fp ? "Hier ist nichts, was zu deiner Auswahl passt." : ansicht === "geplant" && !gesamt ? "Hier landen Titel, die du noch anschauen willst. Beim Hinzufügen oder im Profil eines anderen wählst du „Noch anschauen“." : gesamt ? "Nichts gefunden." : "Noch leer. Tippe oben auf „Hinzufügen“ und suche deinen ersten Titel."));
       return;
     }
-    if (fp) { for (const t of liste) raster.append(fremdKachel(zeilen.get(t.id))); return; }
+    if (fp) { zeichneFremde(fp, liste); return; }
     const eintraege = gruppiere(liste, bib.zustand.gruppen);
     // Die Wertung eines Ordners zaehlt alle seine Teile, nicht nur die in diesem Reiter
     for (const e of eintraege) if (e.typ === "ordner") e.gesamt = ordnerWertung(Object.values(bib.zustand.titel).filter((t) => t.gruppe === e.id));
     for (const e of sortiereEintraege(eintraege, sortierung)) raster.append(e.typ === "ordner" ? ordnerKachel(e) : kachel(e.t));
+  }
+  // Fremde Bibliothek: Ordner des anderen als eine Kachel, Antippen zeigt ihren Inhalt.
+  function zeichneFremde(fp, liste) {
+    const ordner = fp.gruppen || {};
+    if (ordnerFremd && ordner[ordnerFremd]) {
+      raster.append(h("div", { class: "ordner-kopf" }, h("button", { type: "button", class: "link", onclick: () => { ordnerFremd = null; zeichne(); } }, "← Alle Titel"), h("strong", null, ordner[ordnerFremd].name)));
+      for (const t of liste) if (t.gruppe === ordnerFremd) raster.append(fremdKachel(zeilen.get(t.id)));
+      return;
+    }
+    const gezeigt = new Set();
+    for (const t of liste) {
+      if (!t.gruppe || !ordner[t.gruppe]) { raster.append(fremdKachel(zeilen.get(t.id))); continue; }
+      if (gezeigt.has(t.gruppe)) continue;
+      const gid = t.gruppe; gezeigt.add(gid);
+      const drin = liste.filter((x) => x.gruppe === gid);
+      const w = ordnerWertung(drin);
+      raster.append(h("button", { type: "button", class: "kachel ordner", "aria-label": "Ordner " + ordner[gid].name + " öffnen", onclick: () => { ordnerFremd = gid; zeichne(); } },
+        h("div", { class: "kachel-bild" }, (() => { const b = drin.map((x) => (zeilen.get(x.id).mein || {}).bild).find(Boolean); return b ? h("img", { src: b, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, ordner[gid].name.slice(0, 1)); })(), h("span", { class: "ordner-zeichen", "aria-hidden": "true" }, "📁")),
+        h("div", { class: "kachel-text" }, h("strong", null, ordner[gid].name), h("span", null, drin.length + " Titel"), w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "nicht bewertet"))));
+    }
   }
   const umschalter = h("div", { class: "umschalter", role: "tablist" });
   function zeichneUmschalter() {
@@ -193,7 +215,7 @@ export function zeigeBibliothek(root, ctx) {
     const fremde = bib.fremdeProfile();
     if (fremde.length) {
       umschalter.append(h("label", { class: "profilwahl" }, "Bibliothek von ",
-        h("select", { "aria-label": "Bibliothek von", onchange: (e) => { von = e.target.value; art = "alle"; genres = []; beziehung = "alle"; zeichne(); } },
+        h("select", { "aria-label": "Bibliothek von", onchange: (e) => { von = e.target.value; ordnerFremd = null; art = "alle"; genres = []; beziehung = "alle"; zeichne(); } },
           h("option", { value: "ich", selected: von === "ich" }, "mir"), ...fremde.map((f) => h("option", { value: f.profilId, selected: von === f.profilId }, f.name))),
         info("Hier siehst du die Titel eines anderen Profils so, wie du deine eigene Bibliothek siehst: mit Suche, Filtern und Sortierung. Dazu zeigt die App bei jedem Titel, ob du ihn hast und wie du ihn bewertet hast. „Beide gesehen“ zeigt, was ihr beide schon geschaut habt, „Größter Unterschied zu mir“ sortiert nach dem größten Abstand der Wertungen. Was dir fehlt, legst du mit „Noch anschauen“ auf deine Merkliste.")));
     }

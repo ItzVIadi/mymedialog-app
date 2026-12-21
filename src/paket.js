@@ -9,10 +9,11 @@
 //   Bewertung: Ton#, Untertitel#, Datum(Tage seit 1999-12-31, 0 = unbekannt), Bitmaske der bewerteten Kategorien,
 //             Punkte als 4-Bit-Werte (zwei je Byte, 15 = Fuellwert), [Notiz]
 //   Ab Version 2 nach der Notiz: Staffeln: Anzahl, je (Nr, Name, Punkte wie oben, Folgen: Anzahl, je (Nr, Name, Punkte))
+//   Ab Version 3 nach den Titeln: Ordner: Anzahl, je (Name, Anzahl, Titelnummern). Ordnerbilder reisen nicht mit.
 //   Pruefsumme CRC32 (4 Byte) ueber alles davor.
 
 const MAGIC = [0x57, 0x4c]; // "WL"
-const VERSION = 2;          // 2 = mit Staffeln/Folgen; ohne Staffeln wird weiter Version 1 geschrieben (aeltere Apps lesen es)
+const VERSION = 3;          // 2 = mit Staffeln/Folgen, 3 = mit Ordnern; sonst wird die niedrigste passende geschrieben (aeltere Apps lesen es)
 const MIN_VERSION = 1;
 const MAX_ENTPACKT = 20 * 1024 * 1024;   // Schutz gegen Zip-Bomben
 const MAX_TITEL = 50000;
@@ -88,8 +89,12 @@ export function kodiere(zustand, opts = {}) {
   // Textliste vor dem Schreiben fuellen (feste Reihenfolge = deterministisch)
   for (const t of titel) { nr(t.id.slice(0, t.id.indexOf(":"))); nr(t.art); genresVon(t).forEach(nr); for (const s of t.sichtungen) { nr(s.ton); nr(s.untertitel); } }
 
+  const ordner = new Map();
+  titel.forEach((t, n) => { if (t.gruppe && (zustand.gruppen || {})[t.gruppe]) ordner.set(t.gruppe, (ordner.get(t.gruppe) || []).concat(n)); });
+  const version = ordner.size ? 3 : mitStaffeln ? 2 : 1;
+
   const w = new Schreiber();
-  w.byte(MAGIC[0]); w.byte(MAGIC[1]); w.byte(mitStaffeln ? 2 : 1); w.byte(notizen ? 1 : 0);
+  w.byte(MAGIC[0]); w.byte(MAGIC[1]); w.byte(version); w.byte(notizen ? 1 : 0);
   for (const x of hexZuBytes(profilId)) w.byte(x);
   w.str(opts.name ?? zustand.name ?? "");
   w.varint(kats.length); for (const k of kats) { w.str(k); w.str(katNamen.get(k) || k); }
@@ -111,7 +116,7 @@ export function kodiere(zustand, opts = {}) {
       w.varint(nr(s.ton)); w.varint(nr(s.untertitel)); w.varint(tageVon(s.datum));
       schreibePunkte(s.punkte);
       if (notizen) w.str(s.notiz || "");
-      if (mitStaffeln) {
+      if (version >= 2) {
         const sts = s.staffeln || []; w.varint(sts.length);
         for (const st of sts) {
           w.varint(st.nr); w.str(st.name || ""); schreibePunkte(st.punkte);
@@ -120,6 +125,10 @@ export function kodiere(zustand, opts = {}) {
         }
       }
     }
+  }
+  if (version >= 3) {
+    w.varint(ordner.size);
+    for (const [gid, nummern] of ordner) { w.str(String(zustand.gruppen[gid].name).slice(0, GRENZE.stName)); w.varint(nummern.length); nummern.forEach((n) => w.varint(n)); }
   }
   const body = Uint8Array.from(w.b);
   const aus = new Uint8Array(body.length + 4);
@@ -192,8 +201,19 @@ export function dekodiere(bytes) {
     }
     Object.defineProperty(titel, id, { value: { id, quelle, quelleId: qid, titel: name_, art, jahr, genres, sichtungen }, enumerable: true, writable: true, configurable: true });
   }
+  const gruppen = {};
+  if (version >= 3) {
+    const reihenfolge = Object.values(titel);
+    const n = r.varint(); if (n > nTitel) throw KAPUTT("zu viele Ordner");
+    for (let i = 0; i < n; i++) {
+      const gid = "p:" + i;
+      gruppen[gid] = { name: r.str(GRENZE.stName) };
+      const k = r.varint(); if (k > nTitel) throw KAPUTT("Ordnergröße");
+      for (let j = 0; j < k; j++) { const t = reihenfolge[r.varint()]; if (!t) throw KAPUTT("Ordnerverweis"); t.gruppe = gid; }
+    }
+  }
   if (r.p !== body.length) throw KAPUTT("Rest am Ende");
-  return { version, profilId, name, notizen, kategorien, titel };
+  return { version, profilId, name, notizen, kategorien, titel, gruppen };
 }
 
 export async function packe(bytes) {

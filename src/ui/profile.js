@@ -101,7 +101,7 @@ export function zeigeFremdesProfil(root, ctx, id) {
         h("label", { class: "haken" }, h("input", { type: "checkbox", checked: gewaehlt.has(t.id), "aria-label": t.titel + " auswählen", onchange: (e) => { if (e.target.checked) gewaehlt.add(t.id); else gewaehlt.delete(t.id); zeichneKopf(); } })),
         h("button", { class: "sekundaer", onclick: () => merke([t]) }, "Noch anschauen"));
     }
-    const titelZeile = h("span", null, h("strong", null, t.titel), " · " + [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ") + " · " + fremd);
+    const titelZeile = h("span", null, h("strong", null, t.titel), " · " + [artName(bib.zustand.arten, t.art), t.jahr, t.gruppe && p.gruppen && p.gruppen[t.gruppe] ? "📁 " + p.gruppen[t.gruppe].name : null].filter(Boolean).join(" · ") + " · " + fremd);
     if (vergleichen) {
       const v = (() => { try { return vergleiche(bib, mein).find((x) => x.profilId === id); } catch (_) { return null; } })();
       if (v) {
