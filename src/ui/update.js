@@ -39,15 +39,14 @@ let offen = null; // { version, link, aktuell }, solange ein Update bereitsteht
 
 const laden = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Laden) || null;
 
-// Die App legt das Update als eine einzige Datei in "Downloads" ab. Geht das nicht, oeffnet sich wie frueher der Browser.
+// Die App laedt und installiert selbst (einmalige Erlaubnis). Geht das nicht, oeffnet sich der Browser.
 async function holeUpdate(knopf, link) {
   if (!laden() || !/\.apk$/i.test(link)) { window.open(link, "_system"); return; }
   knopf.disabled = true; knopf.textContent = "Lädt …";
-  try {
-    await laden().laden({ url: link });
-    if (confirm("Das Update liegt in „Downloads“ (MyMedialog.apk). Tippe die Datei dort an, um sie zu installieren.\n\n„Downloads“ jetzt öffnen?")) await laden().zeigen();
-  } catch (e) {
-    if (confirm(((e && e.message) || "Das Update hat nicht geklappt.") + "\n\nStattdessen im Browser herunterladen?")) window.open(link, "_system");
+  try { await laden().installieren({ url: link }); }
+  catch (e) {
+    if (e && e.code === "ERLAUBNIS") alert("Erlaube MyMedialog das Installieren (einmalig), geh zurück und tippe noch einmal auf „Update“.");
+    else if (confirm(((e && e.message) || "Das Update hat nicht geklappt.") + "\n\nStattdessen im Browser herunterladen?")) window.open(link, "_system");
   }
   knopf.disabled = false; knopf.textContent = "Update";
 }
