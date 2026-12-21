@@ -37,3 +37,8 @@ export function sicherungsWeg({ nativ, ios, kannTeilen }) {
   if (nativ) return "dialog";
   return ios && kannTeilen ? "teilen" : "download";
 }
+
+// Dateiname der Sicherung. iPhone/iPad: immer derselbe, damit "In Dateien sichern" die alte Datei ersetzt, statt immer neue zu sammeln.
+export function dateiName({ ios, datum }) {
+  return ios ? "MyMedialog-Sicherung.json" : "mymedialog-" + datum.toISOString().slice(0, 10) + ".json";
+}

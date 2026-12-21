@@ -1,9 +1,9 @@
 import { h } from "./dom.js";
 import { exportiere, importiere } from "../exportimport.js";
 import { ordnerMoeglich, ordnerStatus, ordnerZuletzt, ordnerFehler, waehleOrdner } from "./autosicherung.js";
-import { zaehleStand, istIosGeraet, sicherungsWeg } from "../sicherungshinweis.js";
+import { zaehleStand, istIosGeraet, sicherungsWeg, dateiName } from "../sicherungshinweis.js";
 
-export const sicherungsName = () => "mymedialog-" + new Date().toISOString().slice(0, 10) + ".json";
+export const sicherungsName = () => dateiName({ ios: istIos(), datum: new Date() });
 
 // In der Android-App (Capacitor) gibt es keinen Download im Browser-Sinn: Datei in den Zwischenspeicher schreiben und das Teilen-Menue oeffnen.
 export const istNativ = () => !!(typeof window !== "undefined" && window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
@@ -59,7 +59,8 @@ export async function speichereSicherung(zustand) {
     merkeSicherung(zustand); return true;
   }
   if (weg === "teilen") {
-    try { await navigator.share({ files: [datei], title: "MyMedialog-Sicherung" }); merkeSicherung(zustand); return true; }
+    // Nur die Datei, ohne title/text: iOS legt sonst beim Sichern eine zusaetzliche Textdatei daneben.
+    try { await navigator.share({ files: [datei] }); merkeSicherung(zustand); return true; }
     catch (e) { if (e && e.name === "AbortError") return false; /* sonst: Download als Ausweg */ }
   }
   await download(name, text); merkeSicherung(zustand); return true;
@@ -128,7 +129,14 @@ export function zeigeSicherung(root, ctx) {
       // In der App zusaetzlich verschicken (Cloud, Mail, anderes Handy); zum Speichern ist der Knopf links da.
       istNativ() ? h("button", { class: "sekundaer", onclick: () => download(sicherungsName(), exportiere(bib.zustand)) }, "Sicherung senden …") : null),
     letzte,
-    istIos() ? h("p", { class: "hinweis ios-hinweis" }, "iPhone/iPad: Safari kann die Daten einer Web-App löschen (z. B. bei wenig Speicher, nach Updates oder wenn die App lange nicht benutzt wurde). Wähle beim Speichern im Menü „In Dateien sichern“ und leg die Datei in iCloud Drive ab. Dann liegt sie auch außerhalb der App und überlebt das Löschen.") : "",
+    istIos() ? h("div", { class: "hinweis ios-hinweis" },
+      h("p", null, "So speicherst du auf iPhone/iPad:"),
+      h("ol", null,
+        h("li", null, "Tippe auf „Sicherung speichern (Datei)“."),
+        h("li", null, "Wische im Menü nach unten und wähle „In Dateien sichern“."),
+        h("li", null, "Wähle iCloud Drive und tippe auf „Sichern“."),
+        h("li", null, "Gibt es die Datei schon, wähle „Ersetzen“. So bleibt es bei einer Datei.")),
+      h("p", null, "Safari kann die Daten einer Web-App löschen. Mit der Datei in iCloud Drive holst du alles zurück.")) : "",
     h("p", { class: "hinweis" }, "Einspielen fügt nur hinzu: vorhandene Titel und Bewertungen bleiben unverändert. Auf einem neuen Gerät oder nach dem Löschen der App-Daten holt das Einspielen deine ganze Bibliothek zurück."),
     meldung, fehler,
     ordner,
