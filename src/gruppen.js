@@ -16,17 +16,25 @@ export function gruppiere(liste, gruppen) {
   for (const t of liste) {
     const g = t.gruppe && gruppen && gruppen[t.gruppe];
     if (!g) { aus.push({ typ: "titel", t }); continue; }
-    if (!ordner.has(t.gruppe)) { const e = { typ: "ordner", id: t.gruppe, name: g.name, titel: [], teile: g.teile.length, bild: g.bild || null }; ordner.set(t.gruppe, e); aus.push(e); }
+    if (!ordner.has(t.gruppe)) { const e = { typ: "ordner", id: t.gruppe, name: g.name, titel: [], teile: (g.teile || []).length, bild: g.bild || null }; ordner.set(t.gruppe, e); aus.push(e); }
     ordner.get(t.gruppe).titel.push(t);
   }
   for (const e of ordner.values()) {
     e.gesamt = ordnerWertung(e.titel);
     // Gezeigt wird der zuerst erschienene Teil; bei gleichem Jahr zaehlt die Reihenfolge im Ordner.
-    const platz = gruppen[e.id].teile.map(teilId);
+    const platz = (gruppen[e.id].teile || []).map(teilId);
     e.anzahl = e.titel.filter((t) => platz.includes(teilId(t))).length;
     e.erster = e.titel.slice().sort((a, b) => (a.jahr || 9999) - (b.jahr || 9999) || platz.indexOf(teilId(a)) - platz.indexOf(teilId(b)))[0];
   }
   return aus;
+}
+
+// Kachel in der eigenen Bibliothek: Anzahl und Wertung zaehlen den ganzen Ordner, nicht nur die Titel des Reiters oder der Suche.
+export function zaehleGanz(e, zustand) {
+  const alle = Object.values(zustand.titel).filter((t) => t.gruppe === e.id);
+  const platz = new Set(zustand.gruppen[e.id].teile.map(teilId));
+  e.anzahl = alle.filter((t) => platz.has(teilId(t))).length;
+  e.gesamt = ordnerWertung(alle);
 }
 
 // Ordner nach der eigenen Wertung bzw. dem eigenen Namen einsortieren, nicht nach dem besten Teil. "neu" bleibt wie die Liste kam.

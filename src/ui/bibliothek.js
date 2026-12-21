@@ -5,8 +5,10 @@ import { alleGenres, filtereNachGenres } from "../genres.js";
 import { ansichtSteuerung } from "./ansicht.js";
 import { sicherungsLeiste, verlustLeiste } from "./sicherungsleiste.js";
 import { sortiereTitel, formatWertung, SORTIERUNGEN } from "../sortierung.js";
-import { gruppiere, ordnerWertung, sortiereEintraege, ausOrdner, anzahlText } from "../gruppen.js";
+import { gruppiere, sortiereEintraege, anzahlText, zaehleGanz } from "../gruppen.js";
 import { abgleich, uebernehmeGeplant, unterschied, beideGesehen } from "../abgleich.js";
+import { loescheTitel } from "../rueckgaengig.js";
+import { zeigeRueckgaengig } from "./rueckgaengig.js";
 
 // Ein offenes Schnellmenue zur Zeit; Klick daneben oder Escape schliesst es.
 let menueOffen = null;
@@ -87,9 +89,10 @@ export function zeigeBibliothek(root, ctx) {
       punkt("Titel löschen", async () => {
         const n = t.sichtungen.length;
         if (!confirm("„" + t.titel + "“" + (n ? " mit " + n + (n === 1 ? " Bewertung" : " Bewertungen") : "") + " löschen?")) return;
-        ausOrdner(bib.zustand, t.id); bib.titelEntfernen(t.id);
+        const zurueck = loescheTitel(bib.zustand, t.id);
         try { await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ }
         zeichne();
+        zeigeRueckgaengig(ctx, "„" + t.titel + "“ gelöscht.", zurueck);
       }, "gefahr"));
     const knopf = h("button", { type: "button", class: "kachel-text", "aria-haspopup": "menu", "aria-expanded": "false", title: "Schnellmenü" },
       h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ")), wertung, h("span", { class: "menue-hinweis", "aria-hidden": "true" }, "⋮ Schnellmenü"));
@@ -185,8 +188,8 @@ export function zeigeBibliothek(root, ctx) {
     }
     if (fp) { zeichneFremde(fp, liste); return; }
     const eintraege = gruppiere(liste, bib.zustand.gruppen);
-    // Die Wertung eines Ordners zaehlt alle seine Teile, nicht nur die in diesem Reiter
-    for (const e of eintraege) if (e.typ === "ordner") e.gesamt = ordnerWertung(Object.values(bib.zustand.titel).filter((t) => t.gruppe === e.id));
+    // Anzahl und Wertung eines Ordners zaehlen alle seine Titel, nicht nur die in diesem Reiter
+    for (const e of eintraege) if (e.typ === "ordner") zaehleGanz(e, bib.zustand);
     for (const e of sortiereEintraege(eintraege, sortierung)) raster.append(e.typ === "ordner" ? ordnerKachel(e) : kachel(e.t));
   }
   // Fremde Bibliothek: Ordner des anderen als eine Kachel, Antippen zeigt ihren Inhalt.
@@ -197,13 +200,10 @@ export function zeigeBibliothek(root, ctx) {
       for (const t of liste) if (t.gruppe === ordnerFremd) raster.append(fremdKachel(zeilen.get(t.id)));
       return;
     }
-    const gezeigt = new Set();
-    for (const t of liste) {
-      if (!t.gruppe || !ordner[t.gruppe]) { raster.append(fremdKachel(zeilen.get(t.id))); continue; }
-      if (gezeigt.has(t.gruppe)) continue;
-      const gid = t.gruppe; gezeigt.add(gid);
-      const drin = liste.filter((x) => x.gruppe === gid);
-      const w = ordnerWertung(drin);
+    // Gleich einsortiert wie in der eigenen Bibliothek (Ordner nach Schnitt bzw. Name); "Unterschied" behaelt seine Reihenfolge.
+    for (const e of sortiereEintraege(gruppiere(liste, ordner), sortFremd)) {
+      if (e.typ !== "ordner") { raster.append(fremdKachel(zeilen.get(e.t.id))); continue; }
+      const gid = e.id, drin = e.titel, w = e.gesamt;
       raster.append(h("button", { type: "button", class: "kachel ordner", "aria-label": "Ordner " + ordner[gid].name + " öffnen", onclick: () => { ordnerFremd = gid; zeichne(); } },
         h("div", { class: "kachel-bild" }, (() => { const b = drin.map((x) => (zeilen.get(x.id).mein || {}).bild).find(Boolean); return b ? h("img", { src: b, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, ordner[gid].name.slice(0, 1)); })(), h("span", { class: "ordner-zeichen", "aria-hidden": "true" }, "📁")),
         h("div", { class: "kachel-text" }, h("strong", null, ordner[gid].name), h("span", null, drin.length + " Titel"), w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "nicht bewertet"))));

@@ -4,7 +4,7 @@ import { sprache, holeJson } from "./gemeinsam.js";
 const ANIME = new Set(["TV", "TV_SHORT", "MOVIE", "SPECIAL", "OVA", "ONA"]);
 const MANGA = new Set(["MANGA", "ONE_SHOT", "NOVEL"]);
 const LAND = { JP: "ja", CN: "zh", TW: "zh", KR: "ko" };
-const FRAGE = "query($s:String){Page(perPage:25){media(search:$s){id title{romaji english native} seasonYear format countryOfOrigin coverImage{large medium} genres}}}";
+const FRAGE = "query($s:String){Page(perPage:25){media(search:$s,isAdult:false){id title{romaji english native} seasonYear format countryOfOrigin coverImage{large medium} genres}}}";
 
 export async function suche(text, { fetch: f = fetch, signal } = {}) {
   const j = await holeJson(f, "https://graphql.anilist.co", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query: FRAGE, variables: { s: text } }), signal });

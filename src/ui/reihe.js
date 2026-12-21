@@ -1,11 +1,13 @@
 // Ordner fuer zusammengehoerige Titel: Hinweis "gehoert zu einer Reihe", Auswahl der Teile und Uebersicht.
 import { h, leeren, info } from "./dom.js";
 import { ladeBundle, serienOrdnerId } from "../sources/bundle.js";
-import { merkeBundle, loeseOrdner, ordnerWertung, gruppeVon, teilId, mitglieder, staffelnMitDaten, uebernehmeSerie, inOrdner, ausOrdner, benenneOrdner, setzeOrdnerBild, anzahlText } from "../gruppen.js";
+import { merkeBundle, ordnerWertung, gruppeVon, teilId, mitglieder, staffelnMitDaten, uebernehmeSerie, inOrdner, ausOrdner, benenneOrdner, setzeOrdnerBild, anzahlText } from "../gruppen.js";
 import { staffelNr } from "../sources/folgen.js";
 import { gesamtWertung, istGeplant } from "../model.js";
 import { formatWertung } from "../sortierung.js";
 import { bildWahl } from "./bildwahl.js";
+import { loeseOrdnerMitZurueck } from "../rueckgaengig.js";
+import { zeigeRueckgaengig } from "./rueckgaengig.js";
 
 const FORMAT = { TV: "Serie", TV_SHORT: "Kurzserie", MOVIE: "Film", OVA: "OVA", ONA: "Web-Serie", SPECIAL: "Special", STAFFEL: "Staffel", MANGA: "Manga", NOVEL: "Roman", ONE_SHOT: "One-Shot" };
 const teilText = (x) => [FORMAT[x.format], x.offen ? (x.jahr ? "angekündigt für " + x.jahr : "angekündigt") : x.jahr, x.folgen ? x.folgen + (x.folgen === 1 ? " Folge" : " Folgen") : null].filter(Boolean).join(" · ");
@@ -121,7 +123,7 @@ export function zeigeOrdner(root, ctx, gid) {
   });
 
   // Name und Bild des Ordners; was offen war, bleibt beim Neuzeichnen offen.
-  const offen = ctx.ordnerOffen && ctx.ordnerOffen.gid === gid ? ctx.ordnerOffen : (ctx.ordnerOffen = { gid, name: false, dazu: false, weg: false, bild: false });
+  const offen = ctx.ordnerOffen && ctx.ordnerOffen.gid === gid ? ctx.ordnerOffen : (ctx.ordnerOffen = { gid, alles: false, name: false, dazu: false, weg: false, bild: false, wahl: new Set() });
   const merke = (k) => ({ open: offen[k], ontoggle: (e) => { offen[k] = e.target.open; } });
   const nameFeld = h("input", { type: "text", maxlength: 200, value: g.name, "aria-label": "Name des Ordners" });
   const nameFehler = h("p", { class: "hinweis fehler", role: "alert" });
@@ -130,23 +132,28 @@ export function zeigeOrdner(root, ctx, gid) {
   const frei = Object.values(z.titel).filter((t) => !t.gruppe).sort((a, b) => a.titel.localeCompare(b.titel, "de"));
   const liste = h("ul", { class: "dazu-liste" });
   const filter = h("input", { type: "search", placeholder: "In deiner Bibliothek suchen…", "aria-label": "Titel zum Dazulegen suchen", oninput: () => zeigeFrei() });
+  // Mehrere Titel ankreuzen (bleibt beim Suchen erhalten), dann auf einmal dazulegen.
+  const dazu = h("button", { type: "button", class: "haupt", onclick: () => { for (const id of offen.wahl) if (z.titel[id] && !z.titel[id].gruppe) inOrdner(z, id, { gid }); offen.wahl.clear(); speichereUndZeige(); } });
+  const zaehleWahl = () => { dazu.disabled = !offen.wahl.size; dazu.textContent = offen.wahl.size ? offen.wahl.size + " Titel dazulegen" : "Titel ankreuzen zum Dazulegen"; };
   function zeigeFrei() {
     const q = filter.value.trim().toLowerCase();
     const passt = frei.filter((t) => !q || [t.titel].concat(t.titelAlt || []).some((n) => n.toLowerCase().includes(q)));
     leeren(liste);
-    liste.append(...passt.slice(0, 30).map((t) => h("li", null, h("span", null, t.titel + (t.jahr ? " (" + t.jahr + ")" : "")),
-      h("button", { type: "button", class: "chip klein", "aria-label": t.titel + " dazulegen", onclick: () => { inOrdner(z, t.id, { gid }); speichereUndZeige(); } }, "+ Dazulegen"))));
+    liste.append(...passt.slice(0, 30).map((t) => h("li", null, h("label", { class: "haken" },
+      h("input", { type: "checkbox", checked: offen.wahl.has(t.id), onchange: (e) => { if (e.target.checked) offen.wahl.add(t.id); else offen.wahl.delete(t.id); zaehleWahl(); } }),
+      h("span", { class: "haken-text" }, t.titel + (t.jahr ? " (" + t.jahr + ")" : ""))))));
     if (!passt.length) liste.append(h("li", null, h("span", { class: "hinweis" }, frei.length ? "Nichts gefunden." : "Alle deine Titel sind schon in Ordnern.")));
     else if (passt.length > 30) liste.append(h("li", null, h("span", { class: "hinweis" }, "Weitere findest du über die Suche oben.")));
+    zaehleWahl();
   }
   zeigeFrei();
   const bild = bildWahl({ start: g.bild || null, beiAenderung: (b) => { if ((b || null) === (g.bild || null)) return; setzeOrdnerBild(z, gid, b); speichereUndZeige(); } });
-  const pflege = h("div", { class: "ordner-pflege" },
-    h("details", merke("dazu"), h("summary", null, "Titel aus der Bibliothek dazulegen"), h("div", { class: "formular" }, filter, liste)),
+  const abschnitte = [
+    h("details", merke("dazu"), h("summary", null, "Titel aus der Bibliothek dazulegen"), h("div", { class: "formular" }, filter, liste, frei.length ? dazu : null)),
     drin.length ? h("details", merke("weg"), h("summary", null, "Titel aus dem Ordner nehmen"), h("p", { class: "hinweis" }, "Der Titel und deine Bewertung bleiben in deiner Bibliothek."),
       h("ul", { class: "dazu-liste" }, drin.map((t) => h("li", null, h("span", null, t.titel), h("button", { type: "button", class: "chip klein", "aria-label": t.titel + " aus dem Ordner nehmen", onclick: () => { ausOrdner(z, t.id); speichereUndZeige(); } }, "Herausnehmen"))))) : null,
     h("details", merke("name"), h("summary", null, "Ordner umbenennen"), h("div", { class: "formular" }, nameFeld, nameFehler, h("button", { type: "button", class: "sekundaer", onclick: umbenennen }, "Name speichern"))),
-    h("details", merke("bild"), h("summary", null, "Ordnerbild ändern"), h("p", { class: "hinweis" }, "Ohne eigenes Bild zeigt der Ordner das Bild des zuerst erschienenen Titels."), bild));
+    h("details", merke("bild"), h("summary", null, "Ordnerbild ändern"), h("p", { class: "hinweis" }, "Ohne eigenes Bild zeigt der Ordner das Bild des zuerst erschienenen Titels."), bild)];
 
   const suche = h("button", { type: "button", class: "sekundaer", onclick: async () => {
     meldung.textContent = "Suche läuft …"; suche.disabled = true;
@@ -164,10 +171,20 @@ export function zeigeOrdner(root, ctx, gid) {
   root.append(h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"), h("h2", null, g.name),
     h("p", { class: "gesamt" }, w !== null ? "★ " + formatWertung(w) + " (Durchschnitt aus " + bewertet + (bewertet === 1 ? " bewerteten Teil)" : " bewerteten Teilen)") : "noch nicht bewertet"),
     h("p", { class: "hinweis" }, anzahlText(g, anzahl) + (g.teile.every((x) => x.vonHand) ? " in diesem Ordner. " : " in deiner Bibliothek. "), info("Jeden Teil bewertest du einzeln. Die Wertung des Ordners ist der Durchschnitt der bewerteten Teile.")),
-    zeilen.length ? h("ul", { class: "teile" }, zeilen) : h("p", { class: "leer" }, "Noch nichts in diesem Ordner."), meldung,
+    zeilen.length ? h("ul", { class: "teile" }, zeilen) : h("p", { class: "leer" }, "Noch nichts in diesem Ordner."),
     h("div", { class: "zeile" }, g.teile.some((x) => !Object.hasOwn(z.titel, teilId(x))) || g.teile.some((x) => !x.vonHand) ? h("button", { type: "button", class: "haupt", onclick: () => { ctx.reihe = { bundle: { id: gid, name: g.name, teile: g.teile }, von: null }; ctx.gehe("#/reihe"); } }, "Teile ansehen und auswählen") : null,
-      g.teile.some((x) => !x.vonHand) ? suche : null,
-      h("button", { type: "button", class: "sekundaer", onclick: () => ctx.gehe("#/eigen?ordner=" + encodeURIComponent(gid)) }, "Eigenen Titel hinzufügen")),
-    pflege,
-    h("p", null, h("button", { type: "button", class: "link gefahr", onclick: async () => { if (!confirm("Ordner „" + g.name + "“ auflösen? Deine Titel und Bewertungen bleiben erhalten.")) return; loeseOrdner(z, gid); try { await ctx.speichern(); } catch (_) {} ctx.gehe("#/"); } }, "Ordner auflösen")));
+      ),
+    // Alles zum Aendern steckt hinter einem Knopf, damit die Seite ruhig bleibt.
+    h("details", { class: "ordner-pflege", ...merke("alles") }, h("summary", null, "Ordner bearbeiten"),
+      h("div", { class: "zeile" },
+        g.teile.some((x) => !x.vonHand) ? suche : null,
+        h("button", { type: "button", class: "sekundaer", onclick: () => ctx.gehe("#/eigen?ordner=" + encodeURIComponent(gid)) }, "Eigenen Titel hinzufügen")),
+      meldung, abschnitte,
+      h("p", null, h("button", { type: "button", class: "link gefahr", onclick: async () => {
+        if (!confirm("Ordner „" + g.name + "“ auflösen? Deine Titel und Bewertungen bleiben erhalten.")) return;
+        const zurueck = loeseOrdnerMitZurueck(z, gid);
+        try { await ctx.speichern(); } catch (_) {}
+        ctx.gehe("#/");
+        zeigeRueckgaengig(ctx, "Ordner „" + g.name + "“ aufgelöst.", zurueck);
+      } }, "Ordner auflösen"))));
 }

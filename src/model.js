@@ -65,6 +65,9 @@ export function aendereTitel(t, { titel, jahr }) {
   t.titel = name; t.jahr = s ? Number(s) : null;
 }
 
+// "2026-12-21" -> "21.12.2026" (anderes bleibt, wie es ist).
+export const datumText = (d) => String(d || "").replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3.$2.$1");
+
 // "Noch anschauen": Titel, den man erst spaeter sehen will. Nur ein Merker, keine Wertung; eine Bewertung hebt ihn auf.
 export const istGeplant = (t) => t.geplant === true;
 export function setzeGeplant(t, wert) { if (wert) t.geplant = true; else delete t.geplant; }

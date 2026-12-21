@@ -1,6 +1,6 @@
 import { h, info } from "./dom.js";
 import { erzeugePaket } from "../paket.js";
-import { auswahlIds, empfehlung, linkAus, profilDateiName } from "../teilen.js";
+import { auswahlIds, anzahlGeteilt, empfehlung, linkAus, profilDateiName } from "../teilen.js";
 import { download, istNativ, basisAdresse, teileLink } from "./sicherung.js";
 import { artName } from "../arten.js";
 import { SORTIERUNGEN } from "../sortierung.js";
@@ -40,7 +40,7 @@ export function zeigeTeilen(root, ctx) {
     try {
       await bib.speichernWennNoetig().catch(() => {}); // Profil-ID festschreiben
       const ids = auswahlIds(bib.zustand, w);
-      const n = ids === null ? Object.keys(bib.zustand.titel).length : ids.length;
+      const n = anzahlGeteilt(bib.zustand, ids);
       if (!n) { erg.replaceChildren(h("p", { class: "hinweis" }, "Hier gibt es noch nichts zu teilen. Lege zuerst Titel an und bewerte sie.")); return; }
       const paket = await erzeugePaket(bib.zustand, { notizen: w.notizen, ids: ids || undefined });
       if (mein !== lauf) return; // veraltete Berechnung
@@ -56,7 +56,7 @@ export function zeigeTeilen(root, ctx) {
       const lokal = !istNativ() && /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
       const rat = e.link === "sicher" ? "Der Link ist kurz genug für jeden Messenger." : e.link === "meist" ? "Der Link ist lang, geht in WhatsApp/E-Mail meist, aber nicht überall. Die Datei geht immer." : "Das ist zu groß für einen Link. Schick die Datei.";
       erg.replaceChildren(...[
-        h("p", null, n + (n === 1 ? " Titel" : " Titel") + " · " + paket.laenge + " Zeichen · " + (w.notizen ? "mit Notizen" : "ohne Notizen")),
+        h("p", null, n + " Titel · " + paket.laenge + " Zeichen · " + (w.notizen ? "mit Notizen" : "ohne Notizen")),
         h("p", { class: "hinweis" }, rat),
         e.link === "nein" ? null : linkFeld,
         h("div", { class: "zeile" }, kopieren, datei, teilen),
