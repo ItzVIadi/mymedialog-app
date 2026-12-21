@@ -43,22 +43,43 @@ export function dedupe(liste) {
   return liste.filter((t) => behalten.has(t));
 }
 
+// Zu wenige Treffer? Dann mit vereinfachtem Begriff nachsuchen (Satzzeichen, Artikel, letztes Wort weg).
+export function varianten(q) {
+  const glatt = q.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const ohneArtikel = glatt.replace(/^(der|die|das|ein|eine|the|a)\s+/i, "");
+  const woerter = ohneArtikel.split(" ");
+  const kuerzer = woerter.length > 1 ? woerter.slice(0, -1).join(" ") : "";
+  return [...new Set([ohneArtikel, kuerzer])].filter((v) => v.length > 2 && v.toLowerCase() !== q.toLowerCase()).slice(0, 2);
+}
+
+const WENIG = 5;
+
 export async function sucheAlle(text, { fetch: f = globalThis.fetch, tmdbKey = "", rawgKey = "", zeitlimitMs = 6000 } = {}) {
   const q = typeof text === "string" ? text.trim() : "";
   if (!q) return { treffer: [], fehler: [] };
-  const ergebnisse = await Promise.all(QUELLEN.map(async (quelle) => {
+  const frage = async (quelle, begriff) => {
     const ac = new AbortController();
     const uhr = setTimeout(() => ac.abort(), zeitlimitMs);
     try {
       const liste = await Promise.race([
-        quelle.lauf(q, { fetch: f, signal: ac.signal }, { tmdb: tmdbKey, rawg: rawgKey }),
+        quelle.lauf(begriff, { fetch: f, signal: ac.signal }, { tmdb: tmdbKey, rawg: rawgKey }),
         new Promise((_, rej) => ac.signal.addEventListener("abort", () => rej(new Error("Zeitueberschreitung")))),
       ]);
       return { liste, fehler: null };
     } catch (e) {
       return { liste: [], fehler: quelle.name + " nicht erreichbar (" + (e && e.message ? e.message : "Fehler") + ")" };
     } finally { clearTimeout(uhr); }
-  }));
+  };
+  const ergebnisse = await Promise.all(QUELLEN.map((quelle) => frage(quelle, q)));
+  for (const v of varianten(q)) {
+    if (dedupe(ergebnisse.flatMap((e) => e.liste)).length >= WENIG) break;
+    await Promise.all(QUELLEN.map(async (quelle, i) => {
+      if (ergebnisse[i].fehler) return;
+      const mehr = await frage(quelle, v);
+      const da = new Set(ergebnisse[i].liste.map((t) => t.quelleId));
+      ergebnisse[i].liste = ergebnisse[i].liste.concat(mehr.liste.filter((t) => !da.has(t.quelleId)));
+    }));
+  }
   const ql = q.toLowerCase();
   const treffer = dedupe(ergebnisse.flatMap((e) => e.liste)); const rang = new Map(); ergebnisse.forEach((e, i) => e.liste.forEach((t, n) => rang.set(t, { i, n })));
   const sortierte = treffer.map((t) => ({ t, rang: relevanz(t.titel, ql), i: rang.get(t).i, n: rang.get(t).n }))

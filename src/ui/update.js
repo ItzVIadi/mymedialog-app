@@ -3,7 +3,7 @@ import { istNativ } from "./sicherung.js";
 import { RELEASES_API, neuereVersion, gemerktesUpdate, pruefungFaellig } from "../appupdate.js";
 
 // Meldet "Neue Version verfügbar": Der neue Service Worker wartet, bis der Nutzer auf "Aktualisieren" klickt.
-export function ueberwacheUpdates() {
+export function ueberwacheUpdates(vorher = async () => true) {
   if (!("serviceWorker" in navigator)) return;
   if (istNativ()) { // Die App bringt ihre Dateien mit: kein Service Worker, sonst erscheint dort nach jeder APK die Web-Leiste.
     navigator.serviceWorker.getRegistrations().then((alle) => alle.forEach((r) => r.unregister())).catch(() => {});
@@ -14,7 +14,7 @@ export function ueberwacheUpdates() {
     if (leiste) return;
     leiste = h("div", { class: "update-leiste", role: "status" },
       h("span", null, "Neue Version verfügbar."),
-      h("button", { type: "button", class: "haupt kein-abstand", onclick: () => { neuLaden = true; worker.postMessage("aktualisieren"); } }, "Aktualisieren"),
+      h("button", { type: "button", class: "haupt kein-abstand", onclick: async () => { try { if (!(await vorher())) return; } catch (_) {} neuLaden = true; worker.postMessage("aktualisieren"); } }, "Aktualisieren"),
       h("button", { type: "button", class: "sekundaer kein-abstand", "aria-label": "Später", onclick: () => leiste.remove() }, "Später"));
     document.body.append(leiste);
   };
@@ -38,10 +38,16 @@ const GEFUNDEN = "watchlog.app-update-gefunden";
 let offen = null; // { version, link, aktuell }, solange ein Update bereitsteht
 
 // Knopf fuer die Kopfzeile (null ohne Update). Die Kopfzeile wird bei jedem Seitenwechsel neu gebaut und holt ihn sich hier.
-export function updateKnopf() {
+export function updateKnopf(vorher = async () => true) {
   if (!offen) return null;
   const { version, link, aktuell } = offen;
-  return h("button", { type: "button", class: "update-knopf", "aria-label": "Update auf Version " + version + " herunterladen (installiert: " + aktuell + ")", title: "Neue Version " + version, onclick: () => window.open(link, "_system") }, "Update");
+  return h("button", { type: "button", class: "update-knopf", "aria-label": "Update auf Version " + version + " herunterladen (installiert: " + aktuell + ")", title: "Neue Version " + version, onclick: async (e) => {
+    const knopf = e.currentTarget; knopf.disabled = true; knopf.textContent = "Sichert …";
+    let weiter = true;
+    try { weiter = await vorher(); } catch (_) { weiter = confirm("Die Sicherung hat nicht geklappt. Trotzdem aktualisieren?"); }
+    knopf.disabled = false; knopf.textContent = "Update";
+    if (weiter) window.open(link, "_system");
+  } }, "Update");
 }
 
 export async function pruefeAppUpdate(beiFund) {

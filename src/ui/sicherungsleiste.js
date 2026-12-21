@@ -1,5 +1,6 @@
 import { h } from "./dom.js";
 import { sicherungFaellig, datenVerloren } from "../sicherungshinweis.js";
+import { ordnerMoeglich, ordnerStatus, waehleOrdner } from "./autosicherung.js";
 import { speichereSicherung, letzteSicherung, spaeterBis, verschiebeErinnerung, istIos, datenMerk, vergissDaten } from "./sicherung.js";
 
 // Rote Leiste: Die Bibliothek ist leer, obwohl sie frueher Titel hatte (Daten vom Geraet geloescht?).
@@ -15,6 +16,18 @@ export function verlustLeiste(zustand, einspielen = null) {
 
 // Erinnerung oben in der Bibliothek, wenn viel Neues seit der letzten Sicherungsdatei dazugekommen ist.
 export function sicherungsLeiste(ctx) {
+  // Android-App ohne gewaehlten Ordner: zuerst den automatischen Schutz anbieten.
+  if (ordnerMoeglich()) {
+    const platz = h("div", { class: "schutz-platz" });
+    ordnerStatus().then((st) => {
+      if (st.gewaehlt || !Object.keys(ctx.bib.zustand.titel).length) return;
+      const leiste = h("div", { class: "sicherungs-leiste", role: "status" },
+        h("span", null, "Schütze deine Einträge: Wähle einmal einen Ordner, dann sichert die App von selbst."),
+        h("button", { class: "haupt klein", onclick: async () => { if ((await waehleOrdner(ctx)).gewaehlt) leiste.remove(); } }, "Ordner wählen"));
+      platz.append(leiste);
+    });
+    return platz;
+  }
   const r = sicherungFaellig(ctx.bib.zustand, letzteSicherung(), spaeterBis(), Date.now(), istIos());
   if (!r.faellig) return null;
   let text = r.nieGesichert ? "Du hast noch keine Sicherungsdatei. Deine Bibliothek liegt nur auf diesem Gerät." : r.aenderungen + (r.aenderungen === 1 ? " Änderung" : " Änderungen") + " seit der letzten Sicherung.";

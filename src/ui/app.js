@@ -8,7 +8,8 @@ import { zeigeVorschau } from "./vorschau.js";
 import { zeigeProfil } from "./profil.js";
 import { zeigeEigenenTitel } from "./eigener-titel.js";
 import { zeigeKategorien } from "./kategorien.js";
-import { zeigeSicherung, download, sicherungsName, merkeDaten } from "./sicherung.js";
+import { zeigeSicherung, download, sicherungsName, merkeDaten, istIos } from "./sicherung.js";
+import { planeSicherung, sichereVorUpdate, ordnerMoeglich, waehleOrdner } from "./autosicherung.js";
 import { verlustLeiste } from "./sicherungsleiste.js";
 import { zeigeTeilen, zeigeEinstellungen } from "./teilen.js";
 import { zeigeEmpfangen, zeigeProfile, zeigeFremdesProfil } from "./profile.js";
@@ -35,7 +36,7 @@ async function start() {
   const ctx = { bib, adapter, tmdbKey, rawgKey, beimSchliessen: new Set(), speichern: async () => { try { await bib.speichern(); alarm.hidden = true; } catch (e) { alarm.hidden = false; alarm.textContent = "Speichern ist fehlgeschlagen (" + e.message + "). Bitte jetzt „Jetzt sichern“ nutzen, damit nichts verloren geht."; throw e; } }, gehe: (hash) => { location.hash = hash; }, neu: () => route() };
 
   let statusText = "";
-  bib.beiStatus = (s) => { if (s === "gespeichert") merkeDaten(bib.zustand); statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
+  bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
 
   // Kopfzeile: Logo und Name in der Mitte, links der Knopf fuer die Seitenleiste, rechts Speicherstatus und Name.
   const EINTRAEGE = [["#/", "📚", "Bibliothek"], ["#/neu", "➕", "Hinzufügen"], ["#/kategorien", "🏷️", "Kategorien"], ["#/teilen", "🔗", "Teilen"], ["#/profile", "👥", "Profile"], ["#/sicherung", "💾", "Sicherung"], ["#/einstellungen", "⚙️", "Einstellungen"]];
@@ -51,6 +52,7 @@ async function start() {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") setzeLeiste(false); });
   document.body.insertBefore(abdeckung, kopf);
   document.body.insertBefore(seitenleiste, kopf);
+  const vorUpdate = () => sichereVorUpdate(ctx);
   function navigation() {
     const aktiv = "#/" + (location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] || "");
     const gefunden = EINTRAEGE.find(([ziel]) => ziel === (aktiv === "#/vorschau" || aktiv === "#/eigen" ? "#/neu" : aktiv)) || (aktiv.startsWith("#/titel") ? EINTRAEGE[0] : null);
@@ -61,8 +63,8 @@ async function start() {
     leeren(kopf);
     kopf.append(hat ? menueKnopf : h("span", { class: "menue-platz" }),
       h("a", { class: "marke", href: "#/", "aria-label": "MyMedialog, zur Bibliothek" }, h("img", { src: "icons/icon-192.png", alt: "", width: 32, height: 32 }), h("h1", null, "MyMedialog")),
-      h("div", { class: "kopf-rechts" }, updateKnopf(), hat ? status : null, hat ? h("span", { class: "name" }, bib.zustand.name) : null));
-    kopf.classList.toggle("mit-update", !!updateKnopf());
+      h("div", { class: "kopf-rechts" }, updateKnopf(vorUpdate), hat ? status : null, hat ? h("span", { class: "name" }, bib.zustand.name) : null));
+    kopf.classList.toggle("mit-update", !!updateKnopf(vorUpdate));
   }
 
   function zeigeNamensfrage() {
@@ -89,6 +91,16 @@ async function start() {
     root.append(verlustLeiste(bib.zustand, () => datei.click()) || "", h("h2", null, "Willkommen bei MyMedialog"), h("p", null, "Wie heißt du? Der Name erscheint später, wenn du dein Profil teilst."), feld, h("button", { class: "haupt", onclick: ok }, "Los geht’s"),
       h("p", { class: "hinweis" }, "Schon eine Sicherungsdatei von MyMedialog? Dann spiel sie hier ein, dein Name und alle Titel kommen zurück."),
       h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei, fehler);
+    // Android-App: Nach einer Neuinstallation den Sicherungs-Ordner wieder waehlen; die neueste Datei wird selbst gefunden.
+    if (ordnerMoeglich()) root.append(h("p", { class: "hinweis" }, "Hattest du die App schon einmal? Wähle deinen Sicherungs-Ordner, MyMedialog sucht sich den neuesten Stand selbst."),
+      h("button", { class: "sekundaer", onclick: async () => {
+        fehler.textContent = "";
+        try { const r = await waehleOrdner(ctx); if (r.wiederhergestellt) route(); else if (r.gewaehlt) fehler.textContent = "In diesem Ordner liegt keine Sicherung. Gib deinen Namen ein, dann geht es neu los."; }
+        catch (e) { fehler.textContent = "Wiederherstellen nicht möglich: " + e.message; }
+      } }, "Aus Sicherungs-Ordner wiederherstellen"));
+    // iPhone im Safari-Fenster: erst zum Home-Bildschirm, denn die installierte App hat einen eigenen Speicher.
+    if (istIos() && !navigator.standalone) root.prepend(h("div", { class: "sicherungs-leiste", role: "status" },
+      h("span", null, "Bevor du loslegst: Tippe in Safari auf „Teilen“ und dann „Zum Home-Bildschirm“. Öffne MyMedialog danach nur noch über das neue Symbol und gib dort deinen Namen ein. Einträge, die du hier im Browser machst, sind in der App sonst nicht da.")));
     feld.focus();
   }
 
@@ -121,7 +133,7 @@ async function start() {
   try { if (navigator.storage && navigator.storage.persist) ctx.dauerhaft = await navigator.storage.persist(); } catch (_) {}
   window.addEventListener("hashchange", route);
   route();
-  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) ueberwacheUpdates();
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) ueberwacheUpdates(vorUpdate);
   pruefeAppUpdate(navigation);
 }
 start().catch((e) => { root.textContent = "Fehler beim Start: " + e.message; console.error(e); });

@@ -1,5 +1,6 @@
 import { h } from "./dom.js";
 import { exportiere, importiere } from "../exportimport.js";
+import { ordnerMoeglich, ordnerStatus, ordnerZuletzt, ordnerFehler, waehleOrdner } from "./autosicherung.js";
 import { zaehleStand, istIosGeraet, sicherungsWeg } from "../sicherungshinweis.js";
 
 export const sicherungsName = () => "mymedialog-" + new Date().toISOString().slice(0, 10) + ".json";
@@ -90,18 +91,33 @@ export function zeigeSicherung(root, ctx) {
   const zeit = (iso) => { const d = new Date(iso); return isNaN(d) ? "?" : d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); };
   async function ladeAuto() {
     const liste = await bib.sicherungen();
-    auto.replaceChildren(...[h("h3", null, "Automatische Sicherung auf diesem Gerät"),
-      h("p", { class: "hinweis" }, "Vor jedem Speichern legt MyMedialog den vorherigen Stand zur Seite. Es gibt immer nur diese eine Sicherung, sie wird bei jedem Speichern ersetzt. Gilt nur auf diesem Gerät. Eine Sicherungsdatei brauchst du trotzdem."),
+    auto.replaceChildren(...[h("h3", null, "Ältere Stände in der App"),
+      h("p", { class: "hinweis" }, "MyMedialog hebt den Stand vor dem letzten Speichern und bis zu 10 ältere Stände auf, falls du etwas versehentlich gelöscht hast. Sie verschwinden, wenn die App gelöscht wird."),
       bib.sicherungsFehler ? h("p", { class: "hinweis fehler", role: "alert" }, "Die automatische Sicherung hat zuletzt nicht geklappt: " + bib.sicherungsFehler) : null,
       liste.length ? h("ul", { class: "auto-liste" }, liste.map((e) => h("li", null,
-        h("span", null, "Stand vor dem letzten Speichern" + " · " + zeit(e.zeit) + " · " + e.titel + (e.titel === 1 ? " Titel" : " Titel")),
+        h("span", null, (e.art === "vorher" ? "Vor dem letzten Speichern" : "Stand") + " · " + zeit(e.zeit) + " · " + e.titel + (e.titel === 1 ? " Titel" : " Titel")),
         h("button", { class: "sekundaer", onclick: async () => {
           if (!confirm("Bibliothek auf den Stand vom " + zeit(e.zeit) + " (" + e.titel + " Titel) zurücksetzen? Der jetzige Stand wird vorher selbst gesichert.")) return;
           meldung.textContent = ""; fehler.textContent = "";
           try { await bib.wiederherstellen(e.key); meldung.textContent = "Wiederhergestellt: Stand vom " + zeit(e.zeit) + ". Der Stand davor liegt jetzt als „vor dem letzten Speichern“ bereit."; await ladeAuto(); }
           catch (err) { fehler.textContent = "Wiederherstellen nicht möglich: " + err.message; }
-        } }, "Wiederherstellen")))) : h("p", { class: "hinweis" }, "Noch keine automatische Sicherung (entsteht beim zweiten Speichern).")].filter(Boolean));
+        } }, "Wiederherstellen")))) : h("p", { class: "hinweis" }, "Noch kein älterer Stand.")].filter(Boolean));
   }
+  const ordner = h("section", { class: "auto-sicherungen" });
+  async function ladeOrdner() {
+    if (!ordnerMoeglich()) return;
+    const st = await ordnerStatus(), zuletzt = ordnerZuletzt(), schief = ordnerFehler();
+    ordner.replaceChildren(...[h("h3", null, "Automatische Sicherung in einen Ordner"),
+      h("p", { class: "hinweis" }, st.gewaehlt ? "An. Ordner: " + (st.name || "gewählt") + ". Nach jeder Änderung schreibt MyMedialog die Sicherung dorthin; sie bleibt auch erhalten, wenn du die App löschst." + (zuletzt ? " Zuletzt: " + zeit(zuletzt) + "." : "")
+        : "Aus. Wähle einmal einen Ordner (z. B. Dokumente/MyMedialog), dann sichert die App von selbst. Die Datei bleibt auch erhalten, wenn du die App löschst."),
+      schief ? h("p", { class: "hinweis fehler", role: "alert" }, "Das letzte Schreiben hat nicht geklappt: " + schief) : null,
+      h("button", { class: st.gewaehlt ? "sekundaer" : "haupt", onclick: async () => {
+        meldung.textContent = ""; fehler.textContent = "";
+        try { const r = await waehleOrdner(ctx); if (r.wiederhergestellt) meldung.textContent = "Wiederhergestellt: " + r.wiederhergestellt + " Titel aus dem Ordner."; await ladeOrdner(); }
+        catch (e) { fehler.textContent = "Ordner nicht nutzbar: " + e.message; }
+      } }, st.gewaehlt ? "Anderen Ordner wählen" : "Ordner wählen")].filter(Boolean));
+  }
+  ladeOrdner();
   ladeAuto().catch((e) => { auto.textContent = "Sicherungen konnten nicht gelesen werden: " + e.message; });
   root.append(
     h("h2", null, "Sicherung"),
@@ -115,6 +131,7 @@ export function zeigeSicherung(root, ctx) {
     istIos() ? h("p", { class: "hinweis ios-hinweis" }, "iPhone/iPad: Safari kann die Daten einer Web-App löschen (z. B. bei wenig Speicher, nach Updates oder wenn die App lange nicht benutzt wurde). Wähle beim Speichern im Menü „In Dateien sichern“ und leg die Datei in iCloud Drive ab. Dann liegt sie auch außerhalb der App und überlebt das Löschen.") : "",
     h("p", { class: "hinweis" }, "Einspielen fügt nur hinzu: vorhandene Titel und Bewertungen bleiben unverändert. Auf einem neuen Gerät oder nach dem Löschen der App-Daten holt das Einspielen deine ganze Bibliothek zurück."),
     meldung, fehler,
+    ordner,
     auto,
     h("p", { class: "hinweis" }, ctx.dauerhaft ? "Das Gerät hält die Daten dauerhaft vor (auch bei knappem Speicher)." : "Das Gerät hat den Speicher nicht als dauerhaft zugesagt. Eine Sicherungsdatei ist deshalb besonders wichtig."));
 }

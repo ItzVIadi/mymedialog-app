@@ -6,8 +6,12 @@ const GENRES = { 28: "Action", 12: "Abenteuer", 16: "Animation", 35: "Komödie",
 export async function suche(text, { fetch: f = fetch, key, signal } = {}) {
   if (!key) return [];
   const url = "https://api.themoviedb.org/3/search/multi?language=de-DE&include_adult=false&query=" + encodeURIComponent(text) + "&api_key=" + encodeURIComponent(key);
-  const j = await holeJson(f, url, { signal });
-  return ((j && j.results) || []).filter((x) => x.media_type === "movie" || x.media_type === "tv").map((x) => {
+  const j = await holeJson(f, url + "&page=1", { signal });
+  let ergebnisse = (j && j.results) || [];
+  if (j && j.total_pages > 1) {
+    try { ergebnisse = ergebnisse.concat((await holeJson(f, url + "&page=2", { signal })).results || []); } catch (_) { /* Seite 1 reicht dann */ }
+  }
+  return ergebnisse.filter((x) => x.media_type === "movie" || x.media_type === "tv").map((x) => {
     const film = x.media_type === "movie";
     const titel = film ? x.title : x.name;
     const orig = film ? x.original_title : x.original_name;

@@ -287,3 +287,5 @@ p:has(>button.link){display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .punktzeile input[type=range]{min-width:0;width:100%}
 .punktzeile .kat{min-width:0;overflow-wrap:anywhere}
 .punktzeile>button{margin:0;padding:4px 10px}
+/* Leere Meldezeilen duerfen keine Luecken erzeugen (bleiben fuer Vorleseprogramme vorhanden). */
+p.hinweis:empty{margin:0}

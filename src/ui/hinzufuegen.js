@@ -25,7 +25,7 @@ export function zeigeHinzufuegen(root, ctx) {
     const r = await sucheAlle(q, { tmdbKey, rawgKey });
     if (mein !== lauf) return; // veraltete Antwort
     hinweis.textContent = r.fehler.join(" · ");
-    S.letzte = r; S.filterArt = "alle"; S.text = feld.value;
+    S.letzte = r; S.filterArt = "alle"; S.zeige = 20; S.text = feld.value;
     zeigeTreffer();
   }
 
@@ -39,16 +39,19 @@ export function zeigeHinzufuegen(root, ctx) {
     const zahl = {}; for (const t of r.treffer) zahl[t.art] = (zahl[t.art] || 0) + 1;
     const arten = Object.keys(zahl).sort((a, b) => zahl[b] - zahl[a]);
     if (arten.length > 1) {
-      const chip = (wert, name) => h("button", { type: "button", class: "chip" + (S.filterArt === wert ? " aktiv" : ""), onclick: () => { S.filterArt = wert; zeigeTreffer(); } }, name);
+      const chip = (wert, name) => h("button", { type: "button", class: "chip" + (S.filterArt === wert ? " aktiv" : ""), onclick: () => { S.filterArt = wert; S.zeige = 20; zeigeTreffer(); } }, name);
       liste.append(h("div", { class: "chips" }, chip("alle", "Alle (" + r.treffer.length + ")"), ...arten.map((a) => chip(a, artName(bib.zustand.arten, a) + " (" + zahl[a] + ")"))));
     }
     liste.append(eigenLink());
-    for (const t of r.treffer.filter((x) => S.filterArt === "alle" || x.art === S.filterArt)) {
+    const passend = r.treffer.filter((x) => S.filterArt === "alle" || x.art === S.filterArt);
+    for (const t of passend.slice(0, S.zeige || 20)) {
       const da = Object.hasOwn(bib.zustand.titel, t.quelle + ":" + t.quelleId) ? bib.zustand.titel[t.quelle + ":" + t.quelleId] : null;
       liste.append(h("button", { class: "treffer-zeile" + (da ? " vorhanden" : ""), onclick: () => waehle(t) },
         t.bild ? h("img", { src: t.bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild klein" }, t.titel.slice(0, 1)),
         h("div", { class: "kachel-text" }, h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr, t.sprachen.join(", "), (t.autoren || []).join(", ")].filter(Boolean).join(" · ")), h("span", { class: "genres" }, t.genres.slice(0, 4).join(", ")), da ? h("span", { class: "schon" }, istGeplant(da) ? "✓ Schon auf deiner Merkliste" : "✓ Schon in deiner Bibliothek") : null)));
     }
+    const rest = passend.length - (S.zeige || 20);
+    if (rest > 0) liste.append(h("button", { type: "button", class: "sekundaer", onclick: () => { S.zeige = (S.zeige || 20) + 20; zeigeTreffer(); } }, "Mehr anzeigen (" + rest + " weitere)"));
   }
 
   // Ein Klick auf einen Treffer zeigt zuerst nur die Vorschau; gespeichert wird erst mit "Hinzufuegen" dort.
