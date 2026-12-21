@@ -8,7 +8,7 @@ export const sicherungsName = () => "mymedialog-" + new Date().toISOString().sli
 // In der Android-App (Capacitor) gibt es keinen Download im Browser-Sinn: Datei in den Zwischenspeicher schreiben und das Teilen-Menue oeffnen.
 export const istNativ = () => !!(typeof window !== "undefined" && window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
 // Adresse der Web-App, die in Links steht (in der App selbst ist location nur "localhost")
-export const OEFFENTLICHE_ADRESSE = "https://itzviadi.github.io/watchlog-app/";
+export const OEFFENTLICHE_ADRESSE = "https://itzviadi.github.io/mymedialog-app/";
 export const basisAdresse = () => (istNativ() ? OEFFENTLICHE_ADRESSE : location.href);
 const alsBase64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 async function nativTeilen(name, inhalt) {
@@ -32,11 +32,11 @@ export async function download(name, inhalt, typ = "application/json") {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-const MERKEN = "watchlog.sicherung", SPAETER = "watchlog.sicherung-spaeter";
+const MERKEN = "mymedialog.sicherung", SPAETER = "mymedialog.sicherung-spaeter";
 export function letzteSicherung() { try { const o = JSON.parse(localStorage.getItem(MERKEN)); return o && typeof o.zeit === "string" ? o : null; } catch (_) { return null; } }
 export const istIos = () => typeof navigator !== "undefined" && istIosGeraet(navigator);
 // Letzter Stand mit Titeln: damit faellt auf, wenn das Geraet die Daten spaeter verloren hat (Bibliothek leer, obwohl frueher gefuellt).
-const HATTE = "watchlog.hatte-daten";
+const HATTE = "mymedialog.hatte-daten";
 export function datenMerk() { try { return JSON.parse(localStorage.getItem(HATTE)); } catch (_) { return null; } }
 export function merkeDaten(zustand) { try { const n = zaehleStand(zustand).titel; if (n > 0) localStorage.setItem(HATTE, JSON.stringify({ titel: n, zeit: new Date().toISOString() })); } catch (_) {} }
 export function vergissDaten() { try { localStorage.setItem(HATTE, JSON.stringify({ titel: 0, zeit: new Date().toISOString() })); } catch (_) {} }

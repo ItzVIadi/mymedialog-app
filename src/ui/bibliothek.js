@@ -33,7 +33,7 @@ export function zeigeBibliothek(root, ctx) {
   let genreModus = "alle";
   let genreOffen = false;
   let plusOffen = false;
-  let sortierung = (() => { const e = bib.zustand.einstellungen.sortierung; if (e && e !== "zuletzt") return e; try { return localStorage.getItem("watchlog.sortierung") || "wertung-ab"; } catch (_) { return "wertung-ab"; } })();
+  let sortierung = (() => { const e = bib.zustand.einstellungen.sortierung; if (e && e !== "zuletzt") return e; try { return localStorage.getItem("mymedialog.sortierung") || "wertung-ab"; } catch (_) { return "wertung-ab"; } })();
   if (!SORTIERUNGEN.some(([k]) => k === sortierung)) sortierung = "wertung-ab";
   const raster = h("div", { class: "raster" });
   const kachelAnsicht = ansichtSteuerung(raster);
@@ -42,7 +42,7 @@ export function zeigeBibliothek(root, ctx) {
   const genreLeiste = h("div", { class: "chips genre-leiste" });
   const auswahl = h("select", { "aria-label": "Sortierung", onchange: (e) => {
     if (von !== "ich") { sortFremd = e.target.value; zeichne(); return; }
-    sortierung = e.target.value; try { localStorage.setItem("watchlog.sortierung", sortierung); } catch (_) {} zeichne(); } });
+    sortierung = e.target.value; try { localStorage.setItem("mymedialog.sortierung", sortierung); } catch (_) {} zeichne(); } });
   function baueAuswahl() {
     const liste = von === "ich" ? SORTIERUNGEN : SORTIERUNGEN.filter(([k]) => k !== "neu").concat([["unterschied", "Größter Unterschied zu mir"]]);
     const aktuell = von === "ich" ? sortierung : sortFremd;

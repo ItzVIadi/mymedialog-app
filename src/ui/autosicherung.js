@@ -4,7 +4,7 @@ import { istNativ } from "./sicherung.js";
 
 // Android-App: Der Nutzer waehlt EINMAL einen Ordner, danach schreibt die App selbst dorthin (Plugin "Ordner").
 const plugin = () => (istNativ() ? window.Capacitor.Plugins.Ordner : null);
-const ZULETZT = "watchlog.ordner-zuletzt", FEHLER = "watchlog.ordner-fehler";
+const ZULETZT = "mymedialog.ordner-zuletzt", FEHLER = "mymedialog.ordner-fehler";
 const merke = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (_) {} };
 const lies = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
 

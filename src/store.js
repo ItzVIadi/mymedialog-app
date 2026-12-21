@@ -13,7 +13,7 @@ export function speicherImArbeitsspeicher() {
   };
 }
 
-export function speicherIndexedDB(dbName = "watchlog") {
+export function speicherIndexedDB(dbName = "mymedialog") {
   const offen = new Promise((res, rej) => {
     const r = indexedDB.open(dbName, 1);
     r.onupgradeneeded = () => r.result.createObjectStore("kv");

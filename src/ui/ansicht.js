@@ -9,7 +9,7 @@ const STUFEN = [
   { name: "Klein", breite: 105, klasse: "dicht" },
   { name: "Sehr klein", breite: 72, klasse: "sehr-dicht" },
 ];
-const KEY = "watchlog.kachelstufe";
+const KEY = "mymedialog.kachelstufe";
 const STANDARD = 2;
 
 export const stufenListe = () => STUFEN.map((s) => s.name);

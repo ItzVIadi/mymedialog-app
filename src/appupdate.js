@@ -1,5 +1,5 @@
 // Update-Pruefung fuer die Android-App: vergleicht die eingebaute Version mit dem neuesten GitHub-Release.
-export const RELEASES_API = "https://api.github.com/repos/ItzVIadi/watchlog-app/releases/latest";
+export const RELEASES_API = "https://api.github.com/repos/ItzVIadi/mymedialog-app/releases/latest";
 
 export function versionZahlen(text) {
   const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(String(text == null ? "" : text).trim());

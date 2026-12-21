@@ -54,8 +54,10 @@ function pruefeTitel(schluessel, t) {
   };
 }
 
+// "watchlog" hiess die App frueher: nur noch lesen, damit alte Sicherungsdateien nicht verloren sind.
+export const FORMATE = ["mymedialog", "watchlog"];
 export function exportiere(zustand) {
-  return JSON.stringify({ format: "watchlog", version: 1, exportiertAm: new Date().toISOString(), zustand }, null, 1);
+  return JSON.stringify({ format: "mymedialog", version: 1, exportiertAm: new Date().toISOString(), zustand }, null, 1);
 }
 
 // Fuegt Titel, Bewertungen, Kategorien und Arten aus `z` in `neu` ein (nur Fehlendes; Vorhandenes bleibt). Prueft `z` vorher vollstaendig.
@@ -102,7 +104,7 @@ export function ergaenzeAus(neu, z) {
 export function importiere(text, aktuell) {
   let o;
   try { o = JSON.parse(text); } catch (_) { throw new Error("Datei ist keine gültige MyMedialog-Sicherung"); }
-  if (!o || o.format !== "watchlog") throw new Error("Das ist keine MyMedialog-Sicherung");
+  if (!o || !FORMATE.includes(o.format)) throw new Error("Das ist keine MyMedialog-Sicherung");
   if (o.version !== 1) throw new Error("Unbekannte Version " + o.version + " (diese App kennt Version 1)");
   const neu = clone(aktuell);
   const r = ergaenzeAus(neu, o.zustand);

@@ -1,3 +1,4 @@
+import { FORMATE } from "./exportimport.js";
 // Reine Logik der automatischen Sicherung (Ordner auf dem Geraet und Verlauf in der App).
 
 // Ein Dateiplatz je Wochentag (1 = Montag): sieben Tage Rueckblick, und ein abgebrochener Schreibvorgang trifft nur den heutigen.
@@ -11,7 +12,7 @@ export function neuesteSicherung(dateien) {
   for (const d of dateien || []) {
     try {
       const o = JSON.parse(d.data);
-      if (o && o.format === "watchlog" && o.zustand && String(o.exportiertAm) > zeit) { beste = d; zeit = String(o.exportiertAm); }
+      if (o && FORMATE.includes(o.format) && o.zustand && String(o.exportiertAm) > zeit) { beste = d; zeit = String(o.exportiertAm); }
     } catch (_) { /* beschaedigte Datei: ueberspringen */ }
   }
   return beste;

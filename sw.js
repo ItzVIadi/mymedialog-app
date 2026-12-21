@@ -1,6 +1,6 @@
 // Service Worker: macht die App offlinefähig. Cacht NUR eigene Dateien (gleiche Herkunft),
 // nie Antworten von AniList/TVmaze/TMDB und nie config.local.js (Schlüssel).
-const CACHE = "watchlog-v47";
+const CACHE = "mymedialog-v48";
 const KERN = ["./", "index.html", "styles.css", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png",
   "src/ui/app.js", "src/ui/dom.js", "src/ui/bibliothek.js", "src/ui/hinzufuegen.js", "src/ui/profil.js", "src/ui/eigener-titel.js", "src/ui/kategorien.js",
   "src/ui/sicherung.js", "src/ui/bildwahl.js", "src/ui/entwurf-ui.js", "src/ui/sprache.js", "src/ui/teilen.js", "src/ui/profile.js", "src/paket.js", "src/teilen.js", "src/abgleich.js", "src/qr.js", "src/qrlesen.js", "src/ui/scanner.js", "src/ui/vorschau.js", "src/ui/update.js", "src/appupdate.js", "src/ui/sicherungsleiste.js", "src/sicherungshinweis.js", "src/autosicherung.js", "src/ui/autosicherung.js", "src/ui/ansicht.js", "src/ui/vergleich.js", "src/ui/staffeln.js", "src/sources/folgen.js", "src/vendor/jsQR.js", "src/vendor/qrcode.mjs",

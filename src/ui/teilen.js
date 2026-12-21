@@ -89,6 +89,10 @@ export function zeigeEinstellungen(root, ctx) {
   const ton = h("input", { type: "text", maxlength: 40, value: e.standardTon, placeholder: "z. B. Deutsch", "aria-label": "Standard-Ton-Sprache" });
   const tonOk = h("button", { class: "sekundaer", onclick: () => { e.standardTon = ton.value.trim().slice(0, 40); sichere(); } }, "Speichern");
 
+  // Welche Version laeuft: Die Datei gibt es nur in der Android-App, die Web-Version ist immer die neueste.
+  const version = h("p", { class: "hinweis version" }, "Web-Version");
+  if (istNativ()) import("../appversion.js").then((m) => { version.textContent = "Version " + m.APP_VERSION; }).catch(() => { version.textContent = "Version unbekannt"; });
+
   root.append(h("h2", null, "Einstellungen"),
     h("section", { class: "einst" }, h("h3", null, "Profil"),
       h("label", null, "Dein Name ", info("Dieser Name steht in der Kopfzeile und erscheint bei anderen, wenn du dein Profil teilst. Wer ein früher geteiltes Profil schon hat, sieht den neuen Namen erst nach einem neuen Teilen."), name), h("div", { class: "zeile" }, nameOk)),
@@ -101,5 +105,5 @@ export function zeigeEinstellungen(root, ctx) {
       haken("notizenTeilen", "Beim Teilen standardmäßig meine Notizen mitschicken", "Beim Erstellen eines Pakets kannst du das für dieses eine Paket trotzdem ändern. Titel auf „Noch anschauen“ werden nie geteilt.")),
     h("section", { class: "einst" }, h("h3", null, "Daten"),
       h("p", { class: "hinweis" }, (istNativ() ? "Deine Daten liegen nur auf diesem Gerät" : "Deine Daten liegen nur in diesem Browser auf diesem Gerät") + (ctx.dauerhaft ? " (das Gerät hat sie als dauerhaft markiert)." : ".") + " Sichere sie regelmäßig als Datei."),
-      h("div", { class: "zeile" }, h("a", { class: "knopf-link", href: "#/sicherung" }, "Zur Sicherung"))), meld);
+      h("div", { class: "zeile" }, h("a", { class: "knopf-link", href: "#/sicherung" }, "Zur Sicherung"))), meld, version);
 }

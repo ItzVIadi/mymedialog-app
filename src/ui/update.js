@@ -34,7 +34,7 @@ export function ueberwacheUpdates(vorher = async () => true) {
 
 // Android-App: Sie bringt ihre Dateien fest mit und aktualisiert sich nicht selbst. Deshalb nachsehen, ob es auf GitHub eine neuere APK gibt.
 // Die eingebaute Version kommt aus src/appversion.js (wird nur beim Bauen der App erzeugt; in der Web-Version fehlt die Datei, dann passiert nichts).
-const GEFUNDEN = "watchlog.app-update-gefunden";
+const GEFUNDEN = "mymedialog.app-update-gefunden";
 let offen = null; // { version, link, aktuell }, solange ein Update bereitsteht
 
 // Knopf fuer die Kopfzeile (null ohne Update). Die Kopfzeile wird bei jedem Seitenwechsel neu gebaut und holt ihn sich hier.
