@@ -1,6 +1,7 @@
 // Ordner fuer zusammengehoerige Titel: Hinweis "gehoert zu einer Reihe", Auswahl der Teile und Uebersicht.
 import { h, leeren, info } from "./dom.js";
 import { ladeBundle, serienOrdnerId } from "../sources/bundle.js";
+import { passtZuSuche } from "../suchtext.js";
 import { merkeBundle, ordnerWertung, gruppeVon, teilId, mitglieder, staffelnMitDaten, uebernehmeSerie, inOrdner, ausOrdner, benenneOrdner, setzeOrdnerBild, anzahlText } from "../gruppen.js";
 import { staffelNr } from "../sources/folgen.js";
 import { gesamtWertung, istGeplant } from "../model.js";
@@ -136,8 +137,8 @@ export function zeigeOrdner(root, ctx, gid) {
   const dazu = h("button", { type: "button", class: "haupt", onclick: () => { for (const id of offen.wahl) if (z.titel[id] && !z.titel[id].gruppe) inOrdner(z, id, { gid }); offen.wahl.clear(); speichereUndZeige(); } });
   const zaehleWahl = () => { dazu.disabled = !offen.wahl.size; dazu.textContent = offen.wahl.size ? offen.wahl.size + " Titel dazulegen" : "Titel ankreuzen zum Dazulegen"; };
   function zeigeFrei() {
-    const q = filter.value.trim().toLowerCase();
-    const passt = frei.filter((t) => !q || [t.titel].concat(t.titelAlt || []).some((n) => n.toLowerCase().includes(q)));
+    const q = filter.value.trim();
+    const passt = frei.filter((t) => !q || [t.titel].concat(t.titelAlt || []).some((n) => passtZuSuche(n, q)));
     leeren(liste);
     liste.append(...passt.slice(0, 30).map((t) => h("li", null, h("label", { class: "haken" },
       h("input", { type: "checkbox", checked: offen.wahl.has(t.id), onchange: (e) => { if (e.target.checked) offen.wahl.add(t.id); else offen.wahl.delete(t.id); zaehleWahl(); } }),

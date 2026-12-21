@@ -41,7 +41,7 @@ export function zaehleGanz(e, zustand) {
 export function sortiereEintraege(eintraege, modus) {
   const name = (e) => (e.typ === "ordner" ? e.name : e.t.titel);
   const wert = (e) => (e.typ === "ordner" ? e.gesamt : gesamtWertung(e.t));
-  const nachName = (a, b) => name(a).localeCompare(name(b), "de");
+  const nachName = (a, b) => name(a).localeCompare(name(b), "de", { numeric: true });
   if (modus === "az") return eintraege.slice().sort(nachName);
   if (modus !== "wertung-ab" && modus !== "wertung-auf") return eintraege;
   const f = modus === "wertung-ab" ? -1 : 1;

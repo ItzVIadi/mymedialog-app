@@ -18,8 +18,14 @@ export function newTitel(o) {
   };
 }
 
+// Heutiges Datum nach der Uhr des Geraets (toISOString waere UTC: kurz nach Mitternacht noch der Vortag).
+export function heuteLokal(d = new Date()) {
+  const z = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate());
+}
+
 export function newSichtung(o) {
-  return { id: zufallsId(), name: (o && o.name) || "", ton: (o && o.ton) || "", untertitel: (o && o.untertitel) || "", punkte: Object.assign({}, o && o.punkte), notiz: (o && o.notiz) || "", datum: (o && o.datum) || new Date().toISOString().slice(0, 10) };
+  return { id: zufallsId(), name: (o && o.name) || "", ton: (o && o.ton) || "", untertitel: (o && o.untertitel) || "", punkte: Object.assign({}, o && o.punkte), notiz: (o && o.notiz) || "", datum: (o && o.datum) || heuteLokal() };
 }
 
 export function setPunkt(sichtung, kategorieId, wert) {

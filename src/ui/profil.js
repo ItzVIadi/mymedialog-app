@@ -1,6 +1,6 @@
 import { h, info } from "./dom.js";
 import { artName } from "../arten.js";
-import { istGeplant, setzeGeplant, newSichtung, setPunkt, durchschnitt, gesamtWertung, kategorienSpanne, spanneText, aendereTitel, datumText } from "../model.js";
+import { istGeplant, setzeGeplant, newSichtung, setPunkt, durchschnitt, gesamtWertung, kategorienSpanne, spanneText, aendereTitel, datumText, heuteLokal } from "../model.js";
 import { sortiert, nutzen, grundstock, gehoertZu, genreKategorien, sichereKategorien } from "../categories.js";
 import { formatWertung } from "../sortierung.js";
 import { bildWahl } from "./bildwahl.js";
@@ -40,7 +40,7 @@ function sichtungsFormular(ctx, t, alt, fertig) {
   };
   const ton = h("input", { type: "text", maxlength: 40, value: alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""), "aria-label": "Ton-Sprache", placeholder: "z. B. Deutsch" });
   const untertitel = h("input", { type: "text", maxlength: 40, value: alt ? alt.untertitel : "", "aria-label": "Untertitel", placeholder: "keine" });
-  const datum = h("input", { type: "date", value: alt ? alt.datum : new Date().toISOString().slice(0, 10), "aria-label": "Gesehen am" });
+  const datum = h("input", { type: "date", value: alt ? alt.datum : heuteLokal(), "aria-label": "Gesehen am" });
   const notiz = h("textarea", { rows: 4, maxlength: 5000, "aria-label": "Notiz", placeholder: "Deine Notiz…" }, alt ? alt.notiz : "");
   const aktive = sortiert(bib.zustand.kategorien).filter((c) => gehoertZu(c, t.art)).map((c) => c.id);
   const kern = grundstock(t.art).filter((id) => aktive.includes(id));
@@ -90,7 +90,7 @@ function sichtungsFormular(ctx, t, alt, fertig) {
       if (!alt) bib.sichtungHinzufuegen(t.id, s);
       await ctx.speichern();
       await entwurf.fertig();
-      fertig();
+      fertig(alt ? alt.id : s.id);
     } catch (err) { fehler.textContent = err.message; }
   }
   const nGenre = genreIds.length;
@@ -166,9 +166,9 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   function zeichneSichtungen() {
     const liste = h("div", { class: "sichtungen" });
     for (const s of t.sichtungen) {
-      if (st.was === s.id) { liste.append(sichtungsFormular(ctx, t, s, () => { st.was = null; ctx.neu(); })); continue; }
+      if (st.was === s.id) { liste.append(sichtungsFormular(ctx, t, s, (gespeichert) => { st.was = null; st.scrolleZu = gespeichert || null; ctx.neu(); })); continue; }
       const d = durchschnitt(s);
-      liste.append(h("article", { class: "sichtung" },
+      liste.append(h("article", { class: "sichtung", "data-sichtung": s.id },
         h("header", null, h("strong", null, [s.name || null, s.ton || "Sprache offen", s.untertitel ? "Untertitel: " + s.untertitel : null].filter(Boolean).join(" · ")), h("span", { class: "wertung", title: "Mittelwert aus " + Object.keys(s.punkte).length + " Kategorien" + ((s.staffeln || []).length ? (folgenArt(bib.zustand, t, s.staffeln) ? " und deinen Folgen" : " und " + s.staffeln.length + (s.staffeln.length === 1 ? " Staffel" : " Staffeln")) : "") }, d !== null ? "★ " + formatWertung(d) + (Object.keys(s.punkte).length ? " (" + Object.keys(s.punkte).length + ")" : "") : "unbewertet"), h("span", { class: "alt" }, datumText(s.datum))),
         Object.keys(s.punkte).length ? h("ul", { class: "punkte-liste" }, Object.entries(s.punkte).map(([k, w]) => h("li", null, kategorieName(bib, k) + ": " + w + "/10"))) : null,
         s.notiz ? h("p", { class: "notiz" }, s.notiz) : null,
@@ -180,7 +180,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
     return liste;
   }
 
-  platz.append(st.was === "neu" ? sichtungsFormular(ctx, t, null, () => { st.was = null; ctx.neu(); }) : h("button", { class: "haupt", onclick: () => { st.was = "neu"; ctx.neu(); } }, "+ Neue Bewertung"));
+  platz.append(st.was === "neu" ? sichtungsFormular(ctx, t, null, (gespeichert) => { st.was = null; st.scrolleZu = gespeichert || null; ctx.neu(); }) : h("button", { class: "haupt", onclick: () => { st.was = "neu"; ctx.neu(); } }, "+ Neue Bewertung"));
   const genreFehler = h("p", { class: "hinweis fehler", role: "alert" });
   const genreFeld = h("input", { type: "text", maxlength: 30, placeholder: "Eigenes Genre, z. B. Weihnachten", "aria-label": "Eigenes Genre hinzufügen" });
   const genreAendern = async (fn) => { genreFehler.textContent = ""; try { t.eigeneGenres = fn(t).eigeneGenres; await ctx.speichern(); ctx.neu(); } catch (e) { genreFehler.textContent = e.message; } };
@@ -207,6 +207,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   const bildDetails = h("details", { class: "bild-aendern", open: !!st.bildOffen, ontoggle: (e) => { st.bildOffen = e.target.open; } }, h("summary", null, "Bild ändern"), bildWahl({ start: t.bild, beiAenderung: (b) => { if (b !== t.bild) bildAendern(b).then(() => ctx.neu()); } }));
   // Zustand der Bearbeitung ueber Neuzeichnen hinweg merken
   if (!st.was) findeEntwurf(ctx.adapter, "sichtung:" + t.id + ":").then((e) => { if (!e || st.was) return; const sid = e.key.split(":").pop(); if (sid === "neu" || t.sichtungen.some((s) => s.id === sid)) { st.was = sid; ctx.neu(); } }).catch(() => {});
+  if (st.scrolleZu) { const z = st.scrolleZu; st.scrolleZu = null; setTimeout(() => { const el = root.querySelector('[data-sichtung="' + z + '"]'); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 0); }
   root.append(...[
     t.gruppe && (bib.zustand.gruppen || {})[t.gruppe] ? h("a", { href: "#/ordner/" + encodeURIComponent(t.gruppe), class: "zurueck" }, "← " + bib.zustand.gruppen[t.gruppe].name) : h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"),
     vorhanden ? h("p", { class: "hinweis" }, "Dieser Titel ist schon in deiner Bibliothek.") : null,

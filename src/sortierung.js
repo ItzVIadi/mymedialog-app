@@ -1,6 +1,6 @@
 import { gesamtWertung } from "./model.js";
 
-const name = (a, b) => a.titel.localeCompare(b.titel, "de");
+const name = (a, b) => a.titel.localeCompare(b.titel, "de", { numeric: true }); // "Teil 2" vor "Teil 10"
 
 export const SORTIERUNGEN = [
   ["wertung-ab", "Beste Wertung zuerst"],

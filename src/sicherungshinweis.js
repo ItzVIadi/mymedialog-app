@@ -1,3 +1,4 @@
+import { heuteLokal } from "./model.js";
 // Erinnerung an die Sicherungsdatei: Die Bibliothek liegt nur auf dem Geraet. Fragt nach, wenn viel Neues dazugekommen ist.
 // letzte = { zeit: ISO, titel, sichtungen } (Stand bei der letzten Sicherung) oder null; spaeterBis = ISO-Zeit oder null.
 export function zaehleStand(zustand) {
@@ -40,5 +41,5 @@ export function sicherungsWeg({ nativ, ios, kannTeilen }) {
 
 // Dateiname der Sicherung. iPhone/iPad: immer derselbe, damit "In Dateien sichern" die alte Datei ersetzt, statt immer neue zu sammeln.
 export function dateiName({ ios, datum }) {
-  return ios ? "MyMedialog-Sicherung.json" : "mymedialog-" + datum.toISOString().slice(0, 10) + ".json";
+  return ios ? "MyMedialog-Sicherung.json" : "mymedialog-" + heuteLokal(datum) + ".json";
 }

@@ -1,6 +1,7 @@
 import { h, info, leeren } from "./dom.js";
 import { oeffneScanner } from "./scanner.js";
 import { lesePaketRoh } from "../paket.js";
+import { paketFehlerText } from "../paketfehler.js";
 import { paketAusHash, aktualisierungsText, PROFIL_DATEITYPEN } from "../teilen.js";
 import { gesamtWertung, kategorienSpanne, spanneText, istGeplant } from "../model.js";
 import { abgleich, uebernehmeGeplant, vergleiche } from "../abgleich.js";
@@ -29,7 +30,7 @@ export function zeigeEmpfangen(root, ctx, paket) {
     knoepfe.append(
       h("button", { class: "haupt", onclick: async () => { try { await bib.profilHinzufuegen(profil, roh); ctx.gehe("#/profil/" + profil.profilId); } catch (e) { meld.textContent = e.message; } } }, gleich ? "Profil ersetzen" : "Hinzufügen"),
       h("button", { class: "sekundaer", onclick: () => ctx.gehe("#/profile") }, "Abbrechen"));
-  }).catch((e) => { meld.className = "hinweis fehler"; meld.setAttribute("role", "alert"); meld.textContent = "Das hat nicht geklappt: " + e.message; knoepfe.append(h("button", { class: "sekundaer", onclick: () => ctx.gehe("#/profile") }, "Zurück")); });
+  }).catch((e) => { meld.className = "hinweis fehler"; meld.setAttribute("role", "alert"); meld.textContent = "Das hat nicht geklappt: " + paketFehlerText(e); knoepfe.append(h("button", { class: "sekundaer", onclick: () => ctx.gehe("#/profile") }, "Zurück")); });
 }
 
 export function zeigeProfile(root, ctx) {
@@ -39,7 +40,7 @@ export function zeigeProfile(root, ctx) {
   datei.addEventListener("change", async () => {
     fehler.textContent = ""; const f = datei.files && datei.files[0]; if (!f) return;
     if (f.size > 30 * 1024 * 1024) { fehler.textContent = "Datei ist zu groß."; return; }
-    try { zeigeEmpfangenNeu(new Uint8Array(await f.arrayBuffer())); } catch (e) { fehler.textContent = e.message; }
+    try { zeigeEmpfangenNeu(new Uint8Array(await f.arrayBuffer())); } catch (e) { fehler.textContent = paketFehlerText(e); }
     datei.value = "";
   });
   function zeigeEmpfangenNeu(bytes) { root.replaceChildren(); zeigeEmpfangen(root, ctx, bytes); }

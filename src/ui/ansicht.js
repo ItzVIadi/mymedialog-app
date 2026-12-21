@@ -14,7 +14,8 @@ const STANDARD = 2;
 
 export const stufenListe = () => STUFEN.map((s) => s.name);
 
-export function ansichtSteuerung(raster) {
+// beimOeffnen: wird aufgerufen, wenn die Liste aufgeht (die Bibliothek schliesst dann ihre anderen Listen).
+export function ansichtSteuerung(raster, beimOeffnen) {
   let stufe = STANDARD;
   try { const v = parseInt(localStorage.getItem(KEY), 10); if (Number.isInteger(v) && v >= 0 && v < STUFEN.length) stufe = v; } catch (_) {}
   let offen = false;
@@ -35,7 +36,7 @@ export function ansichtSteuerung(raster) {
     anwenden();
   }
   function zeichneMenue() {
-    menue.replaceChildren(h("button", { class: "chip ansicht-knopf", "aria-label": "Ansicht ändern", title: "Kachelgröße", "aria-expanded": String(offen), onclick: () => { offen = !offen; zeichneMenue(); } }, "▦ Ansicht"));
+    menue.replaceChildren(h("button", { class: "chip ansicht-knopf", "aria-label": "Ansicht ändern", title: "Kachelgröße", "aria-expanded": String(offen), onclick: () => { offen = !offen; if (offen && beimOeffnen) beimOeffnen(); zeichneMenue(); } }, "▦ Ansicht"));
     if (offen) menue.append(h("div", { class: "mehr-liste ansicht-liste" },
       STUFEN.map((s, i) => h("button", { class: "chip" + (i === stufe ? " aktiv" : ""), onclick: () => { offen = false; stufe === i ? zeichneMenue() : setze(i); } }, s.name)),
       h("p", { class: "hinweis" }, "Tipp: Mit zwei Fingern zoomen (oder Strg + Mausrad am PC).")));
@@ -64,5 +65,6 @@ export function ansichtSteuerung(raster) {
   }, { passive: false });
 
   anwenden();
-  return { menue, setze, get stufe() { return stufe; } };
+  const schliesse = () => { if (offen) { offen = false; zeichneMenue(); } };
+  return { menue, setze, schliesse, get offen() { return offen; }, get stufe() { return stufe; } };
 }

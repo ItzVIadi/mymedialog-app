@@ -3,6 +3,7 @@ import { artName, artHinzufuegen, chipAufteilung } from "../arten.js";
 import { gesamtWertung, kategorienSpanne, spanneText, istGeplant, setzeGeplant } from "../model.js";
 import { alleGenres, filtereNachGenres } from "../genres.js";
 import { ansichtSteuerung } from "./ansicht.js";
+import { passtZuSuche } from "../suchtext.js";
 import { sicherungsLeiste, verlustLeiste } from "./sicherungsleiste.js";
 import { sortiereTitel, formatWertung, SORTIERUNGEN } from "../sortierung.js";
 import { gruppiere, sortiereEintraege, anzahlText, zaehleGanz } from "../gruppen.js";
@@ -15,6 +16,11 @@ let menueOffen = null;
 const schliesse = () => { if (menueOffen) { menueOffen.menue.hidden = true; menueOffen.knopf.setAttribute("aria-expanded", "false"); menueOffen = null; } };
 document.addEventListener("click", (e) => { if (menueOffen && !menueOffen.karte.contains(e.target)) schliesse(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menueOffen) { const k = menueOffen.knopf; schliesse(); k.focus(); } });
+// Aufklapplisten der Bibliothek (mehr, Genres, Ansicht): nur eine offen; Tippen daneben oder Escape schliesst sie.
+let listenZu = null;
+// composedPath() steht beim Klick fest, auch wenn der Knopf beim Neuzeichnen schon aus dem Dokument genommen wurde
+document.addEventListener("click", (e) => { if (listenZu && !e.composedPath().some((x) => x.classList && x.classList.contains("mehr-wrap"))) listenZu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && listenZu) listenZu(); });
 let hoverErlaubt = true; // aus den Einstellungen
 const mitMaus = () => hoverErlaubt && globalThis.matchMedia && matchMedia("(hover: hover)").matches;
 
@@ -40,7 +46,8 @@ export function zeigeBibliothek(root, ctx) {
   let sortierung = (() => { const e = bib.zustand.einstellungen.sortierung; if (e && e !== "zuletzt") return e; try { return localStorage.getItem("mymedialog.sortierung") || "wertung-ab"; } catch (_) { return "wertung-ab"; } })();
   if (!SORTIERUNGEN.some(([k]) => k === sortierung)) sortierung = "wertung-ab";
   const raster = h("div", { class: "raster" });
-  const kachelAnsicht = ansichtSteuerung(raster);
+  const kachelAnsicht = ansichtSteuerung(raster, () => { offen = false; genreOffen = false; zeichne(); });
+  listenZu = () => { if (offen || genreOffen || kachelAnsicht.offen) { offen = false; genreOffen = false; kachelAnsicht.schliesse(); zeichne(); } };
   const suchfeld = h("input", { type: "search", placeholder: "In der Bibliothek suchen…", "aria-label": "Suche in der Bibliothek", oninput: (e) => { text = e.target.value; zeichne(); } });
   const chips = h("div", { class: "chips" });
   const genreLeiste = h("div", { class: "chips genre-leiste" });
@@ -138,7 +145,7 @@ export function zeigeBibliothek(root, ctx) {
     chips.append(chip("alle", "Alle"), ...oben.map((a) => chip(a.id, a.plural)));
     if (mehr.length) {
       const aktivInMehr = mehr.find((a) => a.id === art);
-      const knopf = h("button", { class: "chip" + (aktivInMehr ? " aktiv" : ""), "aria-expanded": String(offen), "aria-haspopup": "listbox", onclick: () => { offen = !offen; zeichne(); } }, (aktivInMehr ? aktivInMehr.plural : "mehr") + " ▾");
+      const knopf = h("button", { class: "chip" + (aktivInMehr ? " aktiv" : ""), "aria-expanded": String(offen), "aria-haspopup": "listbox", onclick: () => { offen = !offen; if (offen) { genreOffen = false; kachelAnsicht.schliesse(); } zeichne(); } }, (aktivInMehr ? aktivInMehr.plural : "mehr") + " ▾");
       const wrap = h("div", { class: "mehr-wrap" }, knopf);
       if (offen) wrap.append(h("div", { class: "mehr-liste", role: "listbox" }, mehr.map((a) => h("button", { role: "option", class: "mehr-eintrag" + (art === a.id ? " aktiv" : ""), onclick: () => { art = a.id; offen = false; zeichne(); } }, a.plural, h("span", { class: "zahl" }, String(alleTitel.filter((x) => x.art === a.id).length))))));
       chips.append(wrap);
@@ -159,7 +166,7 @@ export function zeigeBibliothek(root, ctx) {
     leeren(genreLeiste);
     const verfuegbar = alleGenres(alleTitel);
     genres = genres.filter((g) => verfuegbar.some((v) => v.name === g)); // entfernte Genres nicht mehr filtern
-    const gKnopf = h("button", { class: "chip" + (genres.length ? " aktiv" : ""), "aria-expanded": String(genreOffen), onclick: () => { genreOffen = !genreOffen; zeichne(); } }, "Genres" + (genres.length ? " (" + genres.length + ")" : "") + " ▾");
+    const gKnopf = h("button", { class: "chip" + (genres.length ? " aktiv" : ""), "aria-expanded": String(genreOffen), onclick: () => { genreOffen = !genreOffen; if (genreOffen) { offen = false; kachelAnsicht.schliesse(); } zeichne(); } }, "Genres" + (genres.length ? " (" + genres.length + ")" : "") + " ▾");
     const gWrap = h("div", { class: "mehr-wrap" }, gKnopf);
     if (genreOffen) {
       const modus = h("div", { class: "modus" },
@@ -174,9 +181,9 @@ export function zeigeBibliothek(root, ctx) {
     if (genres.length > 1) genreLeiste.append(h("span", { class: "hinweis" }, genreModus === "alle" ? "Titel mit allen gewählten Genres" : "Titel mit mindestens einem der Genres"));
     genreLeiste.append(kachelAnsicht.menue);
     leeren(raster);
-    const q = text.trim().toLowerCase();
+    const q = text.trim();
     const gefiltert = alleTitel
-      .filter((t) => (art === "alle" || t.art === art) && (!q || [t.titel, ((bib.zustand.gruppen || {})[t.gruppe] || {}).name || ""].concat(t.titelAlt || []).some((n) => n.toLowerCase().includes(q))))
+      .filter((t) => (art === "alle" || t.art === art) && (!q || [t.titel, ((bib.zustand.gruppen || {})[t.gruppe] || {}).name || ""].concat(t.titelAlt || []).some((n) => passtZuSuche(n, q))))
     ;
     let liste = filtereNachGenres(gefiltert, genres, genreModus);
     if (fp && sortFremd === "unterschied") liste = liste.slice().sort((a, b) => (unterschied(zeilen.get(b.id)) ?? -1) - (unterschied(zeilen.get(a.id)) ?? -1) || a.titel.localeCompare(b.titel, "de"));
