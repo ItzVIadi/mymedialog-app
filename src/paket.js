@@ -128,7 +128,7 @@ export function kodiere(zustand, opts = {}) {
 }
 
 export function dekodiere(bytes) {
-  if (!(bytes instanceof Uint8Array) || bytes.length < 4 || bytes[0] !== MAGIC[0] || bytes[1] !== MAGIC[1]) throw new Error("Das ist kein Watchlog-Paket");
+  if (!(bytes instanceof Uint8Array) || bytes.length < 4 || bytes[0] !== MAGIC[0] || bytes[1] !== MAGIC[1]) throw new Error("Das ist kein MyMedialog-Paket");
   if (bytes.length < 12) throw KAPUTT("unvollständig");
   const version = bytes[2];
   if (version < MIN_VERSION || version > VERSION) throw new Error("Unbekannte Paket-Version " + bytes[2] + " (diese App kennt Version " + VERSION + "). Bitte die App aktualisieren.");

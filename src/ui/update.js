@@ -46,7 +46,7 @@ export async function pruefeAppUpdate() {
   const pruefe = async () => {
     try {
       const jetzt = Date.now(), zuletzt = Number(localStorage.getItem(LETZTE_PRUEFUNG)) || 0;
-      if (jetzt - zuletzt < 6 * 36e5) return; // hoechstens alle 6 Stunden (GitHub begrenzt Anfragen ohne Anmeldung)
+      if (jetzt - zuletzt < 36e5) return; // hoechstens einmal pro Stunde (GitHub begrenzt Anfragen ohne Anmeldung)
       localStorage.setItem(LETZTE_PRUEFUNG, String(jetzt));
       const antwort = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
       if (!antwort.ok) return;

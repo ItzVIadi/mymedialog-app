@@ -60,7 +60,7 @@ async function start() {
     if (hat) seitenleiste.append(...EINTRAEGE.map(([ziel, symbol, name]) => h("a", { href: ziel, class: gefunden && gefunden[0] === ziel ? "aktiv" : "", "aria-current": gefunden && gefunden[0] === ziel ? "page" : false, title: name }, h("span", { class: "symbol", "aria-hidden": "true" }, symbol), h("span", { class: "text" }, name))));
     leeren(kopf);
     kopf.append(hat ? menueKnopf : h("span", { class: "menue-platz" }),
-      h("a", { class: "marke", href: "#/", "aria-label": "Watchlog, zur Bibliothek" }, h("img", { src: "icons/logo.svg", alt: "", width: 32, height: 32 }), h("h1", null, "Watchlog")),
+      h("a", { class: "marke", href: "#/", "aria-label": "MyMedialog, zur Bibliothek" }, h("img", { src: "icons/icon-192.png", alt: "", width: 32, height: 32 }), h("h1", null, "MyMedialog")),
       h("div", { class: "kopf-rechts" }, hat ? status : null, hat ? h("span", { class: "name" }, bib.zustand.name) : null));
   }
 
@@ -85,8 +85,8 @@ async function start() {
       } catch (e) { fehler.textContent = "Import nicht möglich: " + e.message.replace(/\.?$/, ".") + " Es wurde nichts verändert."; }
       datei.value = "";
     });
-    root.append(verlustLeiste(bib.zustand, () => datei.click()) || "", h("h2", null, "Willkommen bei Watchlog"), h("p", null, "Wie heißt du? Der Name erscheint später, wenn du dein Profil teilst."), feld, h("button", { class: "haupt", onclick: ok }, "Los geht’s"),
-      h("p", { class: "hinweis" }, "Schon eine Sicherungsdatei von Watchlog? Dann spiel sie hier ein, dein Name und alle Titel kommen zurück."),
+    root.append(verlustLeiste(bib.zustand, () => datei.click()) || "", h("h2", null, "Willkommen bei MyMedialog"), h("p", null, "Wie heißt du? Der Name erscheint später, wenn du dein Profil teilst."), feld, h("button", { class: "haupt", onclick: ok }, "Los geht’s"),
+      h("p", { class: "hinweis" }, "Schon eine Sicherungsdatei von MyMedialog? Dann spiel sie hier ein, dein Name und alle Titel kommen zurück."),
       h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei, fehler);
     feld.focus();
   }

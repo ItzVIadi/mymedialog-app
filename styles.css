@@ -256,3 +256,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .sicherungs-leiste.verlust{border-color:rgba(230,100,100,.6);background:rgba(230,100,100,.12)}
 .sicherungs-leiste a.knopf{padding:5px 12px;font-size:14px;border-radius:8px;background:var(--akzent,#6ea8fe);color:#0f1624;text-decoration:none;font-weight:600}
 .ios-hinweis{border-left:3px solid rgba(230,195,107,.7);padding-left:10px}
+
+/* Angeschaut / Noch anschauen samt Info-Knopf in einer Zeile (auch auf schmalen Handys) */
+.umschalter>.chip{padding-left:10px;padding-right:10px}
+.umschalter>.info{margin-left:0;flex:none}

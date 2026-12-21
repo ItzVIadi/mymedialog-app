@@ -101,8 +101,8 @@ export function ergaenzeAus(neu, z) {
 
 export function importiere(text, aktuell) {
   let o;
-  try { o = JSON.parse(text); } catch (_) { throw new Error("Datei ist keine gültige Watchlog-Sicherung"); }
-  if (!o || o.format !== "watchlog") throw new Error("Das ist keine Watchlog-Sicherung");
+  try { o = JSON.parse(text); } catch (_) { throw new Error("Datei ist keine gültige MyMedialog-Sicherung"); }
+  if (!o || o.format !== "watchlog") throw new Error("Das ist keine MyMedialog-Sicherung");
   if (o.version !== 1) throw new Error("Unbekannte Version " + o.version + " (diese App kennt Version 1)");
   const neu = clone(aktuell);
   const r = ergaenzeAus(neu, o.zustand);

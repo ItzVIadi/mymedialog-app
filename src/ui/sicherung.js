@@ -1,8 +1,8 @@
 import { h } from "./dom.js";
 import { exportiere, importiere } from "../exportimport.js";
-import { zaehleStand, istIosGeraet } from "../sicherungshinweis.js";
+import { zaehleStand, istIosGeraet, sicherungsWeg } from "../sicherungshinweis.js";
 
-export const sicherungsName = () => "watchlog-" + new Date().toISOString().slice(0, 10) + ".json";
+export const sicherungsName = () => "mymedialog-" + new Date().toISOString().slice(0, 10) + ".json";
 
 // In der Android-App (Capacitor) gibt es keinen Download im Browser-Sinn: Datei in den Zwischenspeicher schreiben und das Teilen-Menue oeffnen.
 export const istNativ = () => !!(typeof window !== "undefined" && window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
@@ -43,17 +43,23 @@ export function spaeterBis() { try { return localStorage.getItem(SPAETER); } cat
 export function verschiebeErinnerung(stunden = 24) { try { localStorage.setItem(SPAETER, new Date(Date.now() + stunden * 36e5).toISOString()); } catch (_) {} }
 function merkeSicherung(zustand) { try { localStorage.setItem(MERKEN, JSON.stringify(Object.assign({ zeit: new Date().toISOString() }, zaehleStand(zustand)))); localStorage.removeItem(SPAETER); } catch (_) {} }
 
-// Am Handy/Tablet ueber das Teilen-Menue (z. B. "In Dateien sichern", Cloud-Laufwerk, Mail), am PC als Download.
-// Gibt true zurueck, wenn die Sicherung ausgegeben wurde (false: Nutzer hat das Teilen-Menue abgebrochen).
+// Speichert die Sicherungsdatei: Android-App = "Speichern unter" (Ordner selbst waehlen), iPhone/iPad = Menue mit "In Dateien sichern",
+// sonst Download. Gibt true zurueck, wenn die Sicherung ausgegeben wurde (false: abgebrochen oder fehlgeschlagen).
 export async function speichereSicherung(zustand) {
   const text = exportiere(zustand), name = sicherungsName();
-  const mobil = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  if (mobil && navigator.canShare && typeof File === "function") {
-    const datei = new File([text], name, { type: "application/json" });
-    if (navigator.canShare({ files: [datei] })) {
-      try { await navigator.share({ files: [datei], title: "Watchlog-Sicherung" }); merkeSicherung(zustand); return true; }
-      catch (e) { if (e && e.name === "AbortError") return false; /* sonst: Download als Ausweg */ }
-    }
+  const datei = typeof File === "function" ? new File([text], name, { type: "application/json" }) : null;
+  const kannTeilen = !!(datei && typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [datei] }));
+  const weg = sicherungsWeg({ nativ: istNativ(), ios: istIos(), kannTeilen });
+  if (weg === "dialog") {
+    try {
+      const r = await window.Capacitor.Plugins.Speichern.speichern({ name, data: text, mime: "application/json" });
+      if (!r || !r.gespeichert) return false;
+    } catch (e) { alert("Die Sicherung konnte nicht gespeichert werden: " + ((e && e.message) || e)); return false; }
+    merkeSicherung(zustand); return true;
+  }
+  if (weg === "teilen") {
+    try { await navigator.share({ files: [datei], title: "MyMedialog-Sicherung" }); merkeSicherung(zustand); return true; }
+    catch (e) { if (e && e.name === "AbortError") return false; /* sonst: Download als Ausweg */ }
   }
   await download(name, text); merkeSicherung(zustand); return true;
 }
@@ -85,7 +91,7 @@ export function zeigeSicherung(root, ctx) {
   async function ladeAuto() {
     const liste = await bib.sicherungen();
     auto.replaceChildren(...[h("h3", null, "Automatische Sicherung auf diesem Gerät"),
-      h("p", { class: "hinweis" }, "Vor jedem Speichern legt Watchlog den vorherigen Stand zur Seite. Es gibt immer nur diese eine Sicherung, sie wird bei jedem Speichern ersetzt. Gilt nur auf diesem Gerät. Eine Sicherungsdatei brauchst du trotzdem."),
+      h("p", { class: "hinweis" }, "Vor jedem Speichern legt MyMedialog den vorherigen Stand zur Seite. Es gibt immer nur diese eine Sicherung, sie wird bei jedem Speichern ersetzt. Gilt nur auf diesem Gerät. Eine Sicherungsdatei brauchst du trotzdem."),
       bib.sicherungsFehler ? h("p", { class: "hinweis fehler", role: "alert" }, "Die automatische Sicherung hat zuletzt nicht geklappt: " + bib.sicherungsFehler) : null,
       liste.length ? h("ul", { class: "auto-liste" }, liste.map((e) => h("li", null,
         h("span", null, "Stand vor dem letzten Speichern" + " · " + zeit(e.zeit) + " · " + e.titel + (e.titel === 1 ? " Titel" : " Titel")),
@@ -102,9 +108,11 @@ export function zeigeSicherung(root, ctx) {
     h("p", null, "Deine Bibliothek liegt nur auf diesem Gerät (" + anzahl + " Titel). Mach regelmäßig eine Sicherungsdatei und leg sie an einen sicheren Ort, z. B. in dein Cloud-Laufwerk."),
     h("div", { class: "zeile" },
       h("button", { class: "haupt", onclick: async () => { const ok = await speichereSicherung(bib.zustand); if (ok) { meldung.textContent = "Sicherung gespeichert (" + anzahl + " Titel)."; letzte.textContent = letzteText(); } } }, "Sicherung speichern (Datei)"),
-      h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei),
+      h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei,
+      // In der App zusaetzlich verschicken (Cloud, Mail, anderes Handy); zum Speichern ist der Knopf links da.
+      istNativ() ? h("button", { class: "sekundaer", onclick: () => download(sicherungsName(), exportiere(bib.zustand)) }, "Sicherung senden …") : null),
     letzte,
-    istIos() ? h("p", { class: "hinweis ios-hinweis" }, "iPhone/iPad: Safari kann die Daten einer Web-App löschen (z. B. bei wenig Speicher, nach Updates oder wenn die App lange nicht benutzt wurde). Wähle beim Speichern im Menü „In Dateien sichern“ und leg die Datei in iCloud Drive ab. Dann liegt sie auch außerhalb der App und überlebt das Löschen.") : null,
+    istIos() ? h("p", { class: "hinweis ios-hinweis" }, "iPhone/iPad: Safari kann die Daten einer Web-App löschen (z. B. bei wenig Speicher, nach Updates oder wenn die App lange nicht benutzt wurde). Wähle beim Speichern im Menü „In Dateien sichern“ und leg die Datei in iCloud Drive ab. Dann liegt sie auch außerhalb der App und überlebt das Löschen.") : "",
     h("p", { class: "hinweis" }, "Einspielen fügt nur hinzu: vorhandene Titel und Sichtungen bleiben unverändert. Auf einem neuen Gerät oder nach dem Löschen der App-Daten holt das Einspielen deine ganze Bibliothek zurück."),
     meldung, fehler,
     auto,

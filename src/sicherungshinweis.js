@@ -31,3 +31,9 @@ export function sicherungFaellig(zustand, letzte, spaeterBis = null, jetzt = Dat
   const tage = Number.isFinite(t) ? (jetzt - t) / 864e5 : Infinity;
   return { faellig: aenderungen >= (streng ? 5 : AB_AENDERUNGEN) || (aenderungen > 0 && tage >= AB_TAGEN), aenderungen, tage };
 }
+
+// Wohin die Sicherungsdatei geht. "dialog" = Speichern-unter-Fenster der Android-App, "teilen" = iOS-Menue mit "In Dateien sichern".
+export function sicherungsWeg({ nativ, ios, kannTeilen }) {
+  if (nativ) return "dialog";
+  return ios && kannTeilen ? "teilen" : "download";
+}

@@ -44,11 +44,11 @@ export function zeigeProfile(root, ctx) {
   });
   function zeigeEmpfangenNeu(bytes) { root.replaceChildren(); zeigeEmpfangen(root, ctx, bytes); }
   const feld = h("input", { type: "text", placeholder: "Link hier einfügen", "aria-label": "Link einfügen" });
-  const ok = () => { fehler.textContent = ""; const t = paketTextAus(feld.value); if (!t) { fehler.textContent = "Das sieht nicht nach einem Watchlog-Link aus."; return; } zeigeEmpfangenNeu(t); };
+  const ok = () => { fehler.textContent = ""; const t = paketTextAus(feld.value); if (!t) { fehler.textContent = "Das sieht nicht nach einem MyMedialog-Link aus."; return; } zeigeEmpfangenNeu(t); };
   feld.addEventListener("keydown", (e) => { if (e.key === "Enter") ok(); });
   function scanne() {
     fehler.textContent = "";
-    const zu = oeffneScanner({ beiText: (text) => { const t = paketTextAus(text); if (t) ctx.gehe("#p=" + t); else fehler.textContent = "Das war kein Watchlog-QR-Code."; } });
+    const zu = oeffneScanner({ beiText: (text) => { const t = paketTextAus(text); if (t) ctx.gehe("#p=" + t); else fehler.textContent = "Das war kein MyMedialog-QR-Code."; } });
     ctx.beimSchliessen.add(zu);
   }
   const liste = bib.fremdeProfile();

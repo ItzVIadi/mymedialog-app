@@ -46,11 +46,11 @@ export function zeigeTeilen(root, ctx) {
       if (mein !== lauf) return; // veraltete Berechnung
       const e = empfehlung(paket.laenge);
       const link = linkAus(basisAdresse(), paket.text);
-      const dateiName = "watchlog-" + (bib.zustand.name || "profil").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + ".watchlog";
+      const dateiName = "mymedialog-" + (bib.zustand.name || "profil").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + ".watchlog";
       const linkFeld = h("input", { type: "text", readonly: true, value: link, "aria-label": "Link zum Teilen" });
       const kopieren = h("button", { class: "haupt", disabled: e.link === "nein", onclick: async () => { try { await navigator.clipboard.writeText(link); kopieren.textContent = "Kopiert ✓"; } catch (_) { linkFeld.select(); kopieren.textContent = "Markiert – bitte Strg+C"; } } }, "Link kopieren");
       const datei = h("button", { class: "sekundaer", onclick: () => download(dateiName, paket.bytes, "application/octet-stream") }, "Datei speichern (.watchlog)");
-      const teilen = navigator.share || istNativ() ? h("button", { class: "sekundaer", onclick: () => teileLink("Mein Watchlog-Profil", link) }, "Teilen …") : null;
+      const teilen = navigator.share || istNativ() ? h("button", { class: "sekundaer", onclick: () => teileLink("Mein Profil bei MyMedialog", link) }, "Teilen …") : null;
       let qr = null;
       if (e.qr) { try { qr = qrBild(link); } catch (_) { qr = null; } }
       const lokal = !istNativ() && /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
@@ -61,15 +61,15 @@ export function zeigeTeilen(root, ctx) {
         e.link === "nein" ? null : linkFeld,
         h("div", { class: "zeile" }, kopieren, datei, teilen),
         lokal ? h("p", { class: "hinweis fehler" }, "Hinweis: Die App läuft gerade nur auf diesem Rechner. Link und QR-Code funktionieren erst auf einem anderen Gerät, wenn die App im Netz veröffentlicht ist. Die Datei funktioniert schon jetzt.") : null,
-        qr ? h("section", { class: "qr-block" }, h("h3", null, "QR-Code ", info("Die andere Person hält ihre Handykamera auf den Code und tippt auf den Link, der erscheint. Danach öffnet sich Watchlog mit deinem Profil. Das geht nur bei kleinen und mittleren Profilen; bei großen nimm Link oder Datei.")), qr,
-          h("div", { class: "zeile" }, h("button", { class: "sekundaer", onclick: () => download("watchlog-qr.svg", new XMLSerializer().serializeToString(qr), "image/svg+xml") }, "QR-Bild speichern"))) : h("p", { class: "hinweis" }, "Für einen QR-Code ist dieses Profil zu groß. Wähle weniger Titel (z. B. „Meine besten Titel“) oder nimm Link oder Datei."),
+        qr ? h("section", { class: "qr-block" }, h("h3", null, "QR-Code ", info("Die andere Person hält ihre Handykamera auf den Code und tippt auf den Link, der erscheint. Danach öffnet sich MyMedialog mit deinem Profil. Das geht nur bei kleinen und mittleren Profilen; bei großen nimm Link oder Datei.")), qr,
+          h("div", { class: "zeile" }, h("button", { class: "sekundaer", onclick: () => download("mymedialog-qr.svg", new XMLSerializer().serializeToString(qr), "image/svg+xml") }, "QR-Bild speichern"))) : h("p", { class: "hinweis" }, "Für einen QR-Code ist dieses Profil zu groß. Wähle weniger Titel (z. B. „Meine besten Titel“) oder nimm Link oder Datei."),
       ].filter(Boolean));
     } catch (err) { if (mein === lauf) { erg.replaceChildren(); fehler.textContent = "Konnte das Paket nicht erstellen: " + err.message; } }
   }
 
   zeigeFelder();
   root.append(h("h2", null, "Teilen ", info("Dein Profil wird in einen Text (Link) oder eine Datei verpackt. Wer ihn öffnet, bekommt eine Kopie deines Stands von jetzt, mit nichts anderem als dem, was du gewählt hast. Später neu teilen heißt: Die Person öffnet den neuen Link und ersetzt die alte Kopie. Titel auf „Noch anschauen“ werden nie mitgeschickt.")),
-    h("p", null, "Schick dein Profil an jemanden. Die Person öffnet es in ihrer Watchlog-App und sieht deine Bewertungen neben ihren eigenen. Dein Profil geht nur an die, denen du den Link oder die Datei gibst."),
+    h("p", null, "Schick dein Profil an jemanden. Die Person öffnet es in ihrer MyMedialog-App und sieht deine Bewertungen neben ihren eigenen. Dein Profil geht nur an die, denen du den Link oder die Datei gibst."),
     zeile, h("label", { class: "haken" }, notizen, h("span", { class: "haken-text" }, "Notizen mitschicken ", info("Deine Notizen zu jeder Sichtung gehen mit, wenn das Häkchen gesetzt ist. Ohne Häkchen sieht die andere Person nur deine Punkte."))),
     h("p", { class: "hinweis" }, "Die Voreinstellung für Notizen änderst du unter „Einstellungen“."), erg, fehler);
   aktualisiere();
