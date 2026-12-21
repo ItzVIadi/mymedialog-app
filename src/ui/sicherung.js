@@ -1,4 +1,5 @@
 import { h } from "./dom.js";
+import { aufraeumAbschnitt } from "./aufraeumen.js";
 import { exportiere, importiere } from "../exportimport.js";
 import { ordnerMoeglich, ordnerStatus, ordnerZuletzt, ordnerFehler, waehleOrdner } from "./autosicherung.js";
 import { zaehleStand, istIosGeraet, sicherungsWeg } from "../sicherungshinweis.js";
@@ -133,5 +134,6 @@ export function zeigeSicherung(root, ctx) {
     meldung, fehler,
     ordner,
     auto,
+    aufraeumAbschnitt() || "",
     h("p", { class: "hinweis" }, ctx.dauerhaft ? "Das Gerät hält die Daten dauerhaft vor (auch bei knappem Speicher)." : "Das Gerät hat den Speicher nicht als dauerhaft zugesagt. Eine Sicherungsdatei ist deshalb besonders wichtig."));
 }
