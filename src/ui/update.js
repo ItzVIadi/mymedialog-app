@@ -37,6 +37,21 @@ export function ueberwacheUpdates(vorher = async () => true) {
 const GEFUNDEN = "watchlog.app-update-gefunden";
 let offen = null; // { version, link, aktuell }, solange ein Update bereitsteht
 
+const laden = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Laden) || null;
+
+// Die App legt das Update als eine einzige Datei in "Downloads" ab. Geht das nicht, oeffnet sich wie frueher der Browser.
+async function holeUpdate(knopf, link) {
+  if (!laden() || !/\.apk$/i.test(link)) { window.open(link, "_system"); return; }
+  knopf.disabled = true; knopf.textContent = "Lädt …";
+  try {
+    await laden().laden({ url: link });
+    if (confirm("Das Update liegt in „Downloads“ (MyMedialog.apk). Tippe die Datei dort an, um sie zu installieren.\n\n„Downloads“ jetzt öffnen?")) await laden().zeigen();
+  } catch (e) {
+    if (confirm(((e && e.message) || "Das Update hat nicht geklappt.") + "\n\nStattdessen im Browser herunterladen?")) window.open(link, "_system");
+  }
+  knopf.disabled = false; knopf.textContent = "Update";
+}
+
 // Knopf fuer die Kopfzeile (null ohne Update). Die Kopfzeile wird bei jedem Seitenwechsel neu gebaut und holt ihn sich hier.
 export function updateKnopf(vorher = async () => true) {
   if (!offen) return null;
@@ -46,7 +61,7 @@ export function updateKnopf(vorher = async () => true) {
     let weiter = true;
     try { weiter = await vorher(); } catch (_) { weiter = confirm("Die Sicherung hat nicht geklappt. Trotzdem aktualisieren?"); }
     knopf.disabled = false; knopf.textContent = "Update";
-    if (weiter) window.open(link, "_system");
+    if (weiter) await holeUpdate(knopf, link);
   } }, "Update");
 }
 
@@ -67,6 +82,7 @@ export async function pruefeAppUpdate(beiFund) {
       const r = neuereVersion(aktuell, await antwort.json());
       if (r) localStorage.setItem(GEFUNDEN, JSON.stringify(r)); else localStorage.removeItem(GEFUNDEN);
       setze(r);
+      if (!r && laden()) await laden().entfernen(); // installiert: die eigene Datei in Downloads wieder wegraeumen
     } catch (_) { /* offline: spaeter nochmal */ }
   };
   pruefe();

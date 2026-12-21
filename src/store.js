@@ -109,7 +109,7 @@ export class Bibliothek {
       this.sicherungsFehler = null;
     } catch (e) { this.sicherungsFehler = e.message || String(e); }
   }
-  // Verlauf in der App: bis zu 10 aeltere Staende, frueheste alle 10 Minuten (erzwungen z. B. vor einem Update).
+  // Verlauf in der App: bis zu 2 aeltere Staende (mit "vorher" also 3 Eintraege), frueheste alle 10 Minuten (erzwungen z. B. vor einem Update).
   // Schutz vor versehentlichem Loeschen; beim Deinstallieren sind sie weg. Ein Fehler hier blockiert das Speichern nicht.
   async merkeStand(erzwungen) {
     if (!Object.keys(this.zustand.titel).length) return;
@@ -117,13 +117,13 @@ export class Bibliothek {
       const keys = (await this.adapter.keys()).filter((k) => String(k).startsWith("stand-")).sort();
       const jetzt = this.jetzt().getTime();
       if (!erzwungen && keys.length && jetzt - Number(keys[keys.length - 1].slice(6)) < 6e5) return;
-      for (const k of keys.slice(0, Math.max(0, keys.length - 9))) await this.adapter.delete(k);
+      for (const k of keys.slice(0, Math.max(0, keys.length - 1))) await this.adapter.delete(k);
       await this.adapter.set("stand-" + Math.max(jetzt, keys.length ? Number(keys[keys.length - 1].slice(6)) + 1 : 0), { format: "backup", zeit: new Date(jetzt).toISOString(), zustand: this.zustand });
     } catch (e) { this.sicherungsFehler = e.message || String(e); }
   }
   async sicherungen() {
     const eintrag = async (key, art) => { const e = await this.adapter.get(key); return e && gueltig(e.zustand) ? { key, zeit: e.zeit, titel: Object.keys(e.zustand.titel).length, art } : null; };
-    const keys = (await this.adapter.keys()).filter((k) => String(k).startsWith("stand-")).sort().reverse();
+    const keys = (await this.adapter.keys()).filter((k) => String(k).startsWith("stand-")).sort().reverse().slice(0, 2);
     const liste = [await eintrag("backup-vorher", "vorher")];
     for (const k of keys) liste.push(await eintrag(k, "stand"));
     return liste.filter(Boolean);

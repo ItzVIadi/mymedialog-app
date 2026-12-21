@@ -1,5 +1,4 @@
 import { h } from "./dom.js";
-import { aufraeumAbschnitt } from "./aufraeumen.js";
 import { exportiere, importiere } from "../exportimport.js";
 import { ordnerMoeglich, ordnerStatus, ordnerZuletzt, ordnerFehler, waehleOrdner } from "./autosicherung.js";
 import { zaehleStand, istIosGeraet, sicherungsWeg } from "../sicherungshinweis.js";
@@ -93,7 +92,7 @@ export function zeigeSicherung(root, ctx) {
   async function ladeAuto() {
     const liste = await bib.sicherungen();
     auto.replaceChildren(...[h("h3", null, "Ältere Stände in der App"),
-      h("p", { class: "hinweis" }, "MyMedialog hebt den Stand vor dem letzten Speichern und bis zu 10 ältere Stände auf, falls du etwas versehentlich gelöscht hast. Sie verschwinden, wenn die App gelöscht wird."),
+      h("p", { class: "hinweis" }, "MyMedialog hebt den Stand vor dem letzten Speichern und zwei ältere Stände auf, falls du etwas versehentlich gelöscht hast. Sie verschwinden, wenn die App gelöscht wird."),
       bib.sicherungsFehler ? h("p", { class: "hinweis fehler", role: "alert" }, "Die automatische Sicherung hat zuletzt nicht geklappt: " + bib.sicherungsFehler) : null,
       liste.length ? h("ul", { class: "auto-liste" }, liste.map((e) => h("li", null,
         h("span", null, (e.art === "vorher" ? "Vor dem letzten Speichern" : "Stand") + " · " + zeit(e.zeit) + " · " + e.titel + (e.titel === 1 ? " Titel" : " Titel")),
@@ -134,6 +133,5 @@ export function zeigeSicherung(root, ctx) {
     meldung, fehler,
     ordner,
     auto,
-    aufraeumAbschnitt() || "",
     h("p", { class: "hinweis" }, ctx.dauerhaft ? "Das Gerät hält die Daten dauerhaft vor (auch bei knappem Speicher)." : "Das Gerät hat den Speicher nicht als dauerhaft zugesagt. Eine Sicherungsdatei ist deshalb besonders wichtig."));
 }
