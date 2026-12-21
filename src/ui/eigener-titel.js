@@ -3,9 +3,11 @@ import { setzeGeplant } from "../model.js";
 import { erstelleEigenenTitel } from "../eigen.js";
 import { bildWahl } from "./bildwahl.js";
 import { entwurfAnbinden } from "./entwurf-ui.js";
+import { inOrdner } from "../gruppen.js";
 
-export function zeigeEigenenTitel(root, ctx, vorname) {
+export function zeigeEigenenTitel(root, ctx, vorname, gid) {
   const { bib } = ctx;
+  const ordner = gid && (bib.zustand.gruppen || {})[gid];
   const fehler = h("p", { class: "hinweis fehler", role: "alert" });
   const name = h("input", { type: "text", maxlength: 200, value: vorname || "", "aria-label": "Name des Titels", placeholder: "Name" });
   const art = h("select", { "aria-label": "Art" }, bib.zustand.arten.map((a) => h("option", { value: a.id }, a.name)));
@@ -23,12 +25,14 @@ export function zeigeEigenenTitel(root, ctx, vorname) {
       const t = erstelleEigenenTitel(bib.zustand, { titel: name.value, art: art.value, jahr: jahr.value, bild: bild.holeBild() });
       if (spaeter.checked) setzeGeplant(t, true);
       bib.titelHinzufuegen(t);
+      if (ordner) inOrdner(bib.zustand, t.id, { gid });
       await ctx.speichern();
       await entwurf.fertig();
-      ctx.gehe("#/titel/" + encodeURIComponent(t.id));
+      ctx.ersetze("#/titel/" + encodeURIComponent(t.id));
     } catch (err) { fehler.textContent = err.message; }
   }
-  root.append(h("a", { href: "#/neu", class: "zurueck" }, "← Zur Suche"), h("h2", null, "Eigenen Titel anlegen"),
+  root.append(h("a", { href: "#/neu", class: "zurueck", onclick: (e) => { e.preventDefault(); history.back(); } }, "← Zurück"), h("h2", null, "Eigenen Titel anlegen"),
+    ordner ? h("p", { class: "hinweis" }, "Er kommt in den Ordner „" + ordner.name + "“.") : "",
     h("p", { class: "hinweis" }, "Für alles, was keine Datenbank kennt: Name, Art und – wenn du magst – ein Bild."),
     banner,
     h("form", { onsubmit: speichern, class: "formular" },
@@ -38,7 +42,7 @@ export function zeigeEigenenTitel(root, ctx, vorname) {
       fehler, h("button", { class: "haupt", type: "submit" }, "Anlegen")));
   const formEl = root.querySelector("form");
   // Hat die Adresse einen Namen (aus der Suche), gilt der; sonst wird ein alter Entwurf wiederhergestellt.
-  if (!vorname) {
+  if (!vorname && !ordner) {
     entwurf = entwurfAnbinden({ ctx, key: "eigen", form: formEl, banner,
       hole: () => ({ name: name.value, art: art.value, jahr: jahr.value, bild: bild.holeBild() }),
       setze: (w) => { name.value = w.name || ""; if ([...art.options].some((o) => o.value === w.art)) art.value = w.art; jahr.value = w.jahr || ""; bild.setzeBild(w.bild || null); },

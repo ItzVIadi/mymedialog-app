@@ -1,6 +1,6 @@
 // Was gehoert zu einem Titel? Anime/Manga: Verbindungen bei AniList (Fortsetzung, Vorgeschichte, Ableger).
-// Filme: die Filmreihe bei TMDB. Staffeln von Serien stecken schon im Titel selbst. Ergebnis {id, name, teile} oder null.
-import { holeJson, sprache, jahrAus } from "./gemeinsam.js";
+// Filme: die Filmreihe bei TMDB. Serien (TMDB, TVmaze): je Staffel ein Teil. Ergebnis {id, name, teile} oder null.
+import { holeJson, sprache, spracheAusEnglisch, jahrAus } from "./gemeinsam.js";
 import { normalisiereGenres } from "../genres.js";
 
 const VERBUNDEN = new Set(["SEQUEL", "PREQUEL", "SIDE_STORY", "SPIN_OFF", "PARENT"]);
@@ -47,8 +47,44 @@ async function vonTmdbFilm(id, key, f) {
   return teile.length < 2 ? null : { id: "tmdb-reihe:" + rid, name: reihe.name, teile };
 }
 
+// Ordner-Kennung einer Serie bzw. eines ihrer Staffel-Teile, sonst null.
+export function serienOrdnerId(t) {
+  const x = String(t.quelleId);
+  if (t.quelle === "tmdb") { const m = /^tv-(\d+)(-s\d+)?$/.exec(x); return m ? "tmdb-serie:tv-" + m[1] : null; }
+  if (t.quelle === "tvmaze") { const m = /^(\d+)(-s\d+)?$/.exec(x); return m ? "tvmaze-serie:" + m[1] : null; }
+  return null;
+}
+
+function staffelTeil(quelle, serienId, serie, s) {
+  return { quelle, quelleId: serienId + "-s" + s.nr, art: "serie", titel: serie.name + " – " + (s.name || "Staffel " + s.nr), titelAlt: [], jahr: jahrAus(s.datum), format: "STAFFEL", folgen: s.folgen || null,
+    offen: !s.datum || s.datum > new Date().toISOString().slice(0, 10), bild: s.bild || serie.bild, genres: serie.genres, sprachen: serie.sprachen };
+}
+
+async function vonTmdbSerie(id, key, f) {
+  const j = await holeJson(f, "https://api.themoviedb.org/3/tv/" + id + "?language=de-DE&api_key=" + encodeURIComponent(key));
+  if (!j || !j.name) return null;
+  const bild = (p) => (p ? "https://image.tmdb.org/t/p/w342" + p : null);
+  const serie = { name: j.name, bild: bild(j.poster_path), genres: normalisiereGenres((j.genres || []).map((g) => g.name)), sprachen: sprache(j.original_language) };
+  const teile = (j.seasons || []).filter((s) => Number.isInteger(s.season_number) && s.season_number > 0)
+    .map((s) => staffelTeil("tmdb", "tv-" + id, serie, { nr: s.season_number, name: s.name, datum: s.air_date, folgen: s.episode_count, bild: bild(s.poster_path) }));
+  return teile.length < 2 ? null : { id: "tmdb-serie:tv-" + id, name: j.name, teile };
+}
+
+async function vonTvmazeSerie(id, f) {
+  const j = await holeJson(f, "https://api.tvmaze.com/shows/" + id + "?embed=seasons");
+  if (!j || !j.name) return null;
+  const bild = (i) => (i && (i.medium || i.original)) || null;
+  const serie = { name: j.name, bild: bild(j.image), genres: normalisiereGenres(j.genres), sprachen: spracheAusEnglisch(j.language) };
+  const teile = ((j._embedded && j._embedded.seasons) || []).filter((s) => Number.isInteger(s.number) && s.number > 0)
+    .map((s) => staffelTeil("tvmaze", id, serie, { nr: s.number, name: s.name, datum: s.premiereDate, folgen: s.episodeOrder, bild: bild(s.image) }));
+  return teile.length < 2 ? null : { id: "tvmaze-serie:" + id, name: j.name, teile };
+}
+
 export async function ladeBundle(t, { fetch: f = globalThis.fetch, tmdbKey = "" } = {}) {
   if (t.quelle === "anilist" && /^\d+$/.test(String(t.quelleId))) return vonAnilist(t, f);
   if (t.quelle === "tmdb" && tmdbKey && /^movie-\d+$/.test(String(t.quelleId))) return vonTmdbFilm(String(t.quelleId).slice(6), tmdbKey, f);
+  const serie = serienOrdnerId(t);
+  if (serie && t.quelle === "tvmaze") return vonTvmazeSerie(serie.split(":")[1], f);
+  if (serie && tmdbKey) return vonTmdbSerie(serie.split(":tv-")[1], tmdbKey, f);
   return null;
 }

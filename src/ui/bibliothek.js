@@ -5,7 +5,7 @@ import { alleGenres, filtereNachGenres } from "../genres.js";
 import { ansichtSteuerung } from "./ansicht.js";
 import { sicherungsLeiste, verlustLeiste } from "./sicherungsleiste.js";
 import { sortiereTitel, formatWertung, SORTIERUNGEN } from "../sortierung.js";
-import { gruppiere, ordnerWertung, sortiereEintraege } from "../gruppen.js";
+import { gruppiere, ordnerWertung, sortiereEintraege, ausOrdner } from "../gruppen.js";
 import { abgleich, uebernehmeGeplant, unterschied, beideGesehen } from "../abgleich.js";
 
 // Ein offenes Schnellmenue zur Zeit; Klick daneben oder Escape schliesst es.
@@ -85,7 +85,7 @@ export function zeigeBibliothek(root, ctx) {
       punkt("Titel löschen", async () => {
         const n = t.sichtungen.length;
         if (!confirm("„" + t.titel + "“" + (n ? " mit " + n + (n === 1 ? " Bewertung" : " Bewertungen") : "") + " löschen?")) return;
-        bib.titelEntfernen(t.id);
+        ausOrdner(bib.zustand, t.id); bib.titelEntfernen(t.id);
         try { await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ }
         zeichne();
       }, "gefahr"));
@@ -110,7 +110,7 @@ export function zeigeBibliothek(root, ctx) {
     const bild = e.erster.bild;
     return h("a", { class: "kachel ordner", href: ziel, "aria-label": "Ordner " + e.name + " öffnen" },
       h("div", { class: "kachel-bild" }, bild ? h("img", { src: bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, e.name.slice(0, 1)), h("span", { class: "ordner-zeichen", title: "Ordner mit mehreren Teilen", "aria-hidden": "true" }, "📁")),
-      h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, e.titel.length + " von " + e.teile + " Teilen"),
+      h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, e.anzahl + " von " + e.teile + " Teilen"),
         w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet")));
   }
 

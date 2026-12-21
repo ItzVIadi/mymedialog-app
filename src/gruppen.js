@@ -1,6 +1,7 @@
 // Ordner fuer zusammengehoerige Titel (Staffeln, Filme, Ableger). Jeder Titel bleibt ein eigener Eintrag mit t.gruppe;
 // zustand.gruppen[id] merkt sich ALLE bekannten Teile, auch die (noch) nicht hinzugefuegten.
 import { newTitel, gesamtWertung, setzeGeplant } from "./model.js";
+import { staffelNr } from "./sources/folgen.js";
 
 export const teilId = (x) => x.quelle + ":" + x.quelleId;
 
@@ -22,6 +23,7 @@ export function gruppiere(liste, gruppen) {
     e.gesamt = ordnerWertung(e.titel);
     // Gezeigt wird der zuerst erschienene Teil; bei gleichem Jahr zaehlt die Reihenfolge im Ordner.
     const platz = gruppen[e.id].teile.map(teilId);
+    e.anzahl = e.titel.filter((t) => platz.includes(teilId(t))).length;
     e.erster = e.titel.slice().sort((a, b) => (a.jahr || 9999) - (b.jahr || 9999) || platz.indexOf(teilId(a)) - platz.indexOf(teilId(b)))[0];
   }
   return aus;
@@ -61,6 +63,81 @@ export function merkeBundle(bib, bundle, auswahl = {}) {
     t.gruppe = bundle.id;
     bib.titelHinzufuegen(t);
   }
+}
+
+// Alle Titel eines Ordners in Erscheinungsreihenfolge; eine alte "ganze Serie" steht vorn.
+export function mitglieder(zustand, gid) {
+  const platz = (((zustand.gruppen || {})[gid] || {}).teile || []).map(teilId);
+  return Object.values(zustand.titel).filter((t) => t.gruppe === gid).sort((a, b) => platz.indexOf(teilId(a)) - platz.indexOf(teilId(b)));
+}
+
+const bewertet = (st) => Object.keys(st.punkte || {}).length > 0 || (st.folgen || []).length > 0;
+export const staffelnMitDaten = (t) => new Set((t.sichtungen || []).flatMap((s) => (s.staffeln || []).filter(bewertet).map((st) => st.nr)));
+
+// Eine frueher als Ganzes gespeicherte Serie auf die Staffel-Titel ihres Ordners verteilen. Werte bleiben gleich;
+// hat die alte Serie einen eigenen Gesamteindruck oder eine Notiz, bleibt sie zusaetzlich im Ordner.
+export function uebernehmeSerie(bib, altId, bundle) {
+  const z = bib.zustand, alt = z.titel[altId];
+  if (!alt) return;
+  for (const s of alt.sichtungen) {
+    s.staffeln = (s.staffeln || []).filter((st) => {
+      if (!bewertet(st)) return false;
+      const teil = bundle.teile.find((x) => staffelNr(x) === st.nr);
+      if (!teil) return true;
+      const id = teilId(teil);
+      if (!Object.hasOwn(z.titel, id)) bib.titelHinzufuegen(newTitel(teil));
+      const ziel = z.titel[id];
+      ziel.gruppe = bundle.id; setzeGeplant(ziel, false);
+      const kopie = id + ":" + s.id;
+      if (!ziel.sichtungen.some((x) => x.id === kopie)) ziel.sichtungen.push({ id: kopie, name: s.name, ton: s.ton, untertitel: s.untertitel, notiz: "", datum: s.datum, punkte: { ...st.punkte },
+        ...(st.folgen.length ? { staffeln: [{ id: st.id, nr: st.nr, name: st.name, punkte: {}, folgen: st.folgen }] } : {}) });
+      return false;
+    });
+    if (!s.staffeln.length) delete s.staffeln;
+  }
+  alt.sichtungen = alt.sichtungen.filter((s) => Object.keys(s.punkte).length || s.notiz || s.staffeln);
+  if (alt.sichtungen.length) alt.gruppe = bundle.id;
+  else bib.titelEntfernen(altId);
+}
+
+// Wie werden Folgen bewertet? null: Staffeln und Folgen wie bisher. {keine}: Film. {nr, anzahl}: der Titel ist selbst
+// eine Staffel, also nur ihre Folgen. Schon eingetragene Daten mehrerer Staffeln bleiben in der alten Ansicht sichtbar.
+export function folgenArt(zustand, t, staffeln = []) {
+  if (staffeln.length > 1 || staffeln.some((s) => Object.keys(s.punkte || {}).length)) return null;
+  const g = t.gruppe && (zustand.gruppen || {})[t.gruppe];
+  const teil = g && g.teile.find((x) => teilId(x) === teilId(t));
+  if (teil && teil.format === "MOVIE" && !staffeln.length) return { keine: true };
+  const nr = staffelNr(t) ?? ((teil && (!teil.vonHand || t.quelle === "eigen")) || (t.quelle === "anilist" && t.art === "anime") ? 1 : null);
+  return nr === null ? null : { nr: staffeln.length ? staffeln[0].nr : nr, anzahl: (teil && teil.folgen) || 0 };
+}
+
+// Einen Titel von Hand in einen Ordner legen (vorhandenen waehlen: gid, neuen anlegen: name). Gibt die Ordner-Kennung zurueck.
+export function inOrdner(zustand, id, { gid, name } = {}) {
+  const t = zustand.titel[id];
+  zustand.gruppen = zustand.gruppen || {};
+  if (!gid) {
+    if (!String(name || "").trim()) throw new Error("Bitte einen Namen für den Ordner eingeben.");
+    gid = "eigen-ordner:" + Math.random().toString(36).slice(2, 12);
+    zustand.gruppen[gid] = { name: String(name).trim().slice(0, 200), teile: [] };
+  }
+  if (t.gruppe && t.gruppe !== gid) ausOrdner(zustand, id);
+  const g = zustand.gruppen[gid];
+  if (!g.teile.some((x) => teilId(x) === id)) g.teile.push({ quelle: t.quelle, quelleId: t.quelleId, titel: t.titel, art: t.art, titelAlt: t.titelAlt || [], jahr: typeof t.jahr === "number" ? t.jahr : null, format: "", folgen: null, bild: null, genres: t.genres || [], sprachen: t.sprachen || [], vonHand: true });
+  // Reine Hand-Ordner bleiben nach Namen geordnet ("Teil 2" vor "Teil 10"), egal in welcher Reihenfolge man hineinlegt.
+  if (g.teile.every((x) => x.vonHand)) g.teile.sort((a, b) => a.titel.localeCompare(b.titel, "de", { numeric: true }));
+  t.gruppe = gid;
+  return gid;
+}
+
+// Titel aus seinem Ordner nehmen. Von Hand dazugelegte verschwinden auch aus der Teileliste; ein leerer Ordner wird geloescht.
+export function ausOrdner(zustand, id) {
+  const t = zustand.titel[id];
+  const g = t && t.gruppe && (zustand.gruppen || {})[t.gruppe];
+  if (g) {
+    g.teile = g.teile.filter((x) => !(x.vonHand && teilId(x) === id));
+    if (!g.teile.length) delete zustand.gruppen[t.gruppe];
+  }
+  if (t) delete t.gruppe;
 }
 
 export function loeseOrdner(zustand, gid) {

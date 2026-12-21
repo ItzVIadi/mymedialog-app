@@ -3,6 +3,7 @@ import { setPunkt, staffelFinden, folgeFinden, staffelEntfernen, staffelWert, du
 import { sortiert, nutzen, grundstock, gehoertZu } from "../categories.js";
 import { formatWertung } from "../sortierung.js";
 import { ladeFolgen, kannFolgenLaden } from "../sources/folgen.js";
+import { folgenArt } from "../gruppen.js";
 
 const offen = new Set(); // geoeffnete Bloecke ueber Neuzeichnen hinweg: "sichtungId", "sichtungId:s1", "sichtungId:s1:f2", "sichtungId:s1:b"
 export const oeffneBlock = (schluessel) => offen.add(schluessel);
@@ -41,12 +42,43 @@ function zahlFeld(label, ph) { return h("input", { type: "number", min: 0, max: 
 export function staffelBlock(ctx, t, s, opts = {}) {
   const { bib } = ctx;
   const schluessel = s.id;
+  const art = folgenArt(bib.zustand, t, s.staffeln || []);
+  if (art && art.keine) return null;
   const katalog = (ctx.folgenKatalog || {})[t.id] || [];
   const fehler = h("p", { class: "hinweis fehler", role: "alert" });
   const zeige = opts.neuZeichnen || (() => ctx.neu());
   const speichereUndZeige = opts.neuZeichnen ? async () => zeige() : async () => { fehler.textContent = ""; try { await ctx.speichern(); zeige(); } catch (e) { fehler.textContent = e.message; } };
   const nummern = new Set([...(s.staffeln || []).map((x) => x.nr), ...katalog.map((x) => x.nr)]);
-  const zeilen = [...nummern].sort((a, b) => a - b).map((nr) => staffelZeile(nr));
+  const zeilen = art ? [] : [...nummern].sort((a, b) => a - b).map((nr) => staffelZeile(nr));
+
+  // Die Folgen einer Staffel: Liste plus "Folge von Hand". Die Regler entstehen erst beim Aufklappen (lange Serien haben hunderte Folgen).
+  function folgenTeil(nr) {
+    const k = katalog.find((x) => x.nr === nr);
+    const st = staffelFinden(s, nr, false);
+    const sid = schluessel + ":s" + nr;
+    const geplant = art && !k ? Array.from({ length: art.anzahl }, (_, i) => i + 1) : [];
+    const nrFolgen = new Set([...(st ? st.folgen.map((f) => f.nr) : []), ...(k ? k.folgen.map((f) => f.nr) : []), ...geplant]);
+    const folgenZeilen = [...nrFolgen].sort((a, b) => a - b).map((fnr) => {
+      const kf = k && k.folgen.find((f) => f.nr === fnr);
+      const sf = st && st.folgen.find((f) => f.nr === fnr);
+      const fid = sid + ":f" + fnr;
+      const fw = sf ? durchschnitt({ punkte: sf.punkte }) : null;
+      const fname = (sf && sf.name) || (kf && kf.name) || "";
+      const inhalt = h("div");
+      const baue = () => { if (!inhalt.firstChild) inhalt.append(punkteEditor(ctx, t, (anlegen) => { if (!anlegen) return sf || null; return folgeFinden(staffelFinden(s, nr, true, k ? k.name : "Staffel " + nr), fnr, true, fname); }, speichereUndZeige)); };
+      if (offen.has(fid)) baue();
+      return h("details", { class: "folge", open: offen.has(fid), ontoggle: (e) => { if (e.target.open) { offen.add(fid); baue(); } else offen.delete(fid); } },
+        h("summary", null, h("span", null, "Folge " + fnr + (fname ? " · " + fname : "")), h("span", { class: "wertung" }, stern(fw))),
+        h("p", { class: "hinweis" }, sf && Object.keys(sf.punkte).length ? "Mittelwert aus " + Object.keys(sf.punkte).length + (Object.keys(sf.punkte).length === 1 ? " Kategorie" : " Kategorien") : "Noch nichts bewertet."),
+        inhalt);
+    });
+    const nrNeu = zahlFeld("Nummer der Folge", "Folge Nr."); const nameNeu = h("input", { type: "text", maxlength: 200, placeholder: "Titel (freiwillig)", "aria-label": "Titel der Folge" });
+    const folgeNeu = h("div", { class: "zeile folge-neu" }, nrNeu, nameNeu, h("button", { type: "button", class: "sekundaer", onclick: async () => {
+      const n = Number(nrNeu.value); if (!Number.isInteger(n) || n < 0) { fehler.textContent = "Bitte eine ganze Folgennummer eingeben."; return; }
+      folgeFinden(staffelFinden(s, nr, true, k ? k.name : "Staffel " + nr), n, true, nameNeu.value.trim()); offen.add(sid); offen.add(schluessel); await speichereUndZeige();
+    } }, "+ Folge hinzufügen"));
+    return { anzahl: nrFolgen.size, kinder: [folgenZeilen.length ? h("div", null, folgenZeilen) : h("p", { class: "hinweis" }, kannFolgenLaden(t, ctx.tmdbKey) ? "Noch keine Folgen. Lade sie oben oder füge sie von Hand hinzu." : "Noch keine Folgen. Füge sie von Hand hinzu."), folgeNeu] };
+  }
 
   function staffelZeile(nr) {
     const k = katalog.find((x) => x.nr === nr);
@@ -55,30 +87,14 @@ export function staffelBlock(ctx, t, s, opts = {}) {
     const wert = st ? staffelWert(st) : null;
     const titel = "Staffel " + nr + ((st && st.name && st.name !== "Staffel " + nr) || (k && k.name !== "Staffel " + nr) ? " · " + ((st && st.name) || k.name) : "");
     const holeStaffel = (anlegen) => anlegen ? staffelFinden(s, nr, true, k ? k.name : "Staffel " + nr) : staffelFinden(s, nr, false);
-    const nrFolgen = new Set([...(st ? st.folgen.map((f) => f.nr) : []), ...(k ? k.folgen.map((f) => f.nr) : [])]);
-    const folgenZeilen = [...nrFolgen].sort((a, b) => a - b).map((fnr) => {
-      const kf = k && k.folgen.find((f) => f.nr === fnr);
-      const sf = st && st.folgen.find((f) => f.nr === fnr);
-      const fid = sid + ":f" + fnr;
-      const fw = sf ? durchschnitt({ punkte: sf.punkte }) : null;
-      const fname = (sf && sf.name) || (kf && kf.name) || "";
-      return h("details", { class: "folge", open: offen.has(fid), ontoggle: (e) => { e.target.open ? offen.add(fid) : offen.delete(fid); } },
-        h("summary", null, h("span", null, "Folge " + fnr + (fname ? " · " + fname : "")), h("span", { class: "wertung" }, stern(fw))),
-        h("p", { class: "hinweis" }, sf && Object.keys(sf.punkte).length ? "Mittelwert aus " + Object.keys(sf.punkte).length + (Object.keys(sf.punkte).length === 1 ? " Kategorie" : " Kategorien") : "Noch nichts bewertet."),
-        punkteEditor(ctx, t, (anlegen) => { if (!anlegen) return sf || null; return folgeFinden(staffelFinden(s, nr, true, k ? k.name : "Staffel " + nr), fnr, true, fname); }, speichereUndZeige));
-    });
-    const nrNeu = zahlFeld("Nummer der Folge", "Folge Nr."); const nameNeu = h("input", { type: "text", maxlength: 200, placeholder: "Titel (freiwillig)", "aria-label": "Titel der Folge" });
-    const folgeNeu = h("div", { class: "zeile folge-neu" }, nrNeu, nameNeu, h("button", { type: "button", class: "sekundaer", onclick: async () => {
-      const n = Number(nrNeu.value); if (!Number.isInteger(n) || n < 0) { fehler.textContent = "Bitte eine ganze Folgennummer eingeben."; return; }
-      folgeFinden(staffelFinden(s, nr, true, k ? k.name : "Staffel " + nr), n, true, nameNeu.value.trim()); offen.add(sid); await speichereUndZeige();
-    } }, "+ Folge hinzufügen"));
+    const folgen = folgenTeil(nr);
     return h("details", { class: "staffel", open: offen.has(sid), ontoggle: (e) => { if (e.target.dataset.sid === sid) e.target.open ? offen.add(sid) : offen.delete(sid); }, "data-sid": sid },
       h("summary", null, h("span", null, titel), h("span", { class: "wertung" }, stern(wert))),
       h("p", { class: "staffel-summe" },
         "Eigene Bewertung: ", h("strong", null, stern(st ? punkteMittel(st.punkte) : null)), " · Mittel der Folgen: ", h("strong", null, stern(st ? folgenMittel(st) : null)) , st && folgenMittel(st) !== null ? " (" + st.folgen.filter((f) => durchschnitt({ punkte: f.punkte }) !== null).length + " bewertet)" : "", " · Staffelwert: ", h("strong", null, stern(wert))),
       h("h4", null, "Ganze Staffel bewerten ", info("Die Bewertung der Staffel und das Mittel ihrer Folgen zählen für die Staffel gleich viel. Jede Staffel zählt dann gleich viel für die Serie, egal wie viele Folgen sie hat.")),
       punkteEditor(ctx, t, (anlegen) => (anlegen ? staffelFinden(s, nr, true, k ? k.name : "Staffel " + nr) : st), speichereUndZeige),
-      h("h4", null, "Folgen (" + nrFolgen.size + ")"), folgenZeilen.length ? folgenZeilen : h("p", { class: "hinweis" }, "Noch keine Folgen. Lade sie oben oder füge sie von Hand hinzu."), folgeNeu,
+      h("h4", null, "Folgen (" + folgen.anzahl + ")"), folgen.kinder,
       st ? h("p", null, h("button", { type: "button", class: "link gefahr", onclick: async () => { if (confirm("Staffel " + nr + " mit allen Folgenbewertungen aus dieser Bewertung löschen?")) { staffelEntfernen(s, st); await speichereUndZeige(); } } }, "Staffel löschen")) : null);
   }
 
@@ -87,8 +103,16 @@ export function staffelBlock(ctx, t, s, opts = {}) {
       e.target.disabled = true; fehler.textContent = "Lade Staffeln und Folgen …";
       try { const r = await ladeFolgen(t, { tmdbKey: ctx.tmdbKey }); (ctx.folgenKatalog = ctx.folgenKatalog || {})[t.id] = r || []; offen.add(schluessel); zeige(); }
       catch (err) { fehler.textContent = "Konnte die Folgen nicht laden (" + err.message + "). Du kannst sie von Hand hinzufügen."; e.target.disabled = false; }
-    } }, katalog.length ? "Neu laden" : "Staffeln und Folgen laden")
+    } }, katalog.length ? "Neu laden" : art ? "Folgentitel laden" : "Staffeln und Folgen laden")
     : null;
+  if (art) {
+    const folgen = folgenTeil(art.nr);
+    const st = staffelFinden(s, art.nr, false);
+    const zahl = st ? st.folgen.filter((f) => durchschnitt({ punkte: f.punkte }) !== null).length : 0;
+    return h("details", { class: "staffeln-block", open: offen.has(schluessel), ontoggle: (e) => { if (e.target.classList.contains("staffeln-block")) e.target.open ? offen.add(schluessel) : offen.delete(schluessel); } },
+      h("summary", null, "Folgen" + (zahl ? " (" + zahl + " bewertet, " + stern(folgenMittel(st)) + ")" : ""), " ", info("Hier kannst du einzelne Folgen bewerten. Der Durchschnitt der bewerteten Folgen und dein Gesamteindruck oben zählen gleich viel.")),
+      laden ? h("div", { class: "zeile" }, laden) : null, fehler, folgen.kinder);
+  }
   const nrStaffel = zahlFeld("Nummer der Staffel", "Staffel Nr.");
   const staffelNeu = h("div", { class: "zeile" }, nrStaffel, h("button", { type: "button", class: "sekundaer", onclick: async () => {
     const n = Number(nrStaffel.value); if (!Number.isInteger(n) || n < 0) { fehler.textContent = "Bitte eine ganze Staffelnummer eingeben."; return; }

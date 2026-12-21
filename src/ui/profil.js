@@ -8,7 +8,8 @@ import { entwurfAnbinden } from "./entwurf-ui.js";
 import { diktatMoeglich, startDiktat, textEinfuegen } from "./sprache.js";
 import { findeEntwurf } from "../entwurf.js";
 import { staffelBlock, oeffneBlock } from "./staffeln.js";
-import { reiheHinweis } from "./reihe.js";
+import { folgenArt, ausOrdner } from "../gruppen.js";
+import { reiheHinweis, ordnerWahl } from "./reihe.js";
 import { normalisiereGenres, alleGenres, eigenesGenreHinzufuegen, eigenesGenreEntfernen } from "../genres.js";
 
 const kategorieName = (bib, id, extra) => { const c = bib.zustand.kategorien.find((k) => k.id === id); return c ? c.name : ((extra || []).find((g) => g.id === id) || {}).name || id; };
@@ -52,7 +53,7 @@ function sichtungsFormular(ctx, t, alt, fertig) {
   const arbeit = { id: "form:" + t.id + ":" + (alt ? alt.id : "neu"), staffeln: altStaffeln() };
   const staffelPlatz = h("div", { class: "form-staffeln" });
   let geaendert = () => {};
-  const zeichneStaffeln = () => { if (serie) staffelPlatz.replaceChildren(staffelBlock(ctx, t, arbeit, { neuZeichnen: () => { zeichneStaffeln(); geaendert(); } })); };
+  const zeichneStaffeln = () => { if (serie) staffelPlatz.replaceChildren(...[staffelBlock(ctx, t, arbeit, { neuZeichnen: () => { zeichneStaffeln(); geaendert(); } })].filter(Boolean)); };
   oeffneBlock(arbeit.id);
   zeichneStaffeln();
 
@@ -137,6 +138,7 @@ function sichtungsFormular(ctx, t, alt, fertig) {
 export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   const { bib } = ctx;
   const t = Object.hasOwn(bib.zustand.titel, id) ? bib.zustand.titel[id] : undefined;
+  if (!t && history.length > 1) { history.back(); return; }
   if (!t) { root.append(h("p", { class: "leer" }, "Titel nicht gefunden."), h("a", { class: "knopf-link", href: "#/" }, "Zur Bibliothek")); return; }
   const platz = h("div", { class: "sichtung-platz" });
   // Bearbeitungszustand bleibt beim Neuzeichnen erhalten (gilt nur fuer diesen Titel)
@@ -165,7 +167,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
       if (st.was === s.id) { liste.append(sichtungsFormular(ctx, t, s, () => { st.was = null; ctx.neu(); })); continue; }
       const d = durchschnitt(s);
       liste.append(h("article", { class: "sichtung" },
-        h("header", null, h("strong", null, [s.name || null, s.ton || "Sprache offen", s.untertitel ? "Untertitel: " + s.untertitel : null].filter(Boolean).join(" · ")), h("span", { class: "wertung", title: "Mittelwert aus " + Object.keys(s.punkte).length + " Kategorien" + ((s.staffeln || []).length ? " und " + s.staffeln.length + (s.staffeln.length === 1 ? " Staffel" : " Staffeln") : "") }, d !== null ? "★ " + formatWertung(d) + (Object.keys(s.punkte).length ? " (" + Object.keys(s.punkte).length + ")" : "") : "unbewertet"), h("span", { class: "alt" }, s.datum)),
+        h("header", null, h("strong", null, [s.name || null, s.ton || "Sprache offen", s.untertitel ? "Untertitel: " + s.untertitel : null].filter(Boolean).join(" · ")), h("span", { class: "wertung", title: "Mittelwert aus " + Object.keys(s.punkte).length + " Kategorien" + ((s.staffeln || []).length ? (folgenArt(bib.zustand, t, s.staffeln) ? " und deinen Folgen" : " und " + s.staffeln.length + (s.staffeln.length === 1 ? " Staffel" : " Staffeln")) : "") }, d !== null ? "★ " + formatWertung(d) + (Object.keys(s.punkte).length ? " (" + Object.keys(s.punkte).length + ")" : "") : "unbewertet"), h("span", { class: "alt" }, s.datum)),
         Object.keys(s.punkte).length ? h("ul", { class: "punkte-liste" }, Object.entries(s.punkte).map(([k, w]) => h("li", null, kategorieName(bib, k) + ": " + w + "/10"))) : null,
         s.notiz ? h("p", { class: "notiz" }, s.notiz) : null,
         t.art === "serie" || t.art === "anime" ? staffelBlock(ctx, t, s) : null,
@@ -194,15 +196,15 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
     st.genreOffen ? h("div", { class: "plus-form" }, genreFeld, h("button", { class: "sekundaer", onclick: () => genreAendern((x) => eigenesGenreHinzufuegen(x, genreFeld.value)) }, "Hinzufügen")) : null, genreFehler);
   if (st.genreOffen) setTimeout(() => genreFeld.focus(), 0);
   genreFeld.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); genreAendern((x) => eigenesGenreHinzufuegen(x, genreFeld.value)); } });
-  const bildDetails = h("details", { open: !!st.bildOffen, ontoggle: (e) => { st.bildOffen = e.target.open; } }, h("summary", null, "Bild ändern"), bildWahl({ start: t.bild, beiAenderung: (b) => { if (b !== t.bild) bildAendern(b).then(() => ctx.neu()); } }));
+  const bildDetails = h("details", { class: "bild-aendern", open: !!st.bildOffen, ontoggle: (e) => { st.bildOffen = e.target.open; } }, h("summary", null, "Bild ändern"), bildWahl({ start: t.bild, beiAenderung: (b) => { if (b !== t.bild) bildAendern(b).then(() => ctx.neu()); } }));
   // Zustand der Bearbeitung ueber Neuzeichnen hinweg merken
   if (!st.was) findeEntwurf(ctx.adapter, "sichtung:" + t.id + ":").then((e) => { if (!e || st.was) return; const sid = e.key.split(":").pop(); if (sid === "neu" || t.sichtungen.some((s) => s.id === sid)) { st.was = sid; ctx.neu(); } }).catch(() => {});
   root.append(...[
-    h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"),
+    t.gruppe && (bib.zustand.gruppen || {})[t.gruppe] ? h("a", { href: "#/ordner/" + encodeURIComponent(t.gruppe), class: "zurueck" }, "← " + bib.zustand.gruppen[t.gruppe].name) : h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"),
     vorhanden ? h("p", { class: "hinweis" }, "Dieser Titel ist schon in deiner Bibliothek.") : null,
-    kopf, reiheHinweis(ctx, t), geplantBox, genreBlock, h("h3", null, "Bewertungen"),
+    kopf, reiheHinweis(ctx, t), ordnerWahl(ctx, t), geplantBox, genreBlock, h("h3", null, "Bewertungen"),
     t.sichtungen.length || st.was ? null : h("p", { class: "leer" }, "Noch keine Bewertung. Bewerte, was du gesehen hast."),
     zeichneSichtungen(), platz, bildDetails,
-    h("p", null, h("button", { class: "link gefahr", onclick: async () => { if (confirm("„" + t.titel + "“ mit allen Bewertungen löschen?")) { bib.titelEntfernen(t.id); await ctx.speichern(); ctx.gehe("#/"); } } }, "Titel löschen")),
+    h("p", null, h("button", { class: "link gefahr", onclick: async () => { if (confirm("„" + t.titel + "“ mit allen Bewertungen löschen?")) { ausOrdner(bib.zustand, t.id); bib.titelEntfernen(t.id); await ctx.speichern(); ctx.gehe("#/"); } } }, "Titel löschen")),
   ].filter(Boolean));
 }

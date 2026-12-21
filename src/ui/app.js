@@ -35,7 +35,7 @@ async function start() {
   const alarm = h("div", { class: "alarm", role: "alert", hidden: true });
   document.body.insertBefore(alarm, document.getElementById("app"));
   if (bib.warnung) { alarm.hidden = false; alarm.textContent = bib.warnung; }
-  const ctx = { bib, adapter, tmdbKey, rawgKey, beimSchliessen: new Set(), speichern: async () => { try { await bib.speichern(); alarm.hidden = true; } catch (e) { alarm.hidden = false; alarm.textContent = "Speichern ist fehlgeschlagen (" + e.message + "). Bitte jetzt „Jetzt sichern“ nutzen, damit nichts verloren geht."; throw e; } }, gehe: (hash) => { location.hash = hash; }, neu: () => route() };
+  const ctx = { bib, adapter, tmdbKey, rawgKey, beimSchliessen: new Set(), speichern: async () => { try { await bib.speichern(); alarm.hidden = true; } catch (e) { alarm.hidden = false; alarm.textContent = "Speichern ist fehlgeschlagen (" + e.message + "). Bitte jetzt „Jetzt sichern“ nutzen, damit nichts verloren geht."; throw e; } }, gehe: (hash) => { location.hash = hash; }, ersetze: (hash) => location.replace(hash), neu: () => route() };
 
   let statusText = "";
   bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
@@ -109,6 +109,7 @@ async function start() {
   function route() {
     for (const f of ctx.beimSchliessen) { try { f(); } catch (_) {} } // offene Entwuerfe vor dem Wechsel sichern
     ctx.beimSchliessen.clear();
+    setzeLeiste(false);
     navigation();
     leeren(root);
     if (!bib.zustand.name) return zeigeNamensfrage();
@@ -121,7 +122,7 @@ async function start() {
     else if (teile[0] === "reihe") zeigeReihe(root, ctx);
     else if (teile[0] === "ordner" && teile[1]) zeigeOrdner(root, ctx, sichererName(teile[1]));
     else if (teile[0] === "entdecken") zeigeEntdecken(root, ctx);
-    else if (teile[0] === "eigen") zeigeEigenenTitel(root, ctx, new URLSearchParams(abfrage || "").get("name") || "");
+    else if (teile[0] === "eigen") zeigeEigenenTitel(root, ctx, new URLSearchParams(abfrage || "").get("name") || "", new URLSearchParams(abfrage || "").get("ordner"));
     else if (teile[0] === "kategorien") zeigeKategorien(root, ctx);
     else if (teile[0] === "sicherung") zeigeSicherung(root, ctx);
     else if (teile[0] === "teilen") zeigeTeilen(root, ctx);

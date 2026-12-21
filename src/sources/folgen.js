@@ -2,9 +2,15 @@ import { holeJson } from "./gemeinsam.js";
 
 // Staffeln und Folgentitel zu einer Serie laden (nur Serien von TVmaze und TMDB). Ergebnis: [{ nr, name, folgen: [{ nr, name }] }].
 export function kannFolgenLaden(t, tmdbKey) {
-  if (t.quelle === "tvmaze") return /^\d+$/.test(String(t.quelleId));
-  if (t.quelle === "tmdb") return !!tmdbKey && /^tv-\d+$/.test(String(t.quelleId));
+  if (t.quelle === "tvmaze") return /^\d+(-s\d+)?$/.test(String(t.quelleId));
+  if (t.quelle === "tmdb") return !!tmdbKey && /^tv-\d+(-s\d+)?$/.test(String(t.quelleId));
   return false;
+}
+
+// Ist der Titel selbst eine einzelne Staffel (Teil eines Serien-Ordners)? Dann deren Nummer.
+export function staffelNr(t) {
+  const m = (t.quelle === "tmdb" || t.quelle === "tvmaze") && /-s(\d+)$/.exec(String(t.quelleId));
+  return m ? Number(m[1]) : null;
 }
 
 const KOPF = (nr) => ({ nr, name: "Staffel " + nr, folgen: [] });
@@ -41,5 +47,7 @@ async function vonTmdb(id, key, f) {
 
 export async function ladeFolgen(t, { fetch: f = fetch, tmdbKey } = {}) {
   if (!kannFolgenLaden(t, tmdbKey)) return null;
-  return t.quelle === "tvmaze" ? vonTvmaze(t.quelleId, f) : vonTmdb(String(t.quelleId).slice(3), tmdbKey, f);
+  const nr = staffelNr(t), id = String(t.quelleId).replace(/-s\d+$/, "");
+  const alle = await (t.quelle === "tvmaze" ? vonTvmaze(id, f) : vonTmdb(id.slice(3), tmdbKey, f));
+  return nr === null ? alle : alle.filter((s) => s.nr === nr);
 }
