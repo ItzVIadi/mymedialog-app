@@ -1,7 +1,7 @@
 import { h, leeren, info } from "./dom.js";
 import { artName } from "../arten.js";
 import { sucheAlle } from "../sources/suche.js";
-import { trefferZeile } from "./treffer.js";
+import { trefferZeile, stelleScrollHer } from "./treffer.js";
 
 export function zeigeHinzufuegen(root, ctx) {
   const { bib, tmdbKey, rawgKey, speichern, gehe } = ctx;
@@ -11,7 +11,7 @@ export function zeigeHinzufuegen(root, ctx) {
   let uhr = null;
   const liste = h("div", { class: "treffer" });
   const hinweis = h("p", { class: "hinweis", "aria-live": "polite" });
-  const feld = h("input", { type: "search", placeholder: "Name eingeben, z. B. Attack on Titan", "aria-label": "Titel suchen", autofocus: true, oninput: () => { clearTimeout(uhr); uhr = setTimeout(suche, 300); } });
+  const feld = h("input", { type: "search", placeholder: "Name eingeben, z. B. Attack on Titan", "aria-label": "Titel suchen", autofocus: !S.letzte, oninput: () => { clearTimeout(uhr); uhr = setTimeout(suche, 450); } });
 
   const eigenLink = (text = "Nichts dabei? Dann leg den Titel selbst an, zum Beispiel ein Buch oder Spiel, mit eigenem Bild.") => h("div", { class: "aktion-zeile" },
     h("a", { class: "knopf-link haupt-knopf", href: "#/eigen?name=" + encodeURIComponent(feld.value.trim()) }, "Eigenen Titel anlegen"), h("span", { class: "hinweis" }, text));
@@ -42,6 +42,7 @@ export function zeigeHinzufuegen(root, ctx) {
       const chip = (wert, name) => h("button", { type: "button", class: "chip" + (S.filterArt === wert ? " aktiv" : ""), onclick: () => { S.filterArt = wert; S.zeige = 20; zeigeTreffer(); } }, name);
       liste.append(h("div", { class: "chips" }, chip("alle", "Alle (" + r.treffer.length + ")"), ...arten.map((a) => chip(a, artName(bib.zustand.arten, a) + " (" + zahl[a] + ")"))));
     }
+    if (r.korrektur) liste.append(h("p", { class: "hinweis" }, "Auch gesucht nach „" + r.korrektur + "“."));
     liste.append(eigenLink());
     const passend = r.treffer.filter((x) => S.filterArt === "alle" || x.art === S.filterArt);
     for (const t of passend.slice(0, S.zeige || 20)) liste.append(trefferZeile(ctx, t));
@@ -52,5 +53,6 @@ export function zeigeHinzufuegen(root, ctx) {
   root.append(h("h2", null, "Hinzufügen"), feld, h("p", null, h("a", { class: "knopf-link", href: "#/entdecken" }, "Entdecken: beliebte und beste Titel")), hinweis, liste, h("div", { class: "aktion-zeile" }, h("a", { class: "knopf-link haupt-knopf", href: "#/eigen" }, "Eigenen Titel anlegen"), h("span", { class: "hinweis" }, "Für alles, was die Suche nicht kennt: Buch, Spiel, Film … mit eigenem Bild.")));
   if (rawgKey) root.append(h("p", { class: "hinweis" }, "Spieledaten von ", h("a", { href: "https://rawg.io", target: "_blank", rel: "noopener noreferrer" }, "RAWG")));
   if (S.letzte) { feld.value = S.text; zeigeTreffer(); }
-  setTimeout(() => feld.focus(), 0);
+  // Nach der Rueckkehr nicht fokussieren: am Handy ginge sonst jedes Mal die Tastatur auf
+  if (!stelleScrollHer(ctx) && !S.letzte) setTimeout(() => feld.focus(), 0);
 }

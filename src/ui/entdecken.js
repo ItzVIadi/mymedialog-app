@@ -1,7 +1,7 @@
 import { h, leeren } from "./dom.js";
 import { artName } from "../arten.js";
 import { entdecke, ENTDECKBAR } from "../sources/entdecken.js";
-import { trefferZeile } from "./treffer.js";
+import { trefferZeile, stelleScrollHer } from "./treffer.js";
 
 export function zeigeEntdecken(root, ctx) {
   // Stand bleibt erhalten, damit man aus der Vorschau an dieselbe Stelle zurueckkommt
@@ -33,5 +33,6 @@ export function zeigeEntdecken(root, ctx) {
   }
   root.append(h("a", { href: "#/neu", class: "zurueck" }, "← Zurück zur Suche"), h("h2", null, "Entdecken"), arten, ordnungen, hinweis, liste, weiter);
   zeichne();
+  stelleScrollHer(ctx);
   if (!S.treffer.length) lade();
 }

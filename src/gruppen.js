@@ -18,8 +18,28 @@ export function gruppiere(liste, gruppen) {
     if (!ordner.has(t.gruppe)) { const e = { typ: "ordner", id: t.gruppe, name: g.name, titel: [], teile: g.teile.length }; ordner.set(t.gruppe, e); aus.push(e); }
     ordner.get(t.gruppe).titel.push(t);
   }
-  for (const e of ordner.values()) e.gesamt = ordnerWertung(e.titel);
+  for (const e of ordner.values()) {
+    e.gesamt = ordnerWertung(e.titel);
+    // Gezeigt wird der zuerst erschienene Teil; bei gleichem Jahr zaehlt die Reihenfolge im Ordner.
+    const platz = gruppen[e.id].teile.map(teilId);
+    e.erster = e.titel.slice().sort((a, b) => (a.jahr || 9999) - (b.jahr || 9999) || platz.indexOf(teilId(a)) - platz.indexOf(teilId(b)))[0];
+  }
   return aus;
+}
+
+// Ordner nach der eigenen Wertung bzw. dem eigenen Namen einsortieren, nicht nach dem besten Teil. "neu" bleibt wie die Liste kam.
+export function sortiereEintraege(eintraege, modus) {
+  const name = (e) => (e.typ === "ordner" ? e.name : e.t.titel);
+  const wert = (e) => (e.typ === "ordner" ? e.gesamt : gesamtWertung(e.t));
+  const nachName = (a, b) => name(a).localeCompare(name(b), "de");
+  if (modus === "az") return eintraege.slice().sort(nachName);
+  if (modus !== "wertung-ab" && modus !== "wertung-auf") return eintraege;
+  const f = modus === "wertung-ab" ? -1 : 1;
+  return eintraege.slice().sort((a, b) => {
+    const x = wert(a), y = wert(b);
+    if (x === null || y === null) return x === y ? nachName(a, b) : x === null ? 1 : -1;
+    return (x - y) * f || nachName(a, b);
+  });
 }
 
 export function gruppeVon(zustand, id) {

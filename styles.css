@@ -291,7 +291,9 @@ p:has(>button.link){display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 p.hinweis:empty{margin:0}
 
 /* Ordner und Reihen */
-.kachel.ordner{text-decoration:none;box-shadow:4px 4px 0 -1px var(--card),4px 4px 0 0 var(--rand),8px 8px 0 -1px var(--card),8px 8px 0 0 var(--rand);margin:0 8px 8px 0}
+.kachel.ordner{text-decoration:none}
+.kachel.ordner .kachel-bild{position:relative;container-type:inline-size}
+.ordner-zeichen{position:absolute;top:5px;right:5px;width:clamp(20px,24cqw,34px);aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:9px;background:rgba(10,14,22,.82);border:1px solid var(--rand);font-size:clamp(11px,13cqw,18px);pointer-events:none}
 .kachel.ordner .kachel-text{cursor:pointer}
 .reihe-hinweis{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;margin:12px 0;border:1px solid var(--akzent,#6ea8fe);border-radius:12px}
 .reihe-hinweis[hidden]{display:none}
@@ -307,3 +309,5 @@ ul.teile{list-style:none;padding:0;margin:14px 0;display:flex;flex-direction:col
 .teil-text select{max-width:100%;align-self:flex-start}
 
 .ordner-speichern{position:sticky;bottom:12px;width:100%;box-shadow:0 4px 18px rgba(0,0,0,.45);z-index:2}
+.formular label.haken{flex-direction:row;align-items:center;gap:10px}
+.formular label.haken input{width:20px;height:20px;flex:none;margin:0}

@@ -36,7 +36,7 @@ function pruefeGruppe(g) {
   if (!g || typeof g !== "object" || !istText(g.name) || !g.name.trim() || g.name.length > 500 || !Array.isArray(g.teile) || g.teile.length > 200) throw KAPUTT();
   return { name: g.name, teile: g.teile.map((x) => {
     if (!x || !istText(x.quelle) || !istText(x.quelleId) || !istText(x.titel) || !istText(x.art) || !/^[a-z0-9-]{1,30}$/.test(x.art)) throw KAPUTT();
-    return { quelle: x.quelle, quelleId: x.quelleId, titel: x.titel, art: x.art, titelAlt: textListe(x.titelAlt || []), jahr: typeof x.jahr === "number" ? x.jahr : null, format: istText(x.format) ? x.format : "", folgen: typeof x.folgen === "number" ? x.folgen : null, bild: bildOk(x.bild), genres: textListe(x.genres || []), sprachen: textListe(x.sprachen || []) };
+    return { quelle: x.quelle, quelleId: x.quelleId, titel: x.titel, art: x.art, titelAlt: textListe(x.titelAlt || []), jahr: typeof x.jahr === "number" ? x.jahr : null, format: istText(x.format) ? x.format : "", folgen: typeof x.folgen === "number" ? x.folgen : null, bild: bildOk(x.bild), genres: textListe(x.genres || []), sprachen: textListe(x.sprachen || []), ...(x.offen === true ? { offen: true } : {}) };
   }) };
 }
 

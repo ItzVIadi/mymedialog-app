@@ -5,7 +5,8 @@ import { suche as openlibrary } from "./openlibrary.js";
 import { suche as spiele } from "./spiele.js";
 import { suche as rawg } from "./rawg.js";
 import { suche as dnb } from "./dnb.js";
-import { passung, rettungsBegriffe, rettungsWert } from "../suchwert.js";
+import { vorschlag } from "./rechtschreibung.js";
+import { passung, rettungsBegriffe, rettungsWert, korrekturSinnvoll } from "../suchwert.js";
 
 const QUELLEN = [
   { name: "AniList", lauf: (t, o) => anilist(t, o) },
@@ -67,19 +68,33 @@ export async function sucheAlle(text, { fetch: f = globalThis.fetch, tmdbKey = "
     } finally { clearTimeout(uhr); }
   };
   const ergebnisse = await Promise.all(QUELLEN.map((quelle) => frage(quelle, q)));
+  // Passt kein Film, Anime usw. genau, fragen wir, ob der Begriff falsch geschrieben ist
+  let korrektur = null;
+  const genau = ergebnisse.some((e) => e.liste.some((t) => ["film", "serie", "anime", "manga"].includes(t.art) && passung(q, [t.titel].concat(t.titelAlt || [])) >= 0.99));
+  if (!genau && q.length >= 4) {
+    const ac = new AbortController();
+    const uhr = setTimeout(() => ac.abort(), Math.min(3000, zeitlimitMs));
+    korrektur = await vorschlag(q, { fetch: f, signal: ac.signal });
+    clearTimeout(uhr);
+    if (korrektur && !korrekturSinnvoll(q, korrektur, ergebnisse.flatMap((e) => e.liste))) korrektur = null;
+  }
+  const ergaenze = async (begriff, vorn = false) => Promise.all(QUELLEN.map(async (quelle, i) => {
+    if (ergebnisse[i].fehler) return;
+    const da = new Set(ergebnisse[i].liste.map((t) => t.quelleId));
+    const mehr = (await frage(quelle, begriff)).liste;
+    // Bei korrigierter Schreibweise gilt die Reihenfolge der Quelle fuer den richtigen Begriff
+    ergebnisse[i].liste = vorn ? mehr.concat(ergebnisse[i].liste.filter((t) => !mehr.some((m) => m.quelleId === t.quelleId))) : ergebnisse[i].liste.concat(mehr.filter((t) => !da.has(t.quelleId)));
+  }));
+  if (korrektur) await ergaenze(korrektur, true);
   for (const v of varianten(q)) {
     if (dedupe(ergebnisse.flatMap((e) => e.liste)).length >= WENIG) break;
-    await Promise.all(QUELLEN.map(async (quelle, i) => {
-      if (ergebnisse[i].fehler) return;
-      const mehr = await frage(quelle, v);
-      const da = new Set(ergebnisse[i].liste.map((t) => t.quelleId));
-      ergebnisse[i].liste = ergebnisse[i].liste.concat(mehr.liste.filter((t) => !da.has(t.quelleId)));
-    }));
+    await ergaenze(v);
   }
   // Nichts Passendes dabei (falsch geschrieben, halb erinnert)? Mit den wichtigsten Woertern nachsuchen und nur Aehnliches behalten.
   const namen = (t) => [t.titel].concat(t.titelAlt || []);
   const wert = new Map();
-  const bewerte = (t, begriffe) => { const w = Math.max(...begriffe.map((b) => passung(b, namen(t)))); wert.set(t, w); return w; };
+  const korrekturWert = (t) => (korrektur ? passung(korrektur, namen(t)) * 0.98 : 0);
+  const bewerte = (t, begriffe) => { const w = Math.max(korrekturWert(t), ...begriffe.map((b) => passung(b, namen(t)))); wert.set(t, w); return w; };
   const gut = ergebnisse.flatMap((e) => e.liste).map((t) => bewerte(t, [q, ...varianten(q)])).some((w) => w >= 0.75);
   if (!gut) {
     const begriffe = rettungsBegriffe(q);
@@ -91,7 +106,7 @@ export async function sucheAlle(text, { fetch: f = globalThis.fetch, tmdbKey = "
         ergebnisse[i].liste = ergebnisse[i].liste.concat(mehr);
       }));
     }
-    for (const t of ergebnisse.flatMap((e) => e.liste)) wert.set(t, rettungsWert(namen(t), q, begriffe));
+    for (const t of ergebnisse.flatMap((e) => e.liste)) wert.set(t, Math.max(korrekturWert(t), rettungsWert(namen(t), q, begriffe)));
   }
   // AniList kennt keine deutschen Titel: Findet TMDB den Anime unter dem deutschen Namen, mit dem Originaltitel nachfragen.
   const de = ergebnisse.flatMap((e) => e.liste).find((t) => t.quelle === "tmdb" && t.titelAlt[0] && t.sprachen.includes("Japanisch") && t.genres.some((g) => /anim/i.test(g)) && wert.get(t) >= 0.85);
@@ -111,5 +126,7 @@ export async function sucheAlle(text, { fetch: f = globalThis.fetch, tmdbKey = "
   const stufe = (t) => { const w = wert.get(t) || 0; return w >= 0.99 ? 0 : w >= 0.85 ? 1 : w >= 0.7 ? 2 : w >= 0.6 ? 3 : 4; };
   const sortierte = treffer.map((t) => ({ t, s: stufe(t), ...rang.get(t) }))
     .sort((a, b) => a.s - b.s || a.n - b.n || a.i - b.i).map((x) => x.t);
-  return { treffer: sortierte, fehler: ergebnisse.map((e) => e.fehler).filter(Boolean) };
+  // Den Hinweis nur zeigen, wenn der Vorschlag auch etwas Passendes gefunden hat
+  if (korrektur && !sortierte.some((t) => passung(korrektur, namen(t)) >= 0.85)) korrektur = null;
+  return { treffer: sortierte, korrektur, fehler: ergebnisse.map((e) => e.fehler).filter(Boolean) };
 }

@@ -6,7 +6,7 @@ import { gesamtWertung, istGeplant, newTitel, setzeGeplant } from "../model.js";
 import { formatWertung } from "../sortierung.js";
 
 const FORMAT = { TV: "Serie", TV_SHORT: "Kurzserie", MOVIE: "Film", OVA: "OVA", ONA: "Web-Serie", SPECIAL: "Special", MANGA: "Manga", NOVEL: "Roman", ONE_SHOT: "One-Shot" };
-const teilText = (x) => [FORMAT[x.format], x.jahr || "angekündigt", x.folgen ? x.folgen + (x.folgen === 1 ? " Folge" : " Folgen") : null].filter(Boolean).join(" · ");
+const teilText = (x) => [FORMAT[x.format], x.offen ? (x.jahr ? "angekündigt für " + x.jahr : "angekündigt") : x.jahr, x.folgen ? x.folgen + (x.folgen === 1 ? " Folge" : " Folgen") : null].filter(Boolean).join(" · ");
 const bildVon = (x) => (x.bild ? h("img", { src: x.bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild klein" }, x.titel.slice(0, 1)));
 
 // Je Titel nur einmal pro Sitzung bei der Quelle nachfragen
@@ -47,12 +47,12 @@ export function zeigeReihe(root, ctx) {
     if (da) rechts = h("span", { class: "schon" }, istGeplant(z.titel[id]) ? "✓ auf der Merkliste" : "✓ in der Bibliothek");
     else {
       const s = h("select", { "aria-label": x.titel + " hinzufügen als", onchange: beschrifte },
-        [["", "Nicht hinzufügen"], ["gesehen", "Angeschaut"], ["geplant", "Noch anschauen"]].map(([w, n]) => h("option", { value: w, selected: w === (id === von ? "gesehen" : "") }, n)));
+        [["", "Nicht hinzufügen"], ...(x.offen ? [] : [["gesehen", "Angeschaut"]]), ["geplant", "Noch anschauen"]].map(([w, n]) => h("option", { value: w, selected: w === (id === von ? (x.offen ? "geplant" : "gesehen") : "") }, n)));
       wahlen.set(id, s); rechts = s;
     }
     return h("li", { class: "teil" }, bildVon(x), h("div", { class: "teil-text" }, h("strong", null, x.titel), h("span", null, teilText(x)), rechts));
   });
-  const alle = (wert, name) => h("button", { type: "button", class: "chip", onclick: () => { for (const s of wahlen.values()) s.value = wert; beschrifte(); } }, name);
+  const alle = (wert, name) => h("button", { type: "button", class: "chip", onclick: () => { for (const s of wahlen.values()) if ([...s.options].some((o) => o.value === wert)) s.value = wert; beschrifte(); } }, name);
   speichern.addEventListener("click", async () => {
     fehler.textContent = "";
     if (!zaehle() && !bundle.teile.some((x) => Object.hasOwn(z.titel, teilId(x)))) { fehler.textContent = "Wähle mindestens einen Teil aus."; return; }
@@ -86,7 +86,7 @@ export function zeigeOrdner(root, ctx, gid) {
       t ? h("a", { href: "#/titel/" + encodeURIComponent(t.id) }, h("strong", null, t.titel)) : h("strong", null, x.titel),
       h("span", null, teilText(x)),
       t ? h("span", { class: wert !== null ? "wertung" : "unbewertet" }, wert !== null ? "★ " + formatWertung(wert) : istGeplant(t) ? "Noch anschauen" : "noch nicht bewertet")
-        : h("span", { class: "chips" }, dazu(false, "+ Angeschaut"), dazu(true, "+ Noch anschauen"))));
+        : h("span", { class: "chips" }, x.offen ? "" : dazu(false, "+ Angeschaut"), dazu(true, "+ Noch anschauen"))));
   });
   const suche = h("button", { type: "button", class: "sekundaer", onclick: async () => {
     meldung.textContent = "Suche läuft …"; suche.disabled = true;

@@ -5,7 +5,7 @@ import { alleGenres, filtereNachGenres } from "../genres.js";
 import { ansichtSteuerung } from "./ansicht.js";
 import { sicherungsLeiste, verlustLeiste } from "./sicherungsleiste.js";
 import { sortiereTitel, formatWertung, SORTIERUNGEN } from "../sortierung.js";
-import { gruppiere, ordnerWertung } from "../gruppen.js";
+import { gruppiere, ordnerWertung, sortiereEintraege } from "../gruppen.js";
 import { abgleich, uebernehmeGeplant, unterschied, beideGesehen } from "../abgleich.js";
 
 // Ein offenes Schnellmenue zur Zeit; Klick daneben oder Escape schliesst es.
@@ -106,11 +106,11 @@ export function zeigeBibliothek(root, ctx) {
   // Ein Ordner als Kachel: erstes Bild, Anzahl der Teile in dieser Ansicht und die Wertung ueber alle bewerteten Teile
   function ordnerKachel(e) {
     const ziel = "#/ordner/" + encodeURIComponent(e.id);
-    const w = ordnerWertung(Object.values(bib.zustand.titel).filter((t) => t.gruppe === e.id));
-    const bild = e.titel.map((t) => t.bild).find(Boolean);
+    const w = e.gesamt;
+    const bild = e.erster.bild;
     return h("a", { class: "kachel ordner", href: ziel, "aria-label": "Ordner " + e.name + " öffnen" },
-      h("div", { class: "kachel-bild" }, bild ? h("img", { src: bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, e.name.slice(0, 1))),
-      h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, "📁 " + e.titel.length + " von " + e.teile + " Teilen"),
+      h("div", { class: "kachel-bild" }, bild ? h("img", { src: bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, e.name.slice(0, 1)), h("span", { class: "ordner-zeichen", title: "Ordner mit mehreren Teilen", "aria-hidden": "true" }, "📁")),
+      h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, e.titel.length + " von " + e.teile + " Teilen"),
         w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet")));
   }
 
@@ -182,7 +182,10 @@ export function zeigeBibliothek(root, ctx) {
       return;
     }
     if (fp) { for (const t of liste) raster.append(fremdKachel(zeilen.get(t.id))); return; }
-    for (const e of gruppiere(liste, bib.zustand.gruppen)) raster.append(e.typ === "ordner" ? ordnerKachel(e) : kachel(e.t));
+    const eintraege = gruppiere(liste, bib.zustand.gruppen);
+    // Die Wertung eines Ordners zaehlt alle seine Teile, nicht nur die in diesem Reiter
+    for (const e of eintraege) if (e.typ === "ordner") e.gesamt = ordnerWertung(Object.values(bib.zustand.titel).filter((t) => t.gruppe === e.id));
+    for (const e of sortiereEintraege(eintraege, sortierung)) raster.append(e.typ === "ordner" ? ordnerKachel(e) : kachel(e.t));
   }
   const umschalter = h("div", { class: "umschalter", role: "tablist" });
   function zeichneUmschalter() {

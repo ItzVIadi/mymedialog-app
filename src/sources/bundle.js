@@ -5,7 +5,7 @@ import { normalisiereGenres } from "../genres.js";
 
 const VERBUNDEN = new Set(["SEQUEL", "PREQUEL", "SIDE_STORY", "SPIN_OFF", "PARENT"]);
 const HOECHSTENS = 60;
-const FRAGE = "query($ids:[Int]){Page(perPage:50){media(id_in:$ids){id type format seasonYear startDate{year} episodes title{romaji english native} coverImage{large medium} genres countryOfOrigin relations{edges{relationType node{id type}}}}}}";
+const FRAGE = "query($ids:[Int]){Page(perPage:50){media(id_in:$ids){id type format status seasonYear startDate{year} episodes title{romaji english native} coverImage{large medium} genres countryOfOrigin relations{edges{relationType node{id type}}}}}}";
 
 async function vonAnilist(t, f) {
   const typ = t.art === "manga" ? "MANGA" : "ANIME";
@@ -25,7 +25,7 @@ async function vonAnilist(t, f) {
   const sortiert = medien.slice().sort((a, b) => (jahr(a) || 9999) - (jahr(b) || 9999) || a.id - b.id);
   const teile = sortiert.map((m) => {
     const haupt = m.title.english || m.title.romaji || m.title.native;
-    return { quelle: "anilist", quelleId: String(m.id), art: typ === "ANIME" ? "anime" : "manga", titel: haupt, titelAlt: [...new Set([m.title.romaji, m.title.native].filter((x) => x && x !== haupt))], jahr: jahr(m), format: m.format || "", folgen: m.episodes || null,
+    return { quelle: "anilist", quelleId: String(m.id), art: typ === "ANIME" ? "anime" : "manga", titel: haupt, titelAlt: [...new Set([m.title.romaji, m.title.native].filter((x) => x && x !== haupt))], jahr: jahr(m), format: m.format || "", folgen: m.episodes || null, offen: m.status === "NOT_YET_RELEASED",
       bild: (m.coverImage && (m.coverImage.large || m.coverImage.medium)) || null, genres: normalisiereGenres(m.genres), sprachen: sprache({ CN: "zh", TW: "zh", KR: "ko" }[m.countryOfOrigin] || "ja") };
   });
   if (teile.length < 2) return null;
@@ -41,7 +41,7 @@ async function vonTmdbFilm(id, key, f) {
   const rid = film.belongs_to_collection.id;
   const reihe = await holeJson(f, "https://api.themoviedb.org/3/collection/" + rid + k);
   const teile = ((reihe && reihe.parts) || []).slice().sort((a, b) => String(a.release_date || "9999").localeCompare(String(b.release_date || "9999"))).map((x) => ({
-    quelle: "tmdb", quelleId: "movie-" + x.id, art: "film", titel: x.title, titelAlt: x.original_title && x.original_title !== x.title ? [x.original_title] : [], jahr: jahrAus(x.release_date), format: "MOVIE", folgen: null,
+    quelle: "tmdb", quelleId: "movie-" + x.id, art: "film", titel: x.title, titelAlt: x.original_title && x.original_title !== x.title ? [x.original_title] : [], jahr: jahrAus(x.release_date), format: "MOVIE", folgen: null, offen: !x.release_date || x.release_date > new Date().toISOString().slice(0, 10),
     bild: x.poster_path ? "https://image.tmdb.org/t/p/w342" + x.poster_path : null, genres: [], sprachen: sprache(x.original_language),
   }));
   return teile.length < 2 ? null : { id: "tmdb-reihe:" + rid, name: reihe.name, teile };

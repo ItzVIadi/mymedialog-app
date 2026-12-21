@@ -22,6 +22,7 @@ function einName(qw, name) {
   const nw = woerter(name);
   if (!qw.length || !nw.length) return 0;
   if (qw.join(" ") === nw.join(" ")) return 1;
+  if (qw.join("") === nw.join("")) return 0.99; // zusammen- oder auseinandergeschrieben
   // "gta" = Anfangsbuchstaben aufeinanderfolgender Woerter (Grand Theft Auto)
   const anfaenge = nw.map((w) => w[0]).join("");
   const wert = qw.map((q) => Math.max(q.length >= 3 && anfaenge.includes(q) ? 0.95 : 0, ...nw.map((w) => wortGleich(q, w))));
@@ -35,6 +36,17 @@ export const passung = (frage, namen) => Math.max(0, ...namen.filter(Boolean).ma
 export function rettungsWert(namen, q, begriffe) {
   const inhalt = woerter(q).filter((w) => !FUELL.has(w)).length || 1;
   return Math.max(passung(q, namen), ...begriffe.map((b) => passung(b, namen) * (0.5 + 0.5 * Math.min(1, woerter(b).length / inhalt))));
+}
+
+// Die Rechtschreibhilfe liegt manchmal daneben ("Frieren" -> "frieden"). Uebernommen wird sie nur,
+// wenn der eingegebene Begriff unter den Treffern nicht ohnehin vorkommt.
+export function korrekturSinnvoll(q, korrektur, treffer) {
+  const qw = woerter(q), kw = woerter(korrektur);
+  if (qw.join("") === kw.join("")) return true; // nur Leerzeichen/Schreibweise
+  if (qw.some((w) => w.length < 4 && !kw.includes(w))) return false; // Abkuerzungen nicht verbiegen
+  const mit = treffer.filter((t) => [t.titel].concat(t.titelAlt || []).some((n) => { const nw = woerter(n); return qw.every((w) => nw.includes(w)); }));
+  if (mit.some((t) => ["film", "serie", "anime", "manga", "spiel"].includes(t.art))) return false;
+  return mit.length < (qw.length > 1 ? 2 : 3);
 }
 
 // Findet nichts Passendes: mit den aussagekraeftigen Woertern nachsuchen, auch in englischer Form.
