@@ -38,7 +38,7 @@ export function staffelWert(staffel) {
   return mittel(teile);
 }
 
-// Sichtung: der Gesamteindruck (eigene Kategorien) und jede bewertete Staffel zaehlen je gleich viel.
+// Bewertung: der Gesamteindruck (eigene Kategorien) und jede bewertete Staffel zaehlen je gleich viel.
 export function durchschnitt(sichtung) {
   const teile = [punkteMittel(sichtung.punkte), ...(sichtung.staffeln || []).map(staffelWert)].filter((x) => x !== null);
   return mittel(teile);
@@ -56,17 +56,17 @@ export function folgeFinden(staffel, nr, anlegen, name) {
 }
 export function staffelEntfernen(sichtung, staffel) { sichtung.staffeln = (sichtung.staffeln || []).filter((x) => x !== staffel); }
 
-// "Noch anschauen": Titel, den man erst spaeter sehen will. Nur ein Merker, keine Wertung; eine Sichtung hebt ihn auf.
+// "Noch anschauen": Titel, den man erst spaeter sehen will. Nur ein Merker, keine Wertung; eine Bewertung hebt ihn auf.
 export const istGeplant = (t) => t.geplant === true;
 export function setzeGeplant(t, wert) { if (wert) t.geplant = true; else delete t.geplant; }
 
-// Mittelwert aller Sichtungs-Durchschnitte eines Titels, null wenn nichts bewertet ist.
+// Mittelwert aller Bewertungs-Durchschnitte eines Titels, null wenn nichts bewertet ist.
 export function gesamtWertung(titel) {
   const w = (titel.sichtungen || []).map(durchschnitt).filter((x) => x !== null);
   return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null;
 }
 
-// Aus wie vielen Kategorien der Mittelwert eines Titels berechnet ist ({min,max} ueber alle bewerteten Sichtungen), sonst null.
+// Aus wie vielen Kategorien der Mittelwert eines Titels berechnet ist ({min,max} ueber alle bewerteten Bewertungen), sonst null.
 export function kategorienSpanne(titel) {
   const n = (titel.sichtungen || []).map((x) => Object.keys(x.punkte || {}).length).filter((k) => k > 0);
   return n.length ? { min: Math.min(...n), max: Math.max(...n) } : null;

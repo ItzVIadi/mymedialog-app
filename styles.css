@@ -265,3 +265,25 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .update-knopf{border:2px solid #4ade80;color:#4ade80;background:transparent;border-radius:10px;padding:6px 12px;font-weight:700;font-size:15px;line-height:1.2;cursor:pointer;margin:0}
 .kopf.mit-update .kopf-rechts .name,.kopf.mit-update .kopf-rechts .status.gespeichert{display:none}
 @media (max-width:420px){.kopf.mit-update .marke h1{font-size:17px}.update-knopf{padding:5px 9px;font-size:14px}}
+
+/* Felder unter einer Beschriftung mit Info-Knopf: Abstand, damit der Kreis nicht anstoesst. */
+:is(.info, .labelkopf) ~ :is(input:not([type=checkbox]):not([type=radio]), select, textarea){margin-top:8px}
+/* Kopfzeile bei grosser Schrift oder schmalem Geraet: rechts kuerzen statt aus dem Bild laufen. */
+.kopf{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.kopf-rechts{min-width:0;max-width:100%}
+.kopf-rechts>span{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* In Knopfreihen bricht der Erklaertext in eine eigene volle Zeile um, statt rechts aus dem Bild zu laufen. */
+:is(.umschalter, .zeile, .profilwahl, p:has(>button.link))>.info{display:contents}
+:is(.umschalter, .zeile, .profilwahl, p:has(>button.link))>.info>.info-text:not([hidden]){flex:1 0 100%;max-width:100%;box-sizing:border-box;margin:0}
+.profilwahl{flex-wrap:wrap;max-width:100%}
+@media (max-width:640px){.kopf{grid-template-columns:auto minmax(0,1fr) auto}.kopf-rechts{max-width:30vw}.marke{min-width:0;max-width:100%}.marke h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+p:has(>button.link){display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+/* Bewertungsformular: keine leeren Luecken, Speichern/Abbrechen auf einer Hoehe. */
+.sichtung-form>.hinweis:empty{display:none}
+.sichtung-form>.zeile>button{margin-top:0;margin-bottom:0;align-self:center}
+.form-staffeln{min-width:0}
+/* Regler-Zeilen duerfen schrumpfen, damit der "x"-Knopf auch in Staffeln und Folgen im Kasten bleibt. */
+.punktzeile{grid-template-columns:minmax(0,96px) minmax(0,1fr) 24px auto;gap:6px}
+.punktzeile input[type=range]{min-width:0;width:100%}
+.punktzeile .kat{min-width:0;overflow-wrap:anywhere}
+.punktzeile>button{margin:0;padding:4px 10px}

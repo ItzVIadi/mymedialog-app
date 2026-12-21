@@ -7,7 +7,7 @@ import { bildWahl } from "./bildwahl.js";
 import { entwurfAnbinden } from "./entwurf-ui.js";
 import { diktatMoeglich, startDiktat, textEinfuegen } from "./sprache.js";
 import { findeEntwurf } from "../entwurf.js";
-import { staffelBlock } from "./staffeln.js";
+import { staffelBlock, oeffneBlock } from "./staffeln.js";
 import { normalisiereGenres, alleGenres, eigenesGenreHinzufuegen, eigenesGenreEntfernen } from "../genres.js";
 
 const kategorieName = (bib, id, extra) => { const c = bib.zustand.kategorien.find((k) => k.id === id); return c ? c.name : ((extra || []).find((g) => g.id === id) || {}).name || id; };
@@ -45,6 +45,15 @@ function sichtungsFormular(ctx, t, alt, fertig) {
   const ids = kern.concat(genreIds, aktive.filter((id) => !kern.includes(id) && !genreIds.includes(id)));
   for (const id of Object.keys(punkte)) if (!ids.includes(id)) ids.push(id);
   let aktualisiere = () => {};
+  // Staffeln und Folgen werden im Formular mitbearbeitet (Kopie: "Abbrechen" verwirft sie, "Speichern" uebernimmt sie).
+  const serie = t.art === "serie" || t.art === "anime";
+  const altStaffeln = () => structuredClone((alt && alt.staffeln) || []);
+  const arbeit = { id: "form:" + t.id + ":" + (alt ? alt.id : "neu"), staffeln: altStaffeln() };
+  const staffelPlatz = h("div", { class: "form-staffeln" });
+  let geaendert = () => {};
+  const zeichneStaffeln = () => { if (serie) staffelPlatz.replaceChildren(staffelBlock(ctx, t, arbeit, { neuZeichnen: () => { zeichneStaffeln(); geaendert(); } })); };
+  oeffneBlock(arbeit.id);
+  zeichneStaffeln();
 
   const ui = {};
   const reihen = ids.map((id) => {
@@ -66,6 +75,7 @@ function sichtungsFormular(ctx, t, alt, fertig) {
     try {
       const s = alt || newSichtung({});
       s.name = name.value.trim(); s.ton = ton.value.trim(); s.untertitel = untertitel.value.trim(); s.datum = datum.value || s.datum; s.notiz = notiz.value;
+      if (serie) s.staffeln = arbeit.staffeln || [];
       const vorher = Object.assign({}, alt ? alt.punkte : {});
       bib.zustand.kategorien = sichereKategorien(bib.zustand.kategorien, genreKats, punkte);
       s.punkte = {};
@@ -102,20 +112,24 @@ function sichtungsFormular(ctx, t, alt, fertig) {
   const banner = h("p", { class: "hinweis", "aria-live": "polite" });
   let entwurf = { fertig: async () => {} };
   const formular = h("form", { class: "formular sichtung-form", onsubmit: speichern },
-    h("h3", null, alt ? "Sichtung bearbeiten" : "Neue Sichtung"), banner,
-    h("label", null, h("span", { class: "labelkopf" }, "Bewertung ", info("Ein Name für diese Bewertung, zum Beispiel „Ich“ oder „Anna“. Nur nötig, wenn ihr denselben Titel getrennt bewertet: Der Name steht dann über der Sichtung. Leer lassen ist völlig in Ordnung.")), name), vorschlaege(name, namenVorschlaege(bib)),
+    h("h3", null, alt ? "Bewertung bearbeiten" : "Neue Bewertung"), banner,
+    h("label", null, h("span", { class: "labelkopf" }, "Bewertung ", info("Ein Name für diese Bewertung, zum Beispiel „Ich“ oder „Anna“. Nur nötig, wenn ihr denselben Titel getrennt bewertet: Der Name steht dann über der Bewertung. Leer lassen ist völlig in Ordnung.")), name), vorschlaege(name, namenVorschlaege(bib)),
     h("label", null, "Ton-Sprache", ton), vorschlaege(ton, sprachVorschlaege(bib, t)), h("label", null, "Untertitel", untertitel), vorschlaege(untertitel, sprachVorschlaege(bib, t)), h("label", null, "Gesehen am", datum),
     h("h4", null, "Grundkategorien"), h("div", { class: "punkte" }, reihen.slice(0, kern.length)),
     nGenre ? h("h4", null, "Passend zu den Genres ", info("Aus den Genres dieses Titels vorgeschlagen. Bewertest du eine, wird sie zu einer eigenen Kategorie und steht danach auch bei anderen Titeln unter „Weitere Kategorien“.")) : null,
     nGenre ? h("div", { class: "punkte" }, reihen.slice(kern.length, kern.length + nGenre)) : null,
     weitere, h("p", { class: "hinweis" }, "Regler bewegen = bewerten. „×“ lässt die Kategorie unbewertet und zählt sie nicht mit."), zaehler,
+    serie ? staffelPlatz : null,
     h("label", null, "Notiz", notiz), mikro, fehler,
     h("div", { class: "zeile" }, h("button", { class: "haupt", type: "submit" }, "Speichern"), h("button", { type: "button", class: "sekundaer", onclick: async () => { await entwurf.fertig(); fertig(); } }, "Abbrechen")));
   const zeigePunkt = (id, v) => { const u = ui[id]; if (!u) return; if (v === undefined) { u.regler.value = 5; u.regler.classList.add("ungesetzt"); u.wert.textContent = "–"; } else { u.regler.value = v; u.regler.classList.remove("ungesetzt"); u.wert.textContent = String(v); } aktualisiere(); };
+  geaendert = () => formular.dispatchEvent(new Event("change"));
+  // Enter in den Nummernfeldern soll nicht das ganze Formular abschicken.
+  formular.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.closest(".form-staffeln") && e.target.tagName === "INPUT") e.preventDefault(); });
   entwurf = entwurfAnbinden({ ctx, key: "sichtung:" + t.id + ":" + (alt ? alt.id : "neu"), form: formular, banner,
-    hole: () => ({ name: name.value, ton: ton.value, untertitel: untertitel.value, datum: datum.value, notiz: notiz.value, punkte: Object.assign({}, punkte) }),
-    setze: (w) => { name.value = w.name || ""; ton.value = w.ton || ""; untertitel.value = w.untertitel || ""; if (w.datum) datum.value = w.datum; notiz.value = w.notiz || ""; for (const id of Object.keys(punkte)) delete punkte[id]; for (const id of ids) zeigePunkt(id, undefined); for (const [id, v] of Object.entries(w.punkte || {})) { punkte[id] = v; zeigePunkt(id, v); } },
-    leer: () => { name.value = alt ? (alt.name || "") : ""; ton.value = alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""); untertitel.value = alt ? alt.untertitel : ""; notiz.value = alt ? alt.notiz : ""; for (const id of Object.keys(punkte)) delete punkte[id]; for (const id of ids) zeigePunkt(id, undefined); if (alt) for (const [id, v] of Object.entries(alt.punkte)) { punkte[id] = v; zeigePunkt(id, v); } } });
+    hole: () => ({ name: name.value, ton: ton.value, untertitel: untertitel.value, datum: datum.value, notiz: notiz.value, punkte: Object.assign({}, punkte), staffeln: structuredClone(arbeit.staffeln || []) }),
+    setze: (w) => { if (w.staffeln) { arbeit.staffeln = structuredClone(w.staffeln); zeichneStaffeln(); } name.value = w.name || ""; ton.value = w.ton || ""; untertitel.value = w.untertitel || ""; if (w.datum) datum.value = w.datum; notiz.value = w.notiz || ""; for (const id of Object.keys(punkte)) delete punkte[id]; for (const id of ids) zeigePunkt(id, undefined); for (const [id, v] of Object.entries(w.punkte || {})) { punkte[id] = v; zeigePunkt(id, v); } },
+    leer: () => { arbeit.staffeln = altStaffeln(); zeichneStaffeln(); name.value = alt ? (alt.name || "") : ""; ton.value = alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""); untertitel.value = alt ? alt.untertitel : ""; notiz.value = alt ? alt.notiz : ""; for (const id of Object.keys(punkte)) delete punkte[id]; for (const id of ids) zeigePunkt(id, undefined); if (alt) for (const [id, v] of Object.entries(alt.punkte)) { punkte[id] = v; zeigePunkt(id, v); } } });
   return formular;
 }
 
@@ -137,12 +151,12 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
     t.bild ? h("img", { src: t.bild, alt: "" }) : h("div", { class: "ohnebild" }, t.titel.slice(0, 1)),
     h("div", null, h("h2", null, t.titel), h("p", null, [artName(bib.zustand.arten, t.art), t.jahr, t.sprachen.join(", ")].filter(Boolean).join(" · ")),
       t.titelAlt.length ? h("p", { class: "alt" }, t.titelAlt.join(" · ")) : null,
-      h("p", { class: "gesamt" }, gesamt !== null ? "★ " + formatWertung(gesamt) + " (Mittelwert aller Sichtungen, " + spanneText(kategorienSpanne(t)) + ")" : "noch nicht bewertet")));
+      h("p", { class: "gesamt" }, gesamt !== null ? "★ " + formatWertung(gesamt) + " (" + ["Mittelwert aller Bewertungen", spanneText(kategorienSpanne(t))].filter(Boolean).join(", ") + ")" : "noch nicht bewertet")));
 
   const geplantBox = istGeplant(t)
     ? h("div", { class: "geplant-box" }, h("strong", null, "Noch anschauen"), " ", info("Dieser Titel steht auf deiner Merkliste und zählt noch nicht in deine Bewertungen."),
         h("div", { class: "zeile" }, h("button", { class: "haupt", onclick: async () => { setzeGeplant(t, false); await ctx.speichern(); st.was = "neu"; ctx.neu(); } }, "Angeschaut – jetzt bewerten")))
-    : h("p", null, h("button", { class: "link", onclick: async () => { setzeGeplant(t, true); await ctx.speichern(); ctx.neu(); } }, "Zurück zu „Noch anschauen“"), " ", info("Schiebt den Titel zurück auf deine Merkliste. Bereits gespeicherte Sichtungen bleiben erhalten und zählen wieder, sobald du ihn als angeschaut markierst."));
+    : h("p", null, h("button", { class: "link", onclick: async () => { setzeGeplant(t, true); await ctx.speichern(); ctx.neu(); } }, "Zurück zu „Noch anschauen“"), " ", info("Schiebt den Titel zurück auf deine Merkliste. Bereits gespeicherte Bewertungen bleiben erhalten und zählen wieder, sobald du ihn als angeschaut markierst."));
 
   function zeichneSichtungen() {
     const liste = h("div", { class: "sichtungen" });
@@ -156,12 +170,12 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
         t.art === "serie" || t.art === "anime" ? staffelBlock(ctx, t, s) : null,
         h("div", { class: "zeile" },
           h("button", { class: "sekundaer", onclick: () => { st.was = s.id; ctx.neu(); } }, "Bearbeiten"),
-          h("button", { class: "link", onclick: async () => { if (confirm("Diese Sichtung löschen?")) { t.sichtungen = t.sichtungen.filter((x) => x !== s); await ctx.speichern(); ctx.neu(); } } }, "Löschen"))));
+          h("button", { class: "link", onclick: async () => { if (confirm("Diese Bewertung löschen?")) { t.sichtungen = t.sichtungen.filter((x) => x !== s); await ctx.speichern(); ctx.neu(); } } }, "Löschen"))));
     }
     return liste;
   }
 
-  platz.append(st.was === "neu" ? sichtungsFormular(ctx, t, null, () => { st.was = null; ctx.neu(); }) : h("button", { class: "haupt", onclick: () => { st.was = "neu"; ctx.neu(); } }, "+ Neue Sichtung"));
+  platz.append(st.was === "neu" ? sichtungsFormular(ctx, t, null, () => { st.was = null; ctx.neu(); }) : h("button", { class: "haupt", onclick: () => { st.was = "neu"; ctx.neu(); } }, "+ Neue Bewertung"));
   const genreFehler = h("p", { class: "hinweis fehler", role: "alert" });
   const genreFeld = h("input", { type: "text", maxlength: 30, placeholder: "Eigenes Genre, z. B. Weihnachten", "aria-label": "Eigenes Genre hinzufügen" });
   const genreAendern = async (fn) => { genreFehler.textContent = ""; try { t.eigeneGenres = fn(t).eigeneGenres; await ctx.speichern(); ctx.neu(); } catch (e) { genreFehler.textContent = e.message; } };
@@ -185,9 +199,9 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   root.append(...[
     h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"),
     vorhanden ? h("p", { class: "hinweis" }, "Dieser Titel ist schon in deiner Bibliothek.") : null,
-    kopf, geplantBox, genreBlock, h("h3", null, "Sichtungen"),
-    t.sichtungen.length || st.was ? null : h("p", { class: "leer" }, "Noch keine Sichtung. Bewerte, was du gesehen hast."),
+    kopf, geplantBox, genreBlock, h("h3", null, "Bewertungen"),
+    t.sichtungen.length || st.was ? null : h("p", { class: "leer" }, "Noch keine Bewertung. Bewerte, was du gesehen hast."),
     zeichneSichtungen(), platz, bildDetails,
-    h("p", null, h("button", { class: "link gefahr", onclick: async () => { if (confirm("„" + t.titel + "“ mit allen Sichtungen löschen?")) { bib.titelEntfernen(t.id); await ctx.speichern(); ctx.gehe("#/"); } } }, "Titel löschen")),
+    h("p", null, h("button", { class: "link gefahr", onclick: async () => { if (confirm("„" + t.titel + "“ mit allen Bewertungen löschen?")) { bib.titelEntfernen(t.id); await ctx.speichern(); ctx.gehe("#/"); } } }, "Titel löschen")),
   ].filter(Boolean));
 }

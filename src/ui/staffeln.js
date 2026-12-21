@@ -5,6 +5,7 @@ import { formatWertung } from "../sortierung.js";
 import { ladeFolgen, kannFolgenLaden } from "../sources/folgen.js";
 
 const offen = new Set(); // geoeffnete Bloecke ueber Neuzeichnen hinweg: "sichtungId", "sichtungId:s1", "sichtungId:s1:f2", "sichtungId:s1:b"
+export const oeffneBlock = (schluessel) => offen.add(schluessel);
 const stern = (w) => (w !== null && w !== undefined ? "★ " + formatWertung(w) : "unbewertet");
 
 // Regler fuer die Kategorien eines Eintrags (Staffel oder Folge). `hole(anlegen)` liefert das Objekt mit `punkte`.
@@ -35,13 +36,15 @@ function punkteEditor(ctx, t, hole, geaendert) {
 
 function zahlFeld(label, ph) { return h("input", { type: "number", min: 0, max: 10000, step: 1, inputmode: "numeric", placeholder: ph, "aria-label": label, class: "nr-feld" }); }
 
-// Block "Staffeln & Folgen" fuer eine Sichtung einer Serie oder eines Animes.
-export function staffelBlock(ctx, t, s) {
+// Block "Staffeln & Folgen" fuer eine Bewertung einer Serie oder eines Animes.
+// opts.neuZeichnen: im Bewertungsformular wird nichts sofort gespeichert, nur der Block neu gezeichnet.
+export function staffelBlock(ctx, t, s, opts = {}) {
   const { bib } = ctx;
   const schluessel = s.id;
   const katalog = (ctx.folgenKatalog || {})[t.id] || [];
   const fehler = h("p", { class: "hinweis fehler", role: "alert" });
-  const speichereUndZeige = async () => { fehler.textContent = ""; try { await ctx.speichern(); ctx.neu(); } catch (e) { fehler.textContent = e.message; } };
+  const zeige = opts.neuZeichnen || (() => ctx.neu());
+  const speichereUndZeige = opts.neuZeichnen ? async () => zeige() : async () => { fehler.textContent = ""; try { await ctx.speichern(); zeige(); } catch (e) { fehler.textContent = e.message; } };
   const nummern = new Set([...(s.staffeln || []).map((x) => x.nr), ...katalog.map((x) => x.nr)]);
   const zeilen = [...nummern].sort((a, b) => a - b).map((nr) => staffelZeile(nr));
 
@@ -76,13 +79,13 @@ export function staffelBlock(ctx, t, s) {
       h("h4", null, "Ganze Staffel bewerten ", info("Die Bewertung der Staffel und das Mittel ihrer Folgen zählen für die Staffel gleich viel. Jede Staffel zählt dann gleich viel für die Serie, egal wie viele Folgen sie hat.")),
       punkteEditor(ctx, t, (anlegen) => (anlegen ? staffelFinden(s, nr, true, k ? k.name : "Staffel " + nr) : st), speichereUndZeige),
       h("h4", null, "Folgen (" + nrFolgen.size + ")"), folgenZeilen.length ? folgenZeilen : h("p", { class: "hinweis" }, "Noch keine Folgen. Lade sie oben oder füge sie von Hand hinzu."), folgeNeu,
-      st ? h("p", null, h("button", { type: "button", class: "link gefahr", onclick: async () => { if (confirm("Staffel " + nr + " mit allen Folgenbewertungen aus dieser Sichtung löschen?")) { staffelEntfernen(s, st); await speichereUndZeige(); } } }, "Staffel löschen")) : null);
+      st ? h("p", null, h("button", { type: "button", class: "link gefahr", onclick: async () => { if (confirm("Staffel " + nr + " mit allen Folgenbewertungen aus dieser Bewertung löschen?")) { staffelEntfernen(s, st); await speichereUndZeige(); } } }, "Staffel löschen")) : null);
   }
 
   const laden = kannFolgenLaden(t, ctx.tmdbKey)
     ? h("button", { type: "button", class: "sekundaer", onclick: async (e) => {
       e.target.disabled = true; fehler.textContent = "Lade Staffeln und Folgen …";
-      try { const r = await ladeFolgen(t, { tmdbKey: ctx.tmdbKey }); (ctx.folgenKatalog = ctx.folgenKatalog || {})[t.id] = r || []; offen.add(schluessel); ctx.neu(); }
+      try { const r = await ladeFolgen(t, { tmdbKey: ctx.tmdbKey }); (ctx.folgenKatalog = ctx.folgenKatalog || {})[t.id] = r || []; offen.add(schluessel); zeige(); }
       catch (err) { fehler.textContent = "Konnte die Folgen nicht laden (" + err.message + "). Du kannst sie von Hand hinzufügen."; e.target.disabled = false; }
     } }, katalog.length ? "Neu laden" : "Staffeln und Folgen laden")
     : null;
@@ -93,6 +96,6 @@ export function staffelBlock(ctx, t, s) {
   } }, "+ Staffel hinzufügen"));
   const anzahl = (s.staffeln || []).length;
   return h("details", { class: "staffeln-block", open: offen.has(schluessel), ontoggle: (e) => { if (e.target.classList.contains("staffeln-block")) e.target.open ? offen.add(schluessel) : offen.delete(schluessel); } },
-    h("summary", null, "Staffeln & Folgen" + (anzahl ? " (" + anzahl + ")" : ""), " ", info("Hier kannst du einzelne Staffeln und Folgen bewerten. Sie fließen in die Gesamtbewertung dieser Sichtung ein: Dein Gesamteindruck oben und jede bewertete Staffel zählen gleich viel.")),
+    h("summary", null, "Staffeln & Folgen" + (anzahl ? " (" + anzahl + ")" : ""), " ", info("Hier kannst du einzelne Staffeln und Folgen bewerten. Sie fließen in die Gesamtbewertung dieser Bewertung ein: Dein Gesamteindruck oben und jede bewertete Staffel zählen gleich viel.")),
     h("div", { class: "zeile" }, laden, ), staffelNeu, fehler, zeilen.length ? h("div", { class: "staffel-liste" }, zeilen) : h("p", { class: "hinweis" }, "Noch keine Staffeln."));
 }

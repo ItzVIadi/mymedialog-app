@@ -159,7 +159,7 @@ export class Bibliothek {
     const t = Object.hasOwn(this.zustand.titel, titelId) ? this.zustand.titel[titelId] : undefined;
     if (!t) throw new Error("Titel nicht gefunden: " + titelId);
     t.sichtungen.push(sichtung);
-    delete t.geplant; // wer eine Sichtung anlegt, hat den Titel gesehen
+    delete t.geplant; // wer eine Bewertung anlegt, hat den Titel gesehen
     return sichtung;
   }
 }

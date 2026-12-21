@@ -70,7 +70,7 @@ export function zeigeTeilen(root, ctx) {
   zeigeFelder();
   root.append(h("h2", null, "Teilen ", info("Dein Profil wird in einen Text (Link) oder eine Datei verpackt. Wer ihn öffnet, bekommt eine Kopie deines Stands von jetzt, mit nichts anderem als dem, was du gewählt hast. Später neu teilen heißt: Die Person öffnet den neuen Link und ersetzt die alte Kopie. Titel auf „Noch anschauen“ werden nie mitgeschickt.")),
     h("p", null, "Schick dein Profil an jemanden. Die Person öffnet es in ihrer MyMedialog-App und sieht deine Bewertungen neben ihren eigenen. Dein Profil geht nur an die, denen du den Link oder die Datei gibst."),
-    zeile, h("label", { class: "haken" }, notizen, h("span", { class: "haken-text" }, "Notizen mitschicken ", info("Deine Notizen zu jeder Sichtung gehen mit, wenn das Häkchen gesetzt ist. Ohne Häkchen sieht die andere Person nur deine Punkte."))),
+    zeile, h("label", { class: "haken" }, notizen, h("span", { class: "haken-text" }, "Notizen mitschicken ", info("Deine Notizen zu jeder Bewertung gehen mit, wenn das Häkchen gesetzt ist. Ohne Häkchen sieht die andere Person nur deine Punkte."))),
     h("p", { class: "hinweis" }, "Die Voreinstellung für Notizen änderst du unter „Einstellungen“."), erg, fehler);
   aktualisiere();
 }
@@ -96,7 +96,7 @@ export function zeigeEinstellungen(root, ctx) {
       h("label", null, "Sortierung beim Öffnen ", info("„Zuletzt benutzte“ merkt sich, was du zuletzt in der Bibliothek gewählt hast. Eine feste Wahl hier gilt jedes Mal beim Öffnen."), sortierung),
       haken("hoverMenue", "Schnellmenü öffnet beim Darüberfahren mit der Maus", "Am PC öffnet sich das Menü einer Kachel schon, wenn du mit der Maus darüberfährst. Ohne Haken öffnet es sich nur per Klick. Am Handy gilt immer Tippen.")),
     h("section", { class: "einst" }, h("h3", null, "Bewerten"),
-      h("label", null, "Standard-Ton-Sprache ", info("Wird bei einer neuen Sichtung vorausgefüllt, wenn der Titel keine eigene Sprache mitbringt. Du kannst sie bei jeder Sichtung ändern."), ton), h("div", { class: "zeile" }, tonOk)),
+      h("label", null, "Standard-Ton-Sprache ", info("Wird bei einer neuen Bewertung vorausgefüllt, wenn der Titel keine eigene Sprache mitbringt. Du kannst sie bei jeder Bewertung ändern."), ton), h("div", { class: "zeile" }, tonOk)),
     h("section", { class: "einst" }, h("h3", null, "Teilen"),
       haken("notizenTeilen", "Beim Teilen standardmäßig meine Notizen mitschicken", "Beim Erstellen eines Pakets kannst du das für dieses eine Paket trotzdem ändern. Titel auf „Noch anschauen“ werden nie geteilt.")),
     h("section", { class: "einst" }, h("h3", null, "Daten"),

@@ -25,7 +25,7 @@ export function uebernehmeGeplant(bib, t) {
   return bib.titelHinzufuegen(n);
 }
 
-// Mittelwert je Kategorie ueber alle Sichtungen, die diese Kategorie bewertet haben ({kategorieId: Mittelwert}).
+// Mittelwert je Kategorie ueber alle Bewertungen, die diese Kategorie bewertet haben ({kategorieId: Mittelwert}).
 export function kategorieMittel(t) {
   const summe = {}, anzahl = {};
   for (const s of t.sichtungen || []) for (const [k, v] of Object.entries(s.punkte || {})) { summe[k] = (summe[k] || 0) + v; anzahl[k] = (anzahl[k] || 0) + 1; }

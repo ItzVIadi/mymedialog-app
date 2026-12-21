@@ -7,7 +7,7 @@ const istText = (x) => typeof x === "string";
 const textListe = (x) => { if (!Array.isArray(x) || !x.every(istText)) throw KAPUTT(); return x.slice(); };
 const bildOk = (b) => (istText(b) && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b) || /^https:\/\//.test(b)) ? b : null);
 
-// Staffeln und Folgen einer Sichtung (optional): Nummern und Punkte werden streng geprueft.
+// Staffeln und Folgen einer Bewertung (optional): Nummern und Punkte werden streng geprueft.
 const nrOk = (n) => Number.isInteger(n) && n >= 0 && n <= 10000;
 function punkteOk(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) throw KAPUTT();
@@ -58,7 +58,7 @@ export function exportiere(zustand) {
   return JSON.stringify({ format: "watchlog", version: 1, exportiertAm: new Date().toISOString(), zustand }, null, 1);
 }
 
-// Fuegt Titel, Sichtungen, Kategorien und Arten aus `z` in `neu` ein (nur Fehlendes; Vorhandenes bleibt). Prueft `z` vorher vollstaendig.
+// Fuegt Titel, Bewertungen, Kategorien und Arten aus `z` in `neu` ein (nur Fehlendes; Vorhandenes bleibt). Prueft `z` vorher vollstaendig.
 export function ergaenzeAus(neu, z) {
   if (!z || typeof z.titel !== "object" || z.titel === null || Array.isArray(z.titel)) throw new Error("Sicherung ist beschädigt");
   const geprueft = Object.entries(z.titel).map(([id, roh]) => [id, pruefeTitel(id, roh)]); // erst alles pruefen, dann aendern

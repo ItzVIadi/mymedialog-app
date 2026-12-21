@@ -5,8 +5,8 @@
 //   "WL" | Version(1 Byte) | Flags(1 Byte, Bit0 = mit Notizen) | Profil-ID (8 Byte) | Name
 //   Kategorien: Anzahl, je (id, Name)
 //   Textliste: Anzahl, je Text   (Quellen, Arten, Sprachen, Genres - einmal gespeichert, danach nur Nummern)
-//   Titel: Anzahl, je (Quelle#, Kennung, Name, Jahr, Genres[#], Sichtungen)
-//   Sichtung: Ton#, Untertitel#, Datum(Tage seit 1999-12-31, 0 = unbekannt), Bitmaske der bewerteten Kategorien,
+//   Titel: Anzahl, je (Quelle#, Kennung, Name, Jahr, Genres[#], Bewertungen)
+//   Bewertung: Ton#, Untertitel#, Datum(Tage seit 1999-12-31, 0 = unbekannt), Bitmaske der bewerteten Kategorien,
 //             Punkte als 4-Bit-Werte (zwei je Byte, 15 = Fuellwert), [Notiz]
 //   Ab Version 2 nach der Notiz: Staffeln: Anzahl, je (Nr, Name, Punkte wie oben, Folgen: Anzahl, je (Nr, Name, Punkte))
 //   Pruefsumme CRC32 (4 Byte) ueber alles davor.
@@ -167,7 +167,7 @@ export function dekodiere(bytes) {
     const j = r.varint(); const jahr = j ? String(j + 1799) : null;
     const nG = r.varint(); if (nG > 200) throw KAPUTT("zu viele Genres");
     const genres = []; for (let g = 0; g < nG; g++) genres.push(text(r.varint()));
-    const nS = r.varint(); if (nS > 1000) throw KAPUTT("zu viele Sichtungen");
+    const nS = r.varint(); if (nS > 1000) throw KAPUTT("zu viele Bewertungen");
     const sichtungen = [];
     for (let s = 0; s < nS; s++) {
       const ton = text(r.varint()), untertitel = text(r.varint()); const datum = datumVon(r.varint());

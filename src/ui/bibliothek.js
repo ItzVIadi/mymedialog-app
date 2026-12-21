@@ -78,12 +78,12 @@ export function zeigeBibliothek(root, ctx) {
       punkt("Profil öffnen", () => ctx.gehe(profil)),
       istGeplant(t)
         ? punkt("Angeschaut – jetzt bewerten", async () => { setzeGeplant(t, false); try { await ctx.speichern(); } catch (_) {} ctx.gehe(profil + "?aktion=sichtung"); })
-        : punkt("Neue Sichtung", () => ctx.gehe(profil + "?aktion=sichtung")),
+        : punkt("Neue Bewertung", () => ctx.gehe(profil + "?aktion=sichtung")),
       istGeplant(t) ? null : punkt("Zurück zu „Noch anschauen“", async () => { setzeGeplant(t, true); try { await ctx.speichern(); } catch (_) {} zeichne(); }),
       punkt("Bild ändern", () => ctx.gehe(profil + "?aktion=bild")),
       punkt("Titel löschen", async () => {
         const n = t.sichtungen.length;
-        if (!confirm("„" + t.titel + "“" + (n ? " mit " + n + (n === 1 ? " Sichtung" : " Sichtungen") : "") + " löschen?")) return;
+        if (!confirm("„" + t.titel + "“" + (n ? " mit " + n + (n === 1 ? " Bewertung" : " Bewertungen") : "") + " löschen?")) return;
         bib.titelEntfernen(t.id);
         try { await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ }
         zeichne();

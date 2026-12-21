@@ -113,7 +113,7 @@ export function zeigeSicherung(root, ctx) {
       istNativ() ? h("button", { class: "sekundaer", onclick: () => download(sicherungsName(), exportiere(bib.zustand)) }, "Sicherung senden …") : null),
     letzte,
     istIos() ? h("p", { class: "hinweis ios-hinweis" }, "iPhone/iPad: Safari kann die Daten einer Web-App löschen (z. B. bei wenig Speicher, nach Updates oder wenn die App lange nicht benutzt wurde). Wähle beim Speichern im Menü „In Dateien sichern“ und leg die Datei in iCloud Drive ab. Dann liegt sie auch außerhalb der App und überlebt das Löschen.") : "",
-    h("p", { class: "hinweis" }, "Einspielen fügt nur hinzu: vorhandene Titel und Sichtungen bleiben unverändert. Auf einem neuen Gerät oder nach dem Löschen der App-Daten holt das Einspielen deine ganze Bibliothek zurück."),
+    h("p", { class: "hinweis" }, "Einspielen fügt nur hinzu: vorhandene Titel und Bewertungen bleiben unverändert. Auf einem neuen Gerät oder nach dem Löschen der App-Daten holt das Einspielen deine ganze Bibliothek zurück."),
     meldung, fehler,
     auto,
     h("p", { class: "hinweis" }, ctx.dauerhaft ? "Das Gerät hält die Daten dauerhaft vor (auch bei knappem Speicher)." : "Das Gerät hat den Speicher nicht als dauerhaft zugesagt. Eine Sicherungsdatei ist deshalb besonders wichtig."));
