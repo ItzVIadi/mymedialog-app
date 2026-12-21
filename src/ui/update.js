@@ -37,6 +37,19 @@ export function ueberwacheUpdates(vorher = async () => true) {
 const GEFUNDEN = "watchlog.app-update-gefunden";
 let offen = null; // { version, link, aktuell }, solange ein Update bereitsteht
 
+// Die App laedt selbst und ueberschreibt immer dieselbe Datei. Geht das nicht, oeffnet sich wie frueher der Browser.
+async function ladeUndInstalliere(knopf, link) {
+  const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Aktualisieren;
+  if (!plugin || !/\.apk$/i.test(link)) { window.open(link, "_system"); return; }
+  knopf.disabled = true; knopf.textContent = "Lädt …";
+  try { await plugin.installieren({ url: link }); }
+  catch (e) {
+    if (e && e.code === "ERLAUBNIS") alert("Erlaube MyMedialog das Installieren (einmalig), geh zurück und tippe noch einmal auf „Update“.");
+    else if (confirm(((e && e.message) || "Das Update hat nicht geklappt.") + "\n\nStattdessen im Browser herunterladen?")) window.open(link, "_system");
+  }
+  knopf.disabled = false; knopf.textContent = "Update";
+}
+
 // Knopf fuer die Kopfzeile (null ohne Update). Die Kopfzeile wird bei jedem Seitenwechsel neu gebaut und holt ihn sich hier.
 export function updateKnopf(vorher = async () => true) {
   if (!offen) return null;
@@ -46,7 +59,7 @@ export function updateKnopf(vorher = async () => true) {
     let weiter = true;
     try { weiter = await vorher(); } catch (_) { weiter = confirm("Die Sicherung hat nicht geklappt. Trotzdem aktualisieren?"); }
     knopf.disabled = false; knopf.textContent = "Update";
-    if (weiter) window.open(link, "_system");
+    if (weiter) await ladeUndInstalliere(knopf, link);
   } }, "Update");
 }
 
