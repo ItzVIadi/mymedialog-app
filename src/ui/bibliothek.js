@@ -5,7 +5,9 @@ import { alleGenres, filtereNachGenres } from "../genres.js";
 import { ansichtSteuerung } from "./ansicht.js";
 import { statusVon, setzeStatus, standText } from "../status.js";
 import { standZeile, fertigBewerten } from "./fortschritt.js";
-import { passtZuSuche } from "../suchtext.js";
+import { passtZuFilter, jahrWahl, suchTreffer, WERTUNGEN } from "../filter.js";
+import { titelBild } from "./titelbild.js";
+import { symbol } from "./symbole.js";
 import { sicherungsLeiste, verlustLeiste } from "./sicherungsleiste.js";
 import { sortiereTitel, formatWertung, SORTIERUNGEN } from "../sortierung.js";
 import { gruppiere, sortiereEintraege, anzahlText, zaehleGanz } from "../gruppen.js";
@@ -47,13 +49,15 @@ export function zeigeBibliothek(root, ctx) {
   let ordnerFremd = alt.ordnerFremd || null; // fremde Ansicht: geoeffneter Ordner
   let genreModus = alt.genreModus || "alle";
   let genreOffen = false;
+  let jahr = alt.jahr || "", wertungAb = alt.wertungAb || "", favorit = !!alt.favorit;
+  let inNotiz = new Set(); // Titel, die die Suche nur ueber eine Notiz gefunden hat
   let plusOffen = false;
   let sortierung = (() => { const e = bib.zustand.einstellungen.sortierung; if (e && e !== "zuletzt") return e; try { return localStorage.getItem("mymedialog.sortierung") || "wertung-ab"; } catch (_) { return "wertung-ab"; } })();
   if (!SORTIERUNGEN.some(([k]) => k === sortierung)) sortierung = "wertung-ab";
   const raster = h("div", { class: "raster" });
   const kachelAnsicht = ansichtSteuerung(raster, () => { offen = false; genreOffen = false; zeichne(); });
   listenZu = () => { if (offen || genreOffen || kachelAnsicht.offen) { offen = false; genreOffen = false; kachelAnsicht.schliesse(); zeichne(); } };
-  const suchfeld = h("input", { type: "search", value: text, placeholder: "In der Bibliothek suchen…", "aria-label": "Suche in der Bibliothek", oninput: (e) => { text = e.target.value; zeichne(); } });
+  const suchfeld = h("input", { type: "search", value: text, placeholder: "Titel oder Notiz suchen…", "aria-label": "Suche in der Bibliothek", oninput: (e) => { text = e.target.value; zeichne(); } });
   const chips = h("div", { class: "chips" });
   const genreLeiste = h("div", { class: "chips genre-leiste" });
   // Handy: Arten, Sortierung, Genres und Ansicht liegen hinter dem Knopf "Filter"; was gewaehlt ist, bleibt als Chip sichtbar. Am PC steht alles offen da.
@@ -62,14 +66,28 @@ export function zeigeBibliothek(root, ctx) {
   const filterKnopf = h("button", { type: "button", class: "chip filter-knopf", "aria-controls": "filter-feld", onclick: () => { filterOffen = !filterOffen; if (!filterOffen) { offen = false; genreOffen = false; plusOffen = false; kachelAnsicht.schliesse(); } zeichne(); } });
   const gewaehlt = h("div", { class: "chips filter-gewaehlt" });
   function zeichneFilter() {
-    const n = (art === "alle" ? 0 : 1) + genres.length, a = bib.zustand.arten.find((x) => x.id === art);
+    const n = (art === "alle" ? 0 : 1) + genres.length + (jahr ? 1 : 0) + (wertungAb ? 1 : 0) + (favorit ? 1 : 0), a = bib.zustand.arten.find((x) => x.id === art);
     filterKnopf.textContent = "Filter" + (n ? " (" + n + ")" : "") + (filterOffen ? " ▴" : " ▾");
     filterKnopf.classList.toggle("aktiv", n > 0);
     filterKnopf.setAttribute("aria-expanded", String(filterOffen));
     filterFeld.classList.toggle("offen", filterOffen);
     const weg = (name, fn) => h("button", { type: "button", class: "chip aktiv klein", "aria-label": "Filter entfernen: " + name, onclick: () => { fn(); zeichne(); } }, name + " ×");
-    leeren(gewaehlt).append(...(art === "alle" ? [] : [weg(a ? a.plural : art, () => { art = "alle"; })]), ...genres.map((g) => weg(g, () => { genres = genres.filter((x) => x !== g); })));
+    leeren(gewaehlt).append(...(art === "alle" ? [] : [weg(a ? a.plural : art, () => { art = "alle"; })]), ...genres.map((g) => weg(g, () => { genres = genres.filter((x) => x !== g); })),
+      ...(favorit ? [weg("Favoriten", () => { favorit = false; })] : []), ...(jahr ? [weg(jahrName(jahr), () => { jahr = ""; })] : []), ...(wertungAb ? [weg("★ " + WERTUNGEN.find(([k]) => k === wertungAb)[1], () => { wertungAb = ""; })] : []));
     gewaehlt.hidden = filterOffen || !n;
+  }
+  const jahrName = (j) => (j === "ohne" ? "Ohne Jahr" : j);
+  const weitereFilter = h("div", { class: "chips weitere-filter" });
+  function zeichneWeitere(titel, fremd) {
+    if (fremd) favorit = false;
+    const w = jahrWahl(titel), da = [...w.jahrzehnte, ...w.jahre, ...(w.ohne ? ["ohne"] : [])];
+    if (jahr && !da.includes(jahr)) jahr = "";
+    const o = (k, n) => h("option", { value: k, selected: k === jahr }, n);
+    leeren(weitereFilter).append(...[
+      fremd ? null : h("button", { type: "button", class: "chip herz-knopf" + (favorit ? " aktiv" : ""), "aria-pressed": String(favorit), onclick: () => { favorit = !favorit; zeichne(); } }, symbol("herz"), "Favoriten"),
+      h("select", { "aria-label": "Erscheinungsjahr", class: jahr ? "gesetzt" : "", onchange: (e) => { jahr = e.target.value; zeichne(); } }, o("", "Alle Jahre"), w.jahrzehnte.length ? h("optgroup", { label: "Jahrzehnt" }, w.jahrzehnte.map((j) => o(j, j))) : null, w.jahre.length ? h("optgroup", { label: "Jahr" }, w.jahre.map((j) => o(j, j))) : null, w.ohne ? o("ohne", "Ohne Jahr") : null),
+      h("select", { "aria-label": "Wertung", class: wertungAb ? "gesetzt" : "", onchange: (e) => { wertungAb = e.target.value; zeichne(); } }, WERTUNGEN.map(([k, n]) => h("option", { value: k, selected: k === wertungAb }, k && k !== "ohne" ? "★ " + n : n))),
+    ].filter(Boolean));
   }
   const auswahl = h("select", { "aria-label": "Sortierung", onchange: (e) => {
     if (von !== "ich") { sortFremd = e.target.value; zeichne(); return; }
@@ -95,7 +113,7 @@ export function zeigeBibliothek(root, ctx) {
       : h("button", { class: "sekundaer", onclick: async () => { try { uebernehmeGeplant(bib, t); await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ } zeichne(); } }, "Noch anschauen");
     const ziel = mein ? "#/titel/" + encodeURIComponent(mein.id) : null;
     // Bilder reisen im Profil nicht mit: fuer Titel, die man selbst hat, das eigene Bild zeigen.
-    const bild = mein && mein.bild ? h("img", { src: mein.bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, t.titel.slice(0, 1));
+    const bild = titelBild(t, { bild: mein && mein.bild });
     return h("div", { class: "kachel" + (dif !== null && dif >= 3 ? " gross-unterschied" : "") },
       ziel ? h("a", { class: "kachel-bild", href: ziel, "aria-label": t.titel + " bei mir öffnen" }, bild) : h("div", { class: "kachel-bild" }, bild),
       h("div", { class: "kachel-unten" }, h("div", { class: "kachel-text" }, h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ")), wertung), unten));
@@ -112,6 +130,7 @@ export function zeigeBibliothek(root, ctx) {
       status === "geplant" || status === "schaut" ? punkt(status === "geplant" ? "Angeschaut – jetzt bewerten" : "Fertig – jetzt bewerten", () => fertigBewerten(ctx, t))
         : punkt("Neue Bewertung", () => ctx.gehe(profil + "?aktion=sichtung")),
       status === "geplant" ? punkt("Schaue gerade", wechsel("schaut")) : status === "schaut" ? punkt("Abgebrochen", wechsel("abgebrochen")) : status === "abgebrochen" ? punkt("Weiterschauen", wechsel("schaut")) : punkt("Zurück zu „Noch anschauen“", wechsel("geplant")),
+      punkt(t.favorit ? "Favorit entfernen" : "Als Favorit merken", async () => { if (t.favorit) delete t.favorit; else t.favorit = true; try { await ctx.speichern(); } catch (_) {} zeichne(); }),
       punkt("Bild ändern", () => ctx.gehe(profil + "?aktion=bild")),
       punkt("Titel löschen", async () => {
         const n = t.sichtungen.length;
@@ -122,10 +141,10 @@ export function zeigeBibliothek(root, ctx) {
         zeigeRueckgaengig(ctx, "„" + t.titel + "“ gelöscht.", zurueck);
       }, "gefahr"));
     const knopf = h("button", { type: "button", class: "kachel-text", "aria-haspopup": "menu", "aria-expanded": "false", title: "Schnellmenü" },
-      h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ")), wertung, status === "abgebrochen" ? h("span", { class: "vermerk" }, "Abgebrochen" + (t.fortschritt && t.fortschritt.folge ? " bei " + standText(bib.zustand, t) : "")) : null, h("span", { class: "menue-hinweis", "aria-hidden": "true" }, "⋮ Schnellmenü"));
+      h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ")), wertung, status === "abgebrochen" ? h("span", { class: "vermerk" }, "Abgebrochen" + (t.fortschritt && t.fortschritt.folge ? " bei " + standText(bib.zustand, t) : "")) : null, inNotiz.has(t.id) ? h("span", { class: "vermerk" }, "Gefunden in deiner Notiz") : null, h("span", { class: "menue-hinweis", "aria-hidden": "true" }, "⋮ Schnellmenü"));
     const unten = h("div", { class: "kachel-unten" }, menue, knopf);
     const karte = h("div", { class: "kachel" },
-      h("a", { class: "kachel-bild", href: profil, "aria-label": t.titel + " öffnen" }, t.bild ? h("img", { src: t.bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, t.titel.slice(0, 1))),
+      h("a", { class: "kachel-bild", href: profil, "aria-label": t.titel + " öffnen" }, titelBild(t), t.favorit ? h("span", { class: "herz-zeichen", role: "img", "aria-label": "Favorit" }, symbol("herz", "voll")) : null),
       unten, status === "schaut" ? standZeile(ctx, t, zeichne) : null);
     const oeffne = () => { if (menueOffen && menueOffen.karte !== karte) schliesse(); menue.hidden = false; knopf.setAttribute("aria-expanded", "true"); menueOffen = { karte, menue, knopf }; };
     knopf.addEventListener("click", (e) => { e.stopPropagation(); if (menueOffen && menueOffen.karte === karte) schliesse(); else oeffne(); });
@@ -141,7 +160,7 @@ export function zeigeBibliothek(root, ctx) {
     const w = e.gesamt;
     const bild = e.bild || e.erster.bild;
     return h("a", { class: "kachel ordner", href: ziel, "aria-label": "Ordner " + e.name + " öffnen" },
-      h("div", { class: "kachel-bild" }, bild ? h("img", { src: bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, e.name.slice(0, 1)), h("span", { class: "ordner-zeichen", title: "Ordner mit mehreren Teilen", "aria-hidden": "true" }, "📁")),
+      h("div", { class: "kachel-bild" }, titelBild({ titel: e.name, art: e.erster.art, bild }), h("span", { class: "ordner-zeichen", title: "Ordner mit mehreren Teilen", "aria-hidden": "true" }, symbol("ordner"))),
       h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, anzahlText(bib.zustand.gruppen[e.id], e.anzahl, e.gesehen)),
         w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet")));
   }
@@ -197,15 +216,16 @@ export function zeigeBibliothek(root, ctx) {
         : [h("p", { class: "leer" }, "Noch keine Genres. Sie kommen mit den Titeln, oder du fügst eigene im Profil hinzu.")];
       gWrap.append(h("div", { class: "mehr-liste genre-liste" }, modus, h("div", { class: "genre-scroll" }, liste), genres.length ? h("button", { class: "link", onclick: () => { genres = []; zeichne(); } }, "Auswahl zurücksetzen") : null));
     }
-    genreLeiste.append(gWrap, ...genres.map((g) => h("button", { class: "chip aktiv klein", title: "Entfernen", onclick: () => { genres = genres.filter((x) => x !== g); zeichne(); } }, g + " ×")));
+    genreLeiste.append(gWrap, weitereFilter, ...genres.map((g) => h("button", { class: "chip aktiv klein", title: "Entfernen", onclick: () => { genres = genres.filter((x) => x !== g); zeichne(); } }, g + " ×")));
     if (genres.length > 1) genreLeiste.append(h("span", { class: "hinweis" }, genreModus === "alle" ? "Titel mit allen gewählten Genres" : "Titel mit mindestens einem der Genres"));
     genreLeiste.append(kachelAnsicht.menue);
+    zeichneWeitere(alleTitel, !!fp);
     zeichneFilter();
     leeren(raster);
     const q = text.trim();
-    const gefiltert = alleTitel
-      .filter((t) => (art === "alle" || t.art === art) && (!q || [t.titel, ((bib.zustand.gruppen || {})[t.gruppe] || {}).name || ""].concat(t.titelAlt || []).some((n) => passtZuSuche(n, q))))
-    ;
+    inNotiz = new Set();
+    const gefunden = (t) => { if (!q) return true; const r = suchTreffer(t, q, ((bib.zustand.gruppen || {})[t.gruppe] || {}).name || ""); if (r === "notiz") inNotiz.add(t.id); return !!r; };
+    const gefiltert = alleTitel.filter((t) => (art === "alle" || t.art === art) && passtZuFilter(t, { jahr, wertung: wertungAb, favorit }) && gefunden(t));
     let liste = filtereNachGenres(gefiltert, genres, genreModus);
     if (fp && sortFremd === "unterschied") liste = liste.slice().sort((a, b) => (unterschied(zeilen.get(b.id)) ?? -1) - (unterschied(zeilen.get(a.id)) ?? -1) || a.titel.localeCompare(b.titel, "de"));
     else liste = sortiereTitel(liste, fp ? sortFremd : sortierung);
@@ -235,7 +255,7 @@ export function zeigeBibliothek(root, ctx) {
       if (e.typ !== "ordner") { raster.append(fremdKachel(zeilen.get(e.t.id))); continue; }
       const gid = e.id, drin = e.titel, w = e.gesamt;
       raster.append(h("button", { type: "button", class: "kachel ordner", "aria-label": "Ordner " + ordner[gid].name + " öffnen", onclick: () => { ordnerFremd = gid; zeichne(); } },
-        h("div", { class: "kachel-bild" }, (() => { const b = drin.map((x) => (zeilen.get(x.id).mein || {}).bild).find(Boolean); return b ? h("img", { src: b, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, ordner[gid].name.slice(0, 1)); })(), h("span", { class: "ordner-zeichen", "aria-hidden": "true" }, "📁")),
+        h("div", { class: "kachel-bild" }, (() => { const b = drin.map((x) => (zeilen.get(x.id).mein || {}).bild).find(Boolean); return titelBild({ titel: ordner[gid].name, art: drin[0].art, bild: b }); })(), h("span", { class: "ordner-zeichen", "aria-hidden": "true" }, symbol("ordner"))),
         h("div", { class: "kachel-text" }, h("strong", null, ordner[gid].name), h("span", null, drin.length + " Titel"), w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "nicht bewertet"))));
     }
   }
@@ -267,5 +287,5 @@ export function zeigeBibliothek(root, ctx) {
   filterFeld.append(h("div", { class: "leiste" }, chips, auswahl), genreLeiste);
   zeichne();
   if (alt.y) scrollTo(0, alt.y);
-  ctx.beimSchliessen.add(() => { ctx.bibliothekAnsicht = { von, beziehung, sortFremd, ansicht, art, text, genres, ordnerFremd, genreModus, y: scrollY }; });
+  ctx.beimSchliessen.add(() => { ctx.bibliothekAnsicht = { von, beziehung, sortFremd, ansicht, art, text, genres, ordnerFremd, genreModus, jahr, wertungAb, favorit, y: scrollY }; });
 }

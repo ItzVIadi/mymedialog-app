@@ -1,4 +1,6 @@
 import { h, leeren, info } from "./dom.js";
+import { begrenzeBuecher } from "../suchwert.js";
+import { quellenZeile } from "./quellen.js";
 import { artName } from "../arten.js";
 import { sucheAlle } from "../sources/suche.js";
 import { trefferZeile, stelleScrollHer } from "./treffer.js";
@@ -13,8 +15,9 @@ export function zeigeHinzufuegen(root, ctx) {
   const hinweis = h("p", { class: "hinweis", "aria-live": "polite" });
   const feld = h("input", { type: "search", placeholder: "Name eingeben, z. B. Attack on Titan", "aria-label": "Titel suchen", autofocus: !S.letzte, oninput: () => { clearTimeout(uhr); uhr = setTimeout(suche, 450); } });
 
-  const eigenLink = (text = "Nichts dabei? Dann leg den Titel selbst an, zum Beispiel ein Buch oder Spiel, mit eigenem Bild.") => h("div", { class: "aktion-zeile" },
-    h("a", { class: "knopf-link haupt-knopf", href: "#/eigen?name=" + encodeURIComponent(feld.value.trim()) }, "Eigenen Titel anlegen"), h("span", { class: "hinweis" }, text));
+  const eigen = h("a", { class: "knopf-link", href: "#/eigen" }, "Eigenen Titel anlegen"); // nimmt den Suchtext als Namen mit
+  const setzeEigen = () => { const n = feld.value.trim(); eigen.setAttribute("href", "#/eigen" + (n ? "?name=" + encodeURIComponent(n) : "")); };
+  feld.addEventListener("input", setzeEigen);
 
   async function suche() {
     const q = feld.value.trim();
@@ -33,7 +36,7 @@ export function zeigeHinzufuegen(root, ctx) {
     const r = S.letzte;
     leeren(liste);
     if (!r.treffer.length) {
-      liste.append(h("p", { class: "leer" }, r.fehler.length ? "Keine Treffer, und nicht alle Quellen waren erreichbar." : "Keine Treffer."), eigenLink());
+      liste.append(h("p", { class: "leer" }, r.fehler.length ? "Keine Treffer, und nicht alle Quellen waren erreichbar." : "Keine Treffer."), h("p", null, "Leg den Titel oben über „Eigenen Titel anlegen“ selbst an, auch mit eigenem Bild."));
       return;
     }
     const zahl = {}; for (const t of r.treffer) zahl[t.art] = (zahl[t.art] || 0) + 1;
@@ -43,16 +46,16 @@ export function zeigeHinzufuegen(root, ctx) {
       liste.append(h("div", { class: "chips" }, chip("alle", "Alle (" + r.treffer.length + ")"), ...arten.map((a) => chip(a, artName(bib.zustand.arten, a) + " (" + zahl[a] + ")"))));
     }
     if (r.korrektur) liste.append(h("p", { class: "hinweis" }, "Auch gesucht nach „" + r.korrektur + "“."));
-    liste.append(eigenLink());
-    const passend = r.treffer.filter((x) => S.filterArt === "alle" || x.art === S.filterArt);
+    const { liste: passend, weg } = S.filterArt === "alle" ? begrenzeBuecher(r.treffer) : { liste: r.treffer.filter((x) => x.art === S.filterArt), weg: 0 };
     for (const t of passend.slice(0, S.zeige || 20)) liste.append(trefferZeile(ctx, t));
     const rest = passend.length - (S.zeige || 20);
     if (rest > 0) liste.append(h("button", { type: "button", class: "sekundaer", onclick: () => { S.zeige = (S.zeige || 20) + 20; zeigeTreffer(); } }, "Mehr anzeigen (" + rest + " weitere)"));
+    if (weg && rest <= 0) liste.append(h("button", { type: "button", class: "sekundaer", onclick: () => { S.filterArt = "buch"; S.zeige = 20; zeigeTreffer(); scrollTo(0, 0); } }, weg + (weg === 1 ? " weiteres Buch" : " weitere Bücher") + " ansehen"));
   }
 
-  root.append(h("h2", null, "Hinzufügen"), feld, h("p", null, h("a", { class: "knopf-link", href: "#/entdecken" }, "Entdecken: beliebte und beste Titel")), hinweis, liste, h("div", { class: "aktion-zeile" }, h("a", { class: "knopf-link haupt-knopf", href: "#/eigen" }, "Eigenen Titel anlegen"), h("span", { class: "hinweis" }, "Für alles, was die Suche nicht kennt: Buch, Spiel, Film … mit eigenem Bild.")));
+  root.append(h("h2", null, "Hinzufügen"), feld, h("div", { class: "aktion-zeile" }, h("a", { class: "knopf-link", href: "#/entdecken" }, "Entdecken: beliebte und beste Titel"), eigen), hinweis, liste, quellenZeile());
   if (rawgKey) root.append(h("p", { class: "hinweis" }, "Spieledaten von ", h("a", { href: "https://rawg.io", target: "_blank", rel: "noopener noreferrer" }, "RAWG")));
-  if (S.letzte) { feld.value = S.text; zeigeTreffer(); }
+  if (S.letzte) { feld.value = S.text; setzeEigen(); zeigeTreffer(); }
   // Nach der Rueckkehr nicht fokussieren: am Handy ginge sonst jedes Mal die Tastatur auf
   if (!stelleScrollHer(ctx) && !S.letzte) setTimeout(() => feld.focus(), 0);
 }

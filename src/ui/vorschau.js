@@ -1,4 +1,6 @@
 import { h, info } from "./dom.js";
+import { titelBild } from "./titelbild.js";
+import { doppelter } from "../eigen.js";
 import { artName } from "../arten.js";
 import { newTitel } from "../model.js";
 import { setzeStatus } from "../status.js";
@@ -7,6 +9,7 @@ import { gruppeVon } from "../gruppen.js";
 import { serienOrdnerId } from "../sources/bundle.js";
 import { holeBeschreibung } from "../sources/beschreibung.js";
 
+export const doppeltFrage = (da) => "„" + da.titel + "“" + (da.jahr ? " (" + da.jahr + ")" : "") + " ist schon in deiner Bibliothek.\n\nTrotzdem noch einmal hinzufügen?";
 const LANG = 320; // laengere Texte erst gekuerzt zeigen
 const geladen = new Map(); // je Titel nur einmal laden, solange die App offen ist
 
@@ -45,6 +48,8 @@ export function zeigeVorschau(root, ctx) {
 
   async function hinzu(status) {
     fehler.textContent = "";
+    const da = doppelter(bib.zustand, t);
+    if (da && !confirm(doppeltFrage(da))) return;
     try {
       const n = newTitel(t);
       const gid = gruppeVon(bib.zustand, id); if (gid) n.gruppe = gid;
@@ -80,7 +85,7 @@ export function zeigeVorschau(root, ctx) {
     wahl, fehler,
     h("p", { class: "hinweis" }, "Vorschau: Dieser Titel ist noch nicht in deiner Bibliothek. ", info("Du siehst nur, was die Suche gefunden hat. Erst wenn du oben rechts auf „Hinzufügen“ klickst und wählst, wird er gespeichert.")),
     h("div", { class: "profil-kopf" },
-      t.bild ? h("img", { src: t.bild, alt: "" }) : h("div", { class: "ohnebild" }, t.titel.slice(0, 1)),
+      titelBild(t),
       h("div", null, h("h2", null, t.titel),
         h("p", null, [artName(bib.zustand.arten, t.art), t.jahr, (t.sprachen || []).join(", ")].filter(Boolean).join(" · ")),
         (t.autoren || []).length ? h("p", null, "von " + t.autoren.join(", ")) : null,

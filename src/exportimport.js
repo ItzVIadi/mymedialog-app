@@ -61,7 +61,7 @@ function pruefeTitel(schluessel, t) {
     id: t.id, quelle: istText(t.quelle) ? t.quelle : "eigen", quelleId: t.quelleId === undefined ? t.id : String(t.quelleId),
     titel: t.titel, titelAlt: textListe(t.titelAlt || []), jahr: t.jahr ?? null, art: t.art, bild: bildOk(t.bild),
     genres: textListe(t.genres || []), eigeneGenres: textListe(t.eigeneGenres || []), sprachen: textListe(t.sprachen || []),
-    sichtungen, ...(t.geplant === true ? { geplant: true } : t.status === "schaut" || t.status === "abgebrochen" ? { status: t.status } : {}), ...(standOk(t.fortschritt) ? { fortschritt: { folge: t.fortschritt.folge, von: t.fortschritt.von } } : {}), ...(istText(t.gruppe) && GID.test(t.gruppe) ? { gruppe: t.gruppe } : {}), hinzugefuegt: istText(t.hinzugefuegt) ? t.hinzugefuegt : undefined,
+    sichtungen, ...(t.favorit === true ? { favorit: true } : {}), ...(t.geplant === true ? { geplant: true } : t.status === "schaut" || t.status === "abgebrochen" ? { status: t.status } : {}), ...(standOk(t.fortschritt) ? { fortschritt: { folge: t.fortschritt.folge, von: t.fortschritt.von } } : {}), ...(istText(t.gruppe) && GID.test(t.gruppe) ? { gruppe: t.gruppe } : {}), hinzugefuegt: istText(t.hinzugefuegt) ? t.hinzugefuegt : undefined,
   };
 }
 
@@ -75,7 +75,7 @@ export function pruefeEinstellungen(roh) {
   const ein = roh && typeof roh === "object" && !Array.isArray(roh) ? roh : {};
   return {
     notizenTeilen: ein.notizenTeilen !== false, hoverMenue: ein.hoverMenue !== false,
-    sortierung: ["wertung-ab", "wertung-auf", "az", "neu"].includes(ein.sortierung) ? ein.sortierung : "zuletzt",
+    sortierung: ["wertung-ab", "wertung-auf", "az", "neu", "gesehen"].includes(ein.sortierung) ? ein.sortierung : "zuletzt",
     standardTon: istText(ein.standardTon) ? ein.standardTon.slice(0, 40) : "",
   };
 }

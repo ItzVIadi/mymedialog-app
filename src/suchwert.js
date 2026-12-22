@@ -2,6 +2,14 @@
 const ROEMISCH = { ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7", viii: "8", ix: "9", x: "10" };
 export const woerter = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => ROEMISCH[w] || w);
 
+// Unter "Alle" sollen Buecher (Begleitbuecher, Kalender, Baende) die anderen Treffer nicht zudecken. Unter "Buch" stehen alle.
+export function begrenzeBuecher(treffer, hoechstens = 5) {
+  if (treffer.every((t) => t.art === "buch")) return { liste: treffer, weg: 0 };
+  let n = 0;
+  const liste = treffer.filter((t) => t.art !== "buch" || ++n <= hoechstens);
+  return { liste, weg: treffer.length - liste.length };
+}
+
 function abstand(a, b) {
   let vor = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {

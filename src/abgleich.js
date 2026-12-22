@@ -1,8 +1,9 @@
 import { statusVon } from "./status.js";
+import { suchSchluessel } from "./suchtext.js";
 // Vergleicht ein fremdes Profil mit der eigenen Bibliothek und uebernimmt Titel auf die Merkliste ("Noch anschauen").
 import { newTitel, setzeGeplant, istGeplant, gesamtWertung, GESAMT } from "./model.js";
 
-const norm = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+const norm = (s) => suchSchluessel(s || "").trim().replace(/\s+/g, " "); // ohne Akzente: "Pokémon" = "Pokemon"
 const jahrGleich = (a, b) => !a || !b || String(a) === String(b);
 
 // Fuer jeden Titel des Profils: "habe" (gleiche Kennung), "vielleicht" (gleicher Name und gleiche Art, Jahr passt) oder "fehlt".

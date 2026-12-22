@@ -1,5 +1,6 @@
 // Eine Zeile fuer einen gefundenen Titel (Suche und Entdecken).
 import { h } from "./dom.js";
+import { titelBild } from "./titelbild.js";
 import { artName } from "../arten.js";
 import { statusVon } from "../status.js";
 
@@ -20,6 +21,6 @@ export function trefferZeile(ctx, t) {
     if (da) { ctx.gehe("#/titel/" + encodeURIComponent(id) + "?vorhanden=1"); return; }
     ctx.scroll = { von: location.hash, y: scrollY }; ctx.zurueck = location.hash; ctx.vorschau = t; ctx.gehe("#/vorschau");
   } },
-  t.bild ? h("img", { src: t.bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild klein" }, t.titel.slice(0, 1)),
+  titelBild(t, { klein: true }),
   h("div", { class: "kachel-text" }, h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr, (t.sprachen || []).join(", "), (t.autoren || []).join(", ")].filter(Boolean).join(" · ")), h("span", { class: "genres" }, (t.genres || []).slice(0, 4).join(", ")), da ? h("span", { class: "schon" }, { geplant: "✓ Schon auf deiner Merkliste", schaut: "✓ Schaust du gerade" }[statusVon(da)] || "✓ Schon in deiner Bibliothek") : null));
 }

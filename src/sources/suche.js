@@ -124,7 +124,12 @@ export async function sucheAlle(text, { fetch: f = globalThis.fetch, tmdbKey = "
   const treffer = dedupe(ergebnisse.flatMap((e) => e.liste)); const rang = new Map(); ergebnisse.forEach((e, i) => e.liste.forEach((t, n) => rang.set(t, { i, n })));
   // Erst nach Aehnlichkeit (in Stufen), dann nach der Reihenfolge, die die Quelle selbst fuer richtig haelt.
   const stufe = (t) => { const w = wert.get(t) || 0; return w >= 0.99 ? 0 : w >= 0.85 ? 1 : w >= 0.7 ? 2 : w >= 0.6 ? 3 : 4; };
-  const sortierte = treffer.map((t) => ({ t, s: stufe(t), ...rang.get(t) }))
+  // TMDB fuehrt manche Filme unter einem fremden Originaltitel ("Alien Space Battle" = "Attack on Titan"): gibt es genug Titel,
+  // die wirklich so heissen, rutschen sie nach hinten. Buecher stehen bei gleicher Aehnlichkeit hinter Filmen, Serien usw.
+  const suchtNach = [q].concat(korrektur || []), heisstSo = (t) => Math.max(...suchtNach.map((x) => passung(x, [t.titel])));
+  const echte = treffer.filter((t) => t.art !== "buch" && heisstSo(t) >= 0.99).length;
+  const platz = (t) => { const s = stufe(t); return echte >= 2 && t.quelle === "tmdb" && s < 3 && heisstSo(t) < 0.3 ? 3 : s && t.art === "buch" ? s + 0.5 : s; };
+  const sortierte = treffer.map((t) => ({ t, s: platz(t), ...rang.get(t) }))
     .sort((a, b) => a.s - b.s || a.n - b.n || a.i - b.i).map((x) => x.t);
   // Den Hinweis nur zeigen, wenn der Vorschlag auch etwas Passendes gefunden hat
   if (korrektur && !sortierte.some((t) => passung(korrektur, namen(t)) >= 0.85)) korrektur = null;

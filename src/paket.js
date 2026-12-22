@@ -12,10 +12,11 @@ import { teilbar } from "./status.js";
 //             Punkte als 4-Bit-Werte (zwei je Byte, 15 = Fuellwert), [Notiz]
 //   Ab Version 2 nach der Notiz: Staffeln: Anzahl, je (Nr, Name, Punkte wie oben, Folgen: Anzahl, je (Nr, Name, Punkte))
 //   Ab Version 3 nach den Titeln: Ordner: Anzahl, je (Name, Anzahl, Titelnummern). Ordnerbilder reisen nicht mit.
+//   Ab Version 4: Datum = 2 x Tage (ab 2000) bzw. 2 x Tage davor + 1, damit auch Daten vor 2000 passen (0 = unbekannt).
 //   Pruefsumme CRC32 (4 Byte) ueber alles davor.
 
 const MAGIC = [0x57, 0x4c]; // "WL"
-const VERSION = 3;          // 2 = mit Staffeln/Folgen, 3 = mit Ordnern; sonst wird die niedrigste passende geschrieben (aeltere Apps lesen es)
+const VERSION = 4;          // 2 = mit Staffeln/Folgen, 3 = mit Ordnern, 4 = mit "Gesehen am" vor 2000; sonst wird die niedrigste passende geschrieben (aeltere Apps lesen es)
 const MIN_VERSION = 1;
 const MAX_ENTPACKT = 20 * 1024 * 1024;   // Schutz gegen Zip-Bomben
 const MAX_TITEL = 50000;
@@ -71,8 +72,10 @@ class Leser {
 
 const hexZuBytes = (h) => { if (!/^[0-9a-f]{16}$/.test(h || "")) throw new Error("Ungültige Profil-ID"); return Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16))); };
 const bytesZuHex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-const tageVon = (datum) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datum || ""); if (!m) return 0; const t = Date.UTC(+m[1], +m[2] - 1, +m[3]); const d = Math.round(t / 864e5) - TAGE_BIS_2000; return Number.isFinite(d) && d >= 1 ? d : 0; };
-const datumVon = (tage) => (tage <= 0 ? "" : new Date((tage + TAGE_BIS_2000) * 864e5).toISOString().slice(0, 10));
+// Tage seit 1999-12-31: 1 = 2000-01-01, 0 und kleiner = davor; null = kein gueltiges Datum
+const tageVon = (datum) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datum || ""); if (!m || +m[1] < 1800) return null; const t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return t.toISOString().slice(0, 10) === datum ? Math.round(t / 864e5) - TAGE_BIS_2000 : null; };
+const tageAls = (d, version) => (version >= 4 ? (d === null ? 0 : d >= 1 ? 2 * d : 1 - 2 * d) : d !== null && d >= 1 ? d : 0);
+const datumVon = (n, version) => { if (!n) return ""; const d = new Date(((version < 4 ? n : n % 2 ? (1 - n) / 2 : n / 2) + TAGE_BIS_2000) * 864e5); if (Number.isNaN(d.getTime())) throw KAPUTT("Datum"); return d.toISOString().slice(0, 10); };
 const jahrVon = (j) => { const n = parseInt(j, 10); return Number.isInteger(n) && n >= 1800 && n <= 2200 ? n - 1799 : 0; };
 
 // opts: { notizen = true, ids = null (nur diese Titel), profilId, name }
@@ -85,8 +88,8 @@ export function kodiere(zustand, opts = {}) {
   katNamen.set(GESAMT, "Gesamtnote");
   const kats = [];
   const merke = (p) => { for (const k of Object.keys(p || {})) if (!kats.includes(k)) kats.push(k); };
-  let mitStaffeln = false;
-  for (const t of titel) for (const s of t.sichtungen) { merke(s.punkte); for (const st of s.staffeln || []) { mitStaffeln = true; merke(st.punkte); for (const f of st.folgen || []) merke(f.punkte); } }
+  let mitStaffeln = false, vor2000 = false;
+  for (const t of titel) for (const s of t.sichtungen) { const d = tageVon(s.datum); if (d !== null && d < 1) vor2000 = true; merke(s.punkte); for (const st of s.staffeln || []) { mitStaffeln = true; merke(st.punkte); for (const f of st.folgen || []) merke(f.punkte); } }
   if (kats.length > MAX_KATEGORIEN) throw new Error("Zu viele Kategorien im Paket");
 
   const texte = []; const index = new Map();
@@ -97,7 +100,7 @@ export function kodiere(zustand, opts = {}) {
 
   const ordner = new Map();
   titel.forEach((t, n) => { if (t.gruppe && (zustand.gruppen || {})[t.gruppe]) ordner.set(t.gruppe, (ordner.get(t.gruppe) || []).concat(n)); });
-  const version = ordner.size ? 3 : mitStaffeln ? 2 : 1;
+  const version = vor2000 ? 4 : ordner.size ? 3 : mitStaffeln ? 2 : 1;
 
   const w = new Schreiber();
   w.byte(MAGIC[0]); w.byte(MAGIC[1]); w.byte(version); w.byte(notizen ? 1 : 0);
@@ -119,7 +122,7 @@ export function kodiere(zustand, opts = {}) {
     const g = genresVon(t); w.varint(g.length); for (const x of g) w.varint(nr(x));
     w.varint(t.sichtungen.length);
     for (const s of t.sichtungen) {
-      w.varint(nr(s.ton)); w.varint(nr(s.untertitel)); w.varint(tageVon(s.datum));
+      w.varint(nr(s.ton)); w.varint(nr(s.untertitel)); w.varint(tageAls(tageVon(s.datum), version));
       schreibePunkte(s.punkte);
       if (notizen) w.str(kurz(s.notiz, GRENZE.notiz));
       if (version >= 2) {
@@ -185,7 +188,7 @@ export function dekodiere(bytes) {
     const nS = r.varint(); if (nS > 1000) throw KAPUTT("zu viele Bewertungen");
     const sichtungen = [];
     for (let s = 0; s < nS; s++) {
-      const ton = text(r.varint()), untertitel = text(r.varint()); const datum = datumVon(r.varint());
+      const ton = text(r.varint()), untertitel = text(r.varint()); const datum = datumVon(r.varint(), version);
       const punkte = lesePunkte();
       const eintrag = { id: profilId + "-" + id + "-" + s, ton, untertitel, datum, punkte, notiz: notizen ? r.str(GRENZE.notiz) : "" };
       if (version >= 2) {

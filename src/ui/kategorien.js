@@ -28,6 +28,7 @@ export function zeigeKategorien(root, ctx) {
   const versteckt = bib.zustand.kategorien.filter((c) => !c.aktiv);
   root.append(...[h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"),
     h("h2", null, "Kategorien ", info("Beim Bewerten wählst du, in welchen Kategorien du Punkte vergibst. Nicht jede Kategorie passt zu jeder Art: „Spielspaß“ ergibt bei einem Buch wenig Sinn. Wähle oben eine Art und hake an, für welche Arten eine Kategorie gelten soll. Neue Kategorien, die du in einer Art-Ansicht anlegst, gelten nur dort. Ausgeblendete Kategorien verschwinden nur aus der Auswahl, alte Bewertungen bleiben.")),
+    h("p", null, "Kategorien sind das, was du benotest, zum Beispiel „Story“ oder „Musik“. Genres wie „Drama“ stehen getrennt davon auf der Seite des Titels."),
     h("div", { class: "chips" }, chip("alle", "Alle Arten"), bib.zustand.arten.map((a) => chip(a.id, a.plural || a.name))),
     h("p", { class: "hinweis" }, st.art === "alle" ? "Die am häufigsten benutzten stehen beim Bewerten oben." : "Diese Kategorien siehst du beim Bewerten von " + artName(bib.zustand.arten, st.art) + ". Häkchen weg = gilt dafür nicht."),
     h("ul", { class: "kat-liste" }, sortiert(bib.zustand.kategorien).map(zeile)),

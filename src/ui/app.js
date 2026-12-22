@@ -1,4 +1,7 @@
 import { h, leeren } from "./dom.js";
+import { symbol } from "./symbole.js";
+import { ohneBild } from "./titelbild.js";
+import { starteAussehen } from "./aussehen.js";
 import { ueberwacheUpdates, pruefeAppUpdate, updateKnopf, versionText } from "./update.js";
 import { Bibliothek, speicherIndexedDB } from "../store.js";
 import { exportiere, importiere } from "../exportimport.js";
@@ -31,13 +34,14 @@ const sichererName = (x) => { try { return decodeURIComponent(x); } catch (_) { 
 document.addEventListener("error", (e) => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement)) return;
-  const kasten = img.closest(".kachel, .teil, .profil-kopf");
+  const kasten = img.closest(".kachel, .teil, .profil-kopf, .treffer-zeile");
   const name = kasten && kasten.querySelector("strong, h2");
-  if (name) img.replaceWith(h("div", { class: kasten.classList.contains("teil") ? "ohnebild klein" : "ohnebild" }, name.textContent.slice(0, 1)));
+  if (name) img.replaceWith(ohneBild(img.dataset.art, name.textContent, kasten.matches(".teil, .treffer-zeile") ? "klein" : ""));
 }, true);
 
 async function start() {
   const adapter = speicherIndexedDB();
+  await starteAussehen(adapter);
   const bib = await Bibliothek.laden(adapter);
   const schluessel = await ladeSchluessel();
   const tmdbKey = schluessel.tmdb, rawgKey = schluessel.rawg;
@@ -45,7 +49,7 @@ async function start() {
   const alarm = h("div", { class: "alarm", role: "alert", hidden: true });
   document.body.insertBefore(alarm, document.getElementById("app"));
   if (bib.warnung) { alarm.hidden = false; alarm.textContent = bib.warnung; }
-  const ctx = { bib, adapter, tmdbKey, rawgKey, beimSchliessen: new Set(), speichern: async () => { try { await bib.speichern(); alarm.hidden = true; } catch (e) { alarm.hidden = false; alarm.textContent = "Speichern ist fehlgeschlagen (" + e.message + "). Bitte jetzt „Jetzt sichern“ nutzen, damit nichts verloren geht."; throw e; } }, gehe: (hash) => { location.hash = hash; }, ersetze: (hash) => location.replace(hash), neu: () => route() };
+  const ctx = { bib, adapter, tmdbKey, rawgKey, beimSchliessen: new Set(), speichern: async () => { try { await bib.speichern(); alarm.hidden = true; } catch (e) { alarm.hidden = false; alarm.textContent = "Speichern ist fehlgeschlagen (" + e.message + "). Bitte jetzt „Jetzt sichern“ nutzen, damit nichts verloren geht."; throw e; } }, gehe: (hash) => { location.hash = hash; }, ersetze: (hash) => location.replace(hash), neu: () => route(), kopfNeu: () => navigation() };
 
   // Mehrere Fenster: nach jedem Speichern Bescheid geben; die anderen holen sich den neuen Stand.
   const kanal = typeof BroadcastChannel === "function" ? new BroadcastChannel("mymedialog") : null;
@@ -65,11 +69,11 @@ async function start() {
   bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); if (kanal) kanal.postMessage("gespeichert"); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
 
   // Kopfzeile: Logo und Name in der Mitte, links der Knopf fuer die Seitenleiste, rechts Speicherstatus und Name.
-  const EINTRAEGE = [["#/", "📚", "Bibliothek"], ["#/neu", "➕", "Hinzufügen"], ["#/statistik", "📊", "Statistik"], ["#/kategorien", "🏷️", "Kategorien"], ["#/teilen", "🔗", "Teilen"], ["#/profile", "👥", "Profile"], ["#/sicherung", "💾", "Sicherung"], ["#/einstellungen", "⚙️", "Einstellungen"]];
+  const EINTRAEGE = [["#/", "bibliothek", "Bibliothek"], ["#/neu", "neu", "Hinzufügen"], ["#/statistik", "statistik", "Statistik"], ["#/kategorien", "kategorien", "Kategorien"], ["#/teilen", "teilen", "Teilen"], ["#/profile", "profile", "Profile"], ["#/sicherung", "sicherung", "Sicherung"], ["#/einstellungen", "einstellungen", "Einstellungen"]];
   const seitenleiste = h("nav", { class: "seitenleiste", "aria-label": "Hauptmenü" });
   const abdeckung = h("div", { class: "abdeckung", hidden: true });
   const setzeLeiste = (auf) => { seitenleiste.classList.toggle("offen", auf); abdeckung.hidden = !auf; menueKnopf.setAttribute("aria-expanded", String(auf)); };
-  const menueKnopf = h("button", { type: "button", class: "menue-knopf", "aria-label": "Menü ein- oder ausklappen", "aria-expanded": "false", onclick: () => setzeLeiste(!seitenleiste.classList.contains("offen")) }, "☰");
+  const menueKnopf = h("button", { type: "button", class: "menue-knopf", "aria-label": "Menü ein- oder ausklappen", "aria-expanded": "false", onclick: () => setzeLeiste(!seitenleiste.classList.contains("offen")) }, symbol("menue"));
   abdeckung.addEventListener("click", () => setzeLeiste(false));
   const mitMausNav = () => matchMedia("(hover: hover) and (min-width: 700px)").matches;
   seitenleiste.addEventListener("mouseenter", () => { if (mitMausNav()) setzeLeiste(true); });
@@ -85,7 +89,7 @@ async function start() {
     const hat = !!bib.zustand.name;
     document.body.classList.toggle("ohne-menue", !hat);
     leeren(seitenleiste);
-    if (hat) seitenleiste.append(...EINTRAEGE.map(([ziel, symbol, name]) => h("a", { href: ziel, class: gefunden && gefunden[0] === ziel ? "aktiv" : "", "aria-current": gefunden && gefunden[0] === ziel ? "page" : false, title: name }, h("span", { class: "symbol", "aria-hidden": "true" }, symbol), h("span", { class: "text" }, name))));
+    if (hat) seitenleiste.append(...EINTRAEGE.map(([ziel, zeichen, name]) => h("a", { href: ziel, class: gefunden && gefunden[0] === ziel ? "aktiv" : "", "aria-current": gefunden && gefunden[0] === ziel ? "page" : false, title: name }, h("span", { class: "symbol" }, symbol(zeichen)), h("span", { class: "text" }, name))));
     leeren(kopf);
     kopf.append(hat ? menueKnopf : h("span", { class: "menue-platz" }),
       h("a", { class: "marke", href: "#/", "aria-label": "MyMedialog, zur Bibliothek" }, h("img", { src: "icons/icon-192.png", alt: "", width: 32, height: 32 }), h("h1", null, "MyMedialog")),

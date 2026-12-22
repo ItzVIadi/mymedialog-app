@@ -1,5 +1,7 @@
 import { versionText } from "./update.js";
 import { h, info } from "./dom.js";
+import { aussehenAbschnitt } from "./aussehen.js";
+import { quellenAbschnitt } from "./quellen.js";
 import { erzeugePaket } from "../paket.js";
 import { auswahlIds, anzahlGeteilt, empfehlung, linkAus, profilDateiName } from "../teilen.js";
 import { download, istNativ, basisAdresse, teileLink } from "./sicherung.js";
@@ -79,31 +81,38 @@ export function zeigeTeilen(root, ctx) {
 export function zeigeEinstellungen(root, ctx) {
   const { bib } = ctx;
   const e = bib.zustand.einstellungen;
-  const meld = h("p", { class: "hinweis", "aria-live": "polite" });
+  const meld = h("p", { class: "hinweis einst-meldung", role: "status" });
   const sichere = async () => { try { await ctx.speichern(); meld.textContent = "Gespeichert ✓"; } catch (_) { meld.textContent = ""; } };
   const haken = (feld, text, erklaerung) => { const i = h("input", { type: "checkbox", checked: e[feld], onchange: () => { e[feld] = i.checked; sichere(); } }); return h("label", { class: "haken" }, i, h("span", { class: "haken-text" }, text + " ", info(erklaerung))); };
 
-  const name = h("input", { type: "text", maxlength: 40, value: bib.zustand.name || "", "aria-label": "Dein Name" });
-  const nameOk = h("button", { class: "sekundaer", onclick: async () => { if (!name.value.trim()) { meld.textContent = "Der Name darf nicht leer sein."; return; } bib.setzeName(name.value); await sichere(); ctx.neu(); } }, "Name speichern");
+  // Alles speichert sofort: Textfelder kurz nach dem Tippen, beim Verlassen des Feldes und beim Seitenwechsel.
+  const textfeld = (attrs, setze) => {
+    let uhr = null, offen = false;
+    const jetzt = () => { clearTimeout(uhr); if (offen) { offen = false; setze(feld.value.trim()); } };
+    const feld = h("input", { type: "text", maxlength: 40, ...attrs, oninput: () => { offen = true; clearTimeout(uhr); uhr = setTimeout(jetzt, 700); }, onchange: jetzt });
+    ctx.beimSchliessen.add(jetzt);
+    return feld;
+  };
+  const name = textfeld({ value: bib.zustand.name || "", "aria-label": "Dein Name" }, (w) => { if (!w) { meld.textContent = "Der Name darf nicht leer sein. Es bleibt bei „" + bib.zustand.name + "“."; return; } bib.setzeName(w); sichere(); ctx.kopfNeu(); });
   const sortierung = h("select", { "aria-label": "Sortierung beim Öffnen", onchange: () => { e.sortierung = sortierung.value; sichere(); } },
     [["zuletzt", "Zuletzt benutzte"], ...SORTIERUNGEN].map(([k, n]) => h("option", { value: k, selected: e.sortierung === k }, n)));
-  const ton = h("input", { type: "text", maxlength: 40, value: e.standardTon, placeholder: "z. B. Deutsch", "aria-label": "Standard-Ton-Sprache" });
-  const tonOk = h("button", { class: "sekundaer", onclick: () => { e.standardTon = ton.value.trim().slice(0, 40); sichere(); } }, "Speichern");
-
+  const ton = textfeld({ value: e.standardTon, placeholder: "z. B. Deutsch", "aria-label": "Standard-Ton-Sprache" }, (w) => { e.standardTon = w.slice(0, 40); sichere(); });
   const version = h("p", { class: "hinweis version" });
   versionText().then((t) => { version.textContent = t; });
 
-  root.append(h("h2", null, "Einstellungen"),
+  root.append(h("h2", null, "Einstellungen"), h("p", { class: "hinweis" }, "Jede Änderung wird sofort gespeichert."),
     h("section", { class: "einst" }, h("h3", null, "Profil"),
-      h("label", null, "Dein Name ", info("Dieser Name steht in der Kopfzeile und erscheint bei anderen, wenn du dein Profil teilst. Wer ein früher geteiltes Profil schon hat, sieht den neuen Namen erst nach einem neuen Teilen."), name), h("div", { class: "zeile" }, nameOk)),
+      h("label", null, "Dein Name ", info("Dieser Name steht in der Kopfzeile und erscheint bei anderen, wenn du dein Profil teilst. Wer ein früher geteiltes Profil schon hat, sieht den neuen Namen erst nach einem neuen Teilen."), name)),
+    aussehenAbschnitt(ctx),
     h("section", { class: "einst" }, h("h3", null, "Bibliothek"),
       h("label", null, "Sortierung beim Öffnen ", info("„Zuletzt benutzte“ merkt sich, was du zuletzt in der Bibliothek gewählt hast. Eine feste Wahl hier gilt jedes Mal beim Öffnen."), sortierung),
       haken("hoverMenue", "Schnellmenü öffnet beim Darüberfahren mit der Maus", "Am PC öffnet sich das Menü einer Kachel schon, wenn du mit der Maus darüberfährst. Ohne Haken öffnet es sich nur per Klick. Am Handy gilt immer Tippen.")),
     h("section", { class: "einst" }, h("h3", null, "Bewerten"),
-      h("label", null, "Standard-Ton-Sprache ", info("Wird bei einer neuen Bewertung vorausgefüllt, wenn der Titel keine eigene Sprache mitbringt. Du kannst sie bei jeder Bewertung ändern."), ton), h("div", { class: "zeile" }, tonOk)),
+      h("label", null, "Standard-Ton-Sprache ", info("Wird bei einer neuen Bewertung vorausgefüllt, wenn der Titel keine eigene Sprache mitbringt. Du kannst sie bei jeder Bewertung ändern."), ton)),
     h("section", { class: "einst" }, h("h3", null, "Teilen"),
       haken("notizenTeilen", "Beim Teilen standardmäßig meine Notizen mitschicken", "Beim Erstellen eines Pakets kannst du das für dieses eine Paket trotzdem ändern. Titel auf „Noch anschauen“ werden nie geteilt.")),
     h("section", { class: "einst" }, h("h3", null, "Daten"),
       h("p", { class: "hinweis" }, (istNativ() ? "Deine Daten liegen nur auf diesem Gerät" : "Deine Daten liegen nur in diesem Browser auf diesem Gerät") + (ctx.dauerhaft ? " (das Gerät hat sie als dauerhaft markiert)." : ".") + " Sichere sie regelmäßig als Datei."),
-      h("div", { class: "zeile" }, h("a", { class: "knopf-link", href: "#/sicherung" }, "Zur Sicherung"))), meld, version);
+      h("div", { class: "zeile" }, h("a", { class: "knopf-link", href: "#/sicherung" }, "Zur Sicherung"))), quellenAbschnitt(ctx.rawgKey), meld, version);
+  if (/zu=quellen/.test(location.hash)) setTimeout(() => root.querySelector("#quellen").scrollIntoView(), 0);
 }

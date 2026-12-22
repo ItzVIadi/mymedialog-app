@@ -1,5 +1,6 @@
 // Ordner fuer zusammengehoerige Titel: Hinweis "gehoert zu einer Reihe", Auswahl der Teile und Uebersicht.
 import { h, leeren, info } from "./dom.js";
+import { titelBild } from "./titelbild.js";
 import { ladeBundle, serienOrdnerId } from "../sources/bundle.js";
 import { passtZuSuche } from "../suchtext.js";
 import { merkeBundle, ordnerWertung, gruppeVon, teilId, mitglieder, staffelnMitDaten, uebernehmeSerie, inOrdner, ausOrdner, benenneOrdner, setzeOrdnerBild, anzahlText } from "../gruppen.js";
@@ -13,7 +14,7 @@ import { zeigeRueckgaengig } from "./rueckgaengig.js";
 
 const FORMAT = { TV: "Serie", TV_SHORT: "Kurzserie", MOVIE: "Film", OVA: "OVA", ONA: "Web-Serie", SPECIAL: "Special", STAFFEL: "Staffel", MANGA: "Manga", NOVEL: "Roman", ONE_SHOT: "One-Shot" };
 const teilText = (x) => [FORMAT[x.format], x.offen ? (x.jahr ? "angekündigt für " + x.jahr : "angekündigt") : x.jahr, x.folgen ? x.folgen + (x.folgen === 1 ? " Folge" : " Folgen") : null].filter(Boolean).join(" · ");
-const bildVon = (x) => (x.bild ? h("img", { src: x.bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild klein" }, x.titel.slice(0, 1)));
+const bildVon = (x) => titelBild(x, { klein: true });
 
 // Je Titel nur einmal pro Sitzung bei der Quelle nachfragen
 export function hole(ctx, t) {

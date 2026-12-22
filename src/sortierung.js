@@ -7,7 +7,11 @@ export const SORTIERUNGEN = [
   ["wertung-auf", "Schlechteste zuerst"],
   ["az", "A bis Z"],
   ["neu", "Zuletzt hinzugefügt"],
+  ["gesehen", "Zuletzt gesehen"],
 ];
+
+// Neuestes "Gesehen am" aller Bewertungen, "" ohne Datum.
+export const zuletztGesehen = (t) => (t.sichtungen || []).reduce((d, s) => (s.datum > d ? s.datum : d), "");
 
 export function sortiereTitel(liste, modus) {
   const l = liste.slice();
@@ -23,6 +27,7 @@ export function sortiereTitel(liste, modus) {
     });
   }
   if (modus === "neu") return l.sort((a, b) => String(b.hinzugefuegt || "").localeCompare(String(a.hinzugefuegt || "")) || name(a, b));
+  if (modus === "gesehen") return l.sort((a, b) => zuletztGesehen(b).localeCompare(zuletztGesehen(a)) || name(a, b));
   return l.sort(name);
 }
 

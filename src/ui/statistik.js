@@ -1,6 +1,7 @@
 import { h, leeren, info } from "./dom.js";
 import { statistik, rueckblick, jahreVon } from "../statistik.js";
 import { formatWertung } from "../sortierung.js";
+import { titelBild } from "./titelbild.js";
 import { artName } from "../arten.js";
 
 const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
@@ -53,7 +54,7 @@ export function zeigeStatistik(root, ctx) {
       h("div", { class: "st-raster" },
         h("div", null, h("h4", null, "Bewertungen je Monat"), saeulen(r.monate, MONATE.map((m) => m.slice(0, 1)), (i, w) => MONATE[i] + ": " + mehrzahl(w, "Bewertung", "Bewertungen"))),
         h("div", null, h("h4", null, "Deine besten Titel"), h("ol", { class: "st-beste" }, r.beste.map(({ titel: t, wert }) => h("li", null, h("a", { href: "#/titel/" + encodeURIComponent(t.id) },
-          t.bild ? h("img", { src: t.bild, alt: "", loading: "lazy" }) : h("span", { class: "st-ohnebild", "aria-hidden": "true" }, t.titel.slice(0, 1)),
+          titelBild(t, { klein: true }),
           h("span", { class: "st-titel" }, t.titel, h("span", { class: "st-zusatz" }, artName(z.arten || [], t.art))), h("strong", null, "★\u00a0" + formatWertung(wert)))))))));
   }
   zeichne();

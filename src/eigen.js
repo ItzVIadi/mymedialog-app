@@ -1,4 +1,5 @@
 import { newTitel } from "./model.js";
+import { suchSchluessel } from "./suchtext.js";
 
 export function pruefeJahr(wert) {
   const s = String(wert === null || wert === undefined ? "" : wert).trim();
@@ -11,6 +12,14 @@ export function pruefeJahr(wert) {
 }
 
 const norm = (s) => String(s).trim().toLowerCase().replace(/\s+/g, " ");
+const lose = (s) => norm(suchSchluessel(s || ""));
+
+// Gibt es den Titel wahrscheinlich schon? Gleicher Name (auch Zweitname, ohne Akzente) und gleiche Art; verschiedene Jahre sind verschiedene Titel.
+export function doppelter(zustand, { titel, art, jahr }) {
+  const n = lose(titel);
+  if (!n) return null;
+  return Object.values(zustand.titel).find((t) => t.art === art && (!t.jahr || !jahr || String(t.jahr) === String(jahr)) && [t.titel].concat(t.titelAlt || []).some((x) => lose(x) === n)) || null;
+}
 
 export function erstelleEigenenTitel(zustand, e) {
   const name = String((e && e.titel) || "").trim();
