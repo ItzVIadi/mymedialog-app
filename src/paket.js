@@ -1,3 +1,4 @@
+import { GESAMT } from "./model.js";
 // Teilen-Paket: kompaktes Binaerformat (Version 1) -> deflate-raw -> Base64url.
 // Nutzt nur Browser-/Node-Bordmittel (TextEncoder, CompressionStream), keine Bibliothek.
 //
@@ -80,6 +81,7 @@ export function kodiere(zustand, opts = {}) {
   const nurIds = opts.ids ? new Set(opts.ids) : null;
   const titel = Object.values(zustand.titel).filter((t) => t.geplant !== true && (!nurIds || nurIds.has(t.id))); // "Noch anschauen" bleibt privat
   const katNamen = new Map((zustand.kategorien || []).map((c) => [c.id, c.name]));
+  katNamen.set(GESAMT, "Gesamtnote");
   const kats = [];
   const merke = (p) => { for (const k of Object.keys(p || {})) if (!kats.includes(k)) kats.push(k); };
   let mitStaffeln = false;

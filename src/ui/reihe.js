@@ -89,11 +89,13 @@ export function zeigeReihe(root, ctx) {
   speichern.addEventListener("click", async () => {
     fehler.textContent = "";
     if (!zaehle() && !wandert.size && !bundle.teile.some((x) => Object.hasOwn(z.titel, teilId(x)))) { fehler.textContent = "Wähle mindestens einen Teil aus."; return; }
+    const gesehen = [...wahlen].filter(([, s]) => s.value === "gesehen").map(([id]) => id);
     merkeBundle(ctx.bib, bundle, Object.fromEntries([...wahlen].map(([id, s]) => [id, s.value])));
     if (alt) uebernehmeSerie(ctx.bib, alt.id, bundle);
     try { await ctx.speichern(); } catch (_) { return; }
     ctx.reihe = null; ctx.vorschau = null;
-    ctx.ersetze("#/ordner/" + encodeURIComponent(bundle.id));
+    // Genau ein Teil neu angeschaut: gleich bewerten (zurueck geht es von dort in den Ordner)
+    ctx.ersetze(gesehen.length === 1 && Object.hasOwn(z.titel, gesehen[0]) ? "#/titel/" + encodeURIComponent(gesehen[0]) + "?aktion=sichtung" : "#/ordner/" + encodeURIComponent(bundle.id));
   });
   beschrifte();
   root.append(h("a", { href: "#/neu", class: "zurueck", onclick: (e) => { e.preventDefault(); history.back(); } }, "← Zurück"), h("h2", null, bundle.name),

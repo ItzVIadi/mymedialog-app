@@ -33,6 +33,11 @@ export function setPunkt(sichtung, kategorieId, wert) {
   sichtung.punkte[kategorieId] = wert;
 }
 
+// Gesamtnote: liegt wie eine Kategorie in "punkte" (reist so beim Sichern und Teilen mit). Ist sie gesetzt, gilt genau sie;
+// Kategorien, Staffeln und Folgen sind dann nur Einzelheiten. Die Kennung kann keine eigene Kategorie bekommen (slug beginnt nie mit "-").
+export const GESAMT = "-gesamt";
+export const hatGesamt = (sichtung) => Object.hasOwn((sichtung && sichtung.punkte) || {}, GESAMT);
+
 const mittel = (liste) => (liste.length ? liste.reduce((a, b) => a + b, 0) / liste.length : null);
 export const punkteMittel = (punkte) => mittel(Object.values(punkte || {}));
 
@@ -46,6 +51,7 @@ export function staffelWert(staffel) {
 
 // Bewertung: der Gesamteindruck (eigene Kategorien) und jede bewertete Staffel zaehlen je gleich viel.
 export function durchschnitt(sichtung) {
+  if (hatGesamt(sichtung)) return sichtung.punkte[GESAMT];
   const teile = [punkteMittel(sichtung.punkte), ...(sichtung.staffeln || []).map(staffelWert)].filter((x) => x !== null);
   return mittel(teile);
 }
@@ -86,7 +92,14 @@ export function gesamtWertung(titel) {
 
 // Aus wie vielen Kategorien der Mittelwert eines Titels berechnet ist ({min,max} ueber alle bewerteten Bewertungen), sonst null.
 export function kategorienSpanne(titel) {
-  const n = (titel.sichtungen || []).map((x) => Object.keys(x.punkte || {}).length).filter((k) => k > 0);
+  const n = (titel.sichtungen || []).filter((x) => !hatGesamt(x)).map((x) => Object.keys(x.punkte || {}).length).filter((k) => k > 0);
   return n.length ? { min: Math.min(...n), max: Math.max(...n) } : null;
+}
+// Woher die Wertung eines Titels kommt, fuer Titelseite und Hinweise ("" ohne Wertung).
+export function woraus(titel) {
+  const s = (titel.sichtungen || []).filter((x) => durchschnitt(x) !== null), sp = spanneText(kategorienSpanne(titel));
+  if (!s.length) return "";
+  if (s.length > 1) return "Mittelwert aller Bewertungen" + (sp && !s.some(hatGesamt) ? ", " + sp : "");
+  return hatGesamt(s[0]) ? "Gesamtnote" : sp ? "Mittelwert " + sp : "Mittelwert der Staffeln und Folgen";
 }
 export const spanneText = (sp) => (sp ? "aus " + (sp.min === sp.max ? sp.min : sp.min + "–" + sp.max) + (sp.max === 1 ? " Kategorie" : " Kategorien") : "");

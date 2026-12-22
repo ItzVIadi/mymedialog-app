@@ -3,7 +3,7 @@ import { oeffneScanner } from "./scanner.js";
 import { lesePaketRoh } from "../paket.js";
 import { paketFehlerText } from "../paketfehler.js";
 import { paketAusHash, aktualisierungsText, PROFIL_DATEITYPEN } from "../teilen.js";
-import { gesamtWertung, kategorienSpanne, spanneText, istGeplant } from "../model.js";
+import { gesamtWertung, woraus, istGeplant } from "../model.js";
 import { abgleich, uebernehmeGeplant, vergleiche } from "../abgleich.js";
 import { vergleichsBlock } from "./vergleich.js";
 import { formatWertung } from "../sortierung.js";
@@ -88,7 +88,7 @@ export function zeigeFremdesProfil(root, ctx, id) {
   function zeile(r) {
     const { t, status, mein } = r;
     const w = gesamtWertung(t);
-    const fremd = (w !== null ? "★ " + formatWertung(w) + " " + spanneText(kategorienSpanne(t)) : "unbewertet");
+    const fremd = (w !== null ? "★ " + formatWertung(w) + " (" + woraus(t) + ")" : "unbewertet");
     let rechts;
     if (status === "habe" || status === "vielleicht") {
       const merk = istGeplant(mein);

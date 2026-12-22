@@ -1,6 +1,6 @@
 import { h, leeren, info } from "./dom.js";
 import { artName, artHinzufuegen, chipAufteilung } from "../arten.js";
-import { gesamtWertung, kategorienSpanne, spanneText, istGeplant, setzeGeplant } from "../model.js";
+import { gesamtWertung, kategorienSpanne, woraus, istGeplant, setzeGeplant } from "../model.js";
 import { alleGenres, filtereNachGenres } from "../genres.js";
 import { ansichtSteuerung } from "./ansicht.js";
 import { passtZuSuche } from "../suchtext.js";
@@ -26,7 +26,7 @@ const mitMaus = () => hoverErlaubt && globalThis.matchMedia && matchMedia("(hove
 
 
 // "2 Kat." bzw. "2–4 Kat.": Aus so vielen Kategorien ist der Mittelwert berechnet.
-const katKurz = (sp) => (sp ? (sp.min === sp.max ? sp.min : sp.min + "–" + sp.max) + " Kat." : "");
+const katKurz = (sp) => (sp ? " · " + (sp.min === sp.max ? sp.min : sp.min + "–" + sp.max) + " Kat." : "");
 
 export function zeigeBibliothek(root, ctx) {
   const { bib } = ctx;
@@ -70,7 +70,7 @@ export function zeigeBibliothek(root, ctx) {
     const dif = unterschied(r);
     const merk = mein && istGeplant(mein);
     const meinW = mein ? gesamtWertung(mein) : null;
-    const wertung = w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w), h("small", { class: "aus", title: "Mittelwert " + spanneText(kategorienSpanne(t)) }, " · " + katKurz(kategorienSpanne(t)))) : h("span", { class: "unbewertet" }, "nicht bewertet");
+    const wertung = w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w), h("small", { class: "aus", title: woraus(t) }, katKurz(kategorienSpanne(t)))) : h("span", { class: "unbewertet" }, "nicht bewertet");
     const unten = mein
       ? h("span", { class: "abgleich " + status }, (status === "vielleicht" ? "Vielleicht: " : "") + (merk ? "auf deiner Merkliste" : "Du: " + (meinW !== null ? "★ " + formatWertung(meinW) : "unbewertet") + (dif !== null && dif >= 3 ? " · Unterschied " + formatWertung(dif) : "")))
       : h("button", { class: "sekundaer", onclick: async () => { try { uebernehmeGeplant(bib, t); await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ } zeichne(); } }, "Noch anschauen");
@@ -85,7 +85,7 @@ export function zeigeBibliothek(root, ctx) {
   function kachel(t) {
     const w = gesamtWertung(t);
     const profil = "#/titel/" + encodeURIComponent(t.id);
-    const wertung = w !== null ? h("span", { class: "wertung", title: "Mittelwert " + spanneText(kategorienSpanne(t)) }, "★ " + formatWertung(w), h("small", { class: "aus", title: "Mittelwert " + spanneText(kategorienSpanne(t)) }, " · " + katKurz(kategorienSpanne(t)))) : h("span", { class: "unbewertet" }, "noch nicht bewertet");
+    const wertung = w !== null ? h("span", { class: "wertung", title: woraus(t) }, "★ " + formatWertung(w), h("small", { class: "aus", title: woraus(t) }, katKurz(kategorienSpanne(t)))) : h("span", { class: "unbewertet" }, "noch nicht bewertet");
     const punkt = (text, fn, extra = "") => h("button", { type: "button", role: "menuitem", class: "menue-punkt " + extra, onclick: (e) => { e.stopPropagation(); schliesse(); fn(); } }, text);
     const menue = h("div", { class: "schnellmenue", role: "menu", "aria-label": "Schnellmenü für " + t.titel, hidden: true },
       punkt("Profil öffnen", () => ctx.gehe(profil)),

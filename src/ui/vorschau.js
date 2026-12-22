@@ -27,7 +27,7 @@ export function zeigeVorschau(root, ctx) {
       const r = bib.titelHinzufuegen(n);
       if (r.neu) await ctx.speichern();
       ctx.vorschau = null;
-      ctx.ersetze("#/titel/" + encodeURIComponent(r.titel.id));
+      ctx.ersetze("#/titel/" + encodeURIComponent(r.titel.id) + (geplant ? "" : "?aktion=sichtung")); // gesehen: gleich bewerten
     } catch (e) { fehler.textContent = "Konnte nicht hinzugefügt werden: " + e.message; }
   }
   wahl.append(h("p", { class: "hinweis" }, "Wohin soll der Titel?"),

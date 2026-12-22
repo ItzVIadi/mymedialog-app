@@ -1,5 +1,5 @@
 // Vergleicht ein fremdes Profil mit der eigenen Bibliothek und uebernimmt Titel auf die Merkliste ("Noch anschauen").
-import { newTitel, setzeGeplant, istGeplant, gesamtWertung } from "./model.js";
+import { newTitel, setzeGeplant, istGeplant, gesamtWertung, GESAMT } from "./model.js";
 
 const norm = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
 const jahrGleich = (a, b) => !a || !b || String(a) === String(b);
@@ -48,7 +48,7 @@ export function vergleiche(bib, t) {
     if (!profil) continue;
     const g = findeIn(profil, t);
     if (!g) continue;
-    const namen = new Map();
+    const namen = new Map([[GESAMT, "Gesamtnote"]]);
     for (const c of bib.zustand.kategorien || []) namen.set(c.id, c.name);
     for (const c of profil.kategorien || []) if (!namen.has(c.id)) namen.set(c.id, c.name);
     const ich = kategorieMittel(t), sie = kategorieMittel(g.fremd);

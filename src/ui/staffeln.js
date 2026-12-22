@@ -111,7 +111,7 @@ export function staffelBlock(ctx, t, s, opts = {}) {
     const st = staffelFinden(s, art.nr, false);
     const zahl = st ? st.folgen.filter((f) => durchschnitt({ punkte: f.punkte }) !== null).length : 0;
     return h("details", { class: "staffeln-block", open: offen.has(schluessel), ontoggle: (e) => { if (e.target.classList.contains("staffeln-block")) e.target.open ? offen.add(schluessel) : offen.delete(schluessel); } },
-      h("summary", null, "Folgen" + (zahl ? " (" + zahl + " bewertet, " + stern(folgenMittel(st)) + ")" : ""), " ", info("Hier kannst du einzelne Folgen bewerten. Der Durchschnitt der bewerteten Folgen und dein Gesamteindruck oben zählen gleich viel.")),
+      h("summary", null, "Folgen" + (zahl ? " (" + zahl + " bewertet, " + stern(folgenMittel(st)) + ")" : ""), " ", info("Hier kannst du einzelne Folgen bewerten. Der Durchschnitt der bewerteten Folgen und deine Kategorien oben zählen gleich viel. Gibst du eine Gesamtnote, gilt nur sie.")),
       laden ? h("div", { class: "zeile" }, laden) : null, fehler, folgen.kinder);
   }
   const nrStaffel = zahlFeld("Nummer der Staffel", "Staffel Nr.");
@@ -121,6 +121,6 @@ export function staffelBlock(ctx, t, s, opts = {}) {
   } }, "+ Staffel hinzufügen"));
   const anzahl = (s.staffeln || []).length;
   return h("details", { class: "staffeln-block", open: offen.has(schluessel), ontoggle: (e) => { if (e.target.classList.contains("staffeln-block")) e.target.open ? offen.add(schluessel) : offen.delete(schluessel); } },
-    h("summary", null, "Staffeln & Folgen" + (anzahl ? " (" + anzahl + ")" : ""), " ", info("Hier kannst du einzelne Staffeln und Folgen bewerten. Sie fließen in die Gesamtbewertung dieser Bewertung ein: Dein Gesamteindruck oben und jede bewertete Staffel zählen gleich viel.")),
+    h("summary", null, "Staffeln & Folgen" + (anzahl ? " (" + anzahl + ")" : ""), " ", info("Hier kannst du einzelne Staffeln und Folgen bewerten. Sie fließen in die Gesamtbewertung dieser Bewertung ein: Deine Kategorien oben und jede bewertete Staffel zählen gleich viel. Gibst du eine Gesamtnote, gilt nur sie.")),
     h("div", { class: "zeile" }, laden, ), staffelNeu, fehler, zeilen.length ? h("div", { class: "staffel-liste" }, zeilen) : h("p", { class: "hinweis" }, "Noch keine Staffeln."));
 }

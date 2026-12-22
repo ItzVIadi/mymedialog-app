@@ -28,7 +28,7 @@ export function zeigeEigenenTitel(root, ctx, vorname, gid) {
       if (ordner) inOrdner(bib.zustand, t.id, { gid });
       await ctx.speichern();
       await entwurf.fertig();
-      ctx.ersetze("#/titel/" + encodeURIComponent(t.id));
+      ctx.ersetze("#/titel/" + encodeURIComponent(t.id) + (spaeter.checked ? "" : "?aktion=sichtung")); // gesehen: gleich bewerten
     } catch (err) { fehler.textContent = err.message; }
   }
   root.append(h("a", { href: "#/neu", class: "zurueck", onclick: (e) => { e.preventDefault(); history.back(); } }, "← Zurück"), h("h2", null, "Eigenen Titel anlegen"),
