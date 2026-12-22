@@ -377,3 +377,21 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 .status-wahl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
 @media (max-width:699px){.umschalter>.chip{flex:1 1 0;min-width:0;text-align:center;line-height:1.25;white-space:normal;align-self:stretch;border-radius:14px;padding:6px 4px;font-size:14px}.umschalter>.chip .zahl{display:block;font-size:12px}}
 .umschalter>.chip .zahl{color:inherit;opacity:.85}
+
+/* Statistik: ein Blauton fuer alle Balken (dunkler als --akzent, auf --card geprueft) */
+.st-kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 14px}
+.st-kachel,.st-karte{background:var(--card);border:1px solid var(--rand);border-radius:12px}
+.st-kachel{display:flex;flex-direction:column;padding:10px 14px}.st-wert{font-size:26px;font-weight:600}.st-name,.st-zusatz{color:var(--leise);font-size:13px}
+.st-karte{padding:14px;min-width:0}.st-karte h3{margin:0 0 12px;font-size:17px}.st-karte h4{margin:6px 0 10px;font-size:15px}
+.st-raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin:0 0 14px}.st-raster>*{min-width:0}
+.st-balken,.st-saeulen,.st-beste{list-style:none;margin:0;padding:0}
+.st-balken li{margin:0 0 10px}.st-zeile{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:3px}.st-zeile>:first-child{min-width:0;overflow-wrap:anywhere}.st-zeile .st-zusatz{flex:none}
+.st-spur{display:flex;align-items:center;gap:8px;height:16px}.st-fuell{height:12px;min-width:2px;background:#4a8cf0;border-radius:0 4px 4px 0}
+.st-zahl{font-size:13px;font-weight:600;line-height:1}
+.st-saeulen{display:flex;gap:2px}.st-saeulen li{flex:1 1 0;min-width:0;text-align:center}
+.st-feld{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:134px;border-bottom:1px solid var(--rand)}
+.st-saeule{width:100%;max-width:24px;background:#4a8cf0;border-radius:4px 4px 0 0}.st-achse{display:block;color:var(--leise);font-size:13px;padding-top:4px}
+.st-balken li:hover .st-fuell,.st-saeulen li:hover .st-saeule{filter:brightness(1.2)}
+.st-kopf{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.st-kopf h3{margin:0}
+.st-beste a{display:flex;align-items:center;gap:10px;padding:5px 0;color:var(--text)}.st-beste img,.st-ohnebild{width:34px;height:50px;object-fit:cover;border-radius:5px;background:#222c3e;flex:none}
+.st-ohnebild{display:flex;align-items:center;justify-content:center;color:var(--leise)}.st-titel{flex:1;min-width:0;overflow-wrap:anywhere}.st-titel .st-zusatz{display:block}.st-beste strong{white-space:nowrap}

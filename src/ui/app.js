@@ -10,6 +10,7 @@ import { zeigeEntdecken } from "./entdecken.js";
 import { zeigeProfil } from "./profil.js";
 import { zeigeEigenenTitel } from "./eigener-titel.js";
 import { zeigeKategorien } from "./kategorien.js";
+import { zeigeStatistik } from "./statistik.js";
 import { zeigeSicherung, download, sicherungsName, merkeDaten, istIos } from "./sicherung.js";
 import { planeSicherung, sichereVorUpdate, ordnerMoeglich, waehleOrdner } from "./autosicherung.js";
 import { verlustLeiste } from "./sicherungsleiste.js";
@@ -62,7 +63,7 @@ async function start() {
   bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); if (kanal) kanal.postMessage("gespeichert"); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
 
   // Kopfzeile: Logo und Name in der Mitte, links der Knopf fuer die Seitenleiste, rechts Speicherstatus und Name.
-  const EINTRAEGE = [["#/", "📚", "Bibliothek"], ["#/neu", "➕", "Hinzufügen"], ["#/kategorien", "🏷️", "Kategorien"], ["#/teilen", "🔗", "Teilen"], ["#/profile", "👥", "Profile"], ["#/sicherung", "💾", "Sicherung"], ["#/einstellungen", "⚙️", "Einstellungen"]];
+  const EINTRAEGE = [["#/", "📚", "Bibliothek"], ["#/neu", "➕", "Hinzufügen"], ["#/statistik", "📊", "Statistik"], ["#/kategorien", "🏷️", "Kategorien"], ["#/teilen", "🔗", "Teilen"], ["#/profile", "👥", "Profile"], ["#/sicherung", "💾", "Sicherung"], ["#/einstellungen", "⚙️", "Einstellungen"]];
   const seitenleiste = h("nav", { class: "seitenleiste", "aria-label": "Hauptmenü" });
   const abdeckung = h("div", { class: "abdeckung", hidden: true });
   const setzeLeiste = (auf) => { seitenleiste.classList.toggle("offen", auf); abdeckung.hidden = !auf; menueKnopf.setAttribute("aria-expanded", String(auf)); };
@@ -151,6 +152,7 @@ async function start() {
     else if (teile[0] === "entdecken") zeigeEntdecken(root, ctx);
     else if (teile[0] === "eigen") zeigeEigenenTitel(root, ctx, new URLSearchParams(abfrage || "").get("name") || "", new URLSearchParams(abfrage || "").get("ordner"));
     else if (teile[0] === "kategorien") zeigeKategorien(root, ctx);
+    else if (teile[0] === "statistik") zeigeStatistik(root, ctx);
     else if (teile[0] === "sicherung") zeigeSicherung(root, ctx);
     else if (teile[0] === "teilen") zeigeTeilen(root, ctx);
     else if (teile[0] === "profile") zeigeProfile(root, ctx);
