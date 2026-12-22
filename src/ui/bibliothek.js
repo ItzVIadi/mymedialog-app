@@ -18,6 +18,16 @@ import { zeigeRueckgaengig } from "./rueckgaengig.js";
 // Ein offenes Schnellmenue zur Zeit; Klick daneben oder Escape schliesst es.
 let menueOffen = null;
 const schliesse = () => { if (menueOffen) { menueOffen.menue.hidden = true; menueOffen.knopf.setAttribute("aria-expanded", "false"); menueOffen = null; } };
+// Das Menue liegt fest ueber der Seite, damit die Kachel es nicht abschneidet: ueber dem Text, sonst darunter, immer ganz im Bild.
+function platziere(menue, knopf) {
+  const k = knopf.getBoundingClientRect(), kopf = document.querySelector(".kopf"), oben = Math.max(0, kopf ? kopf.getBoundingClientRect().bottom : 0) + 4, breite = document.documentElement.clientWidth;
+  menue.style.width = Math.min(Math.max(k.width - 12, 220), breite - 16) + "px"; menue.style.maxHeight = innerHeight - oben - 8 + "px";
+  const b = menue.offsetWidth, hoch = menue.offsetHeight;
+  const y = k.top - hoch >= oben ? k.top - hoch : k.bottom + hoch <= innerHeight - 8 ? k.bottom : Math.max(oben, Math.min(k.top - hoch, innerHeight - 8 - hoch));
+  menue.style.left = Math.max(8, Math.min(k.left + 6, breite - 8 - b)) + "px"; menue.style.top = y + "px";
+}
+addEventListener("scroll", () => schliesse(), { passive: true }); // sonst bliebe es stehen, waehrend die Kachel wegscrollt
+addEventListener("resize", () => schliesse());
 document.addEventListener("click", (e) => { if (menueOffen && !menueOffen.karte.contains(e.target)) schliesse(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menueOffen) { const k = menueOffen.knopf; schliesse(); k.focus(); } });
 // Aufklapplisten der Bibliothek (mehr, Genres, Ansicht): nur eine offen; Tippen daneben oder Escape schliesst sie.
@@ -146,7 +156,7 @@ export function zeigeBibliothek(root, ctx) {
     const karte = h("div", { class: "kachel" },
       h("a", { class: "kachel-bild", href: profil, "aria-label": t.titel + " öffnen" }, titelBild(t), t.favorit ? h("span", { class: "herz-zeichen", role: "img", "aria-label": "Favorit" }, symbol("herz", "voll")) : null),
       unten, status === "schaut" ? standZeile(ctx, t, zeichne) : null);
-    const oeffne = () => { if (menueOffen && menueOffen.karte !== karte) schliesse(); menue.hidden = false; knopf.setAttribute("aria-expanded", "true"); menueOffen = { karte, menue, knopf }; };
+    const oeffne = () => { if (menueOffen && menueOffen.karte !== karte) schliesse(); menue.hidden = false; platziere(menue, knopf); knopf.setAttribute("aria-expanded", "true"); menueOffen = { karte, menue, knopf }; };
     knopf.addEventListener("click", (e) => { e.stopPropagation(); if (menueOffen && menueOffen.karte === karte) schliesse(); else oeffne(); });
     // Mit der Maus: schon beim Darueberfahren oeffnen, beim Verlassen der Karte schliessen
     unten.addEventListener("mouseenter", () => { if (mitMaus()) oeffne(); });
