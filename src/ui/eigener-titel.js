@@ -1,5 +1,5 @@
 import { h } from "./dom.js";
-import { setzeGeplant } from "../model.js";
+import { setzeStatus, STATUS } from "../status.js";
 import { erstelleEigenenTitel } from "../eigen.js";
 import { bildWahl } from "./bildwahl.js";
 import { entwurfAnbinden } from "./entwurf-ui.js";
@@ -14,7 +14,7 @@ export function zeigeEigenenTitel(root, ctx, vorname, gid) {
   const jahr = h("input", { type: "text", inputmode: "numeric", maxlength: 4, "aria-label": "Jahr (optional)", placeholder: "Jahr (optional)" });
   const bild = bildWahl({ beiAenderung: () => {} });
 
-  const spaeter = h("input", { type: "checkbox" });
+  const status = h("select", { "aria-label": "Status" }, STATUS.map(([k, n]) => h("option", { value: k }, n)));
   const banner = h("p", { class: "hinweis", "aria-live": "polite" });
   let entwurf = null;
 
@@ -23,12 +23,12 @@ export function zeigeEigenenTitel(root, ctx, vorname, gid) {
     fehler.textContent = "";
     try {
       const t = erstelleEigenenTitel(bib.zustand, { titel: name.value, art: art.value, jahr: jahr.value, bild: bild.holeBild() });
-      if (spaeter.checked) setzeGeplant(t, true);
+      setzeStatus(bib.zustand, t, status.value);
       bib.titelHinzufuegen(t);
       if (ordner) inOrdner(bib.zustand, t.id, { gid });
       await ctx.speichern();
       await entwurf.fertig();
-      ctx.ersetze("#/titel/" + encodeURIComponent(t.id) + (spaeter.checked ? "" : "?aktion=sichtung")); // gesehen: gleich bewerten
+      ctx.ersetze("#/titel/" + encodeURIComponent(t.id) + (status.value === "gesehen" ? "?aktion=sichtung" : "")); // gesehen: gleich bewerten
     } catch (err) { fehler.textContent = err.message; }
   }
   root.append(h("a", { href: "#/neu", class: "zurueck", onclick: (e) => { e.preventDefault(); history.back(); } }, "← Zurück"), h("h2", null, "Eigenen Titel anlegen"),
@@ -38,15 +38,15 @@ export function zeigeEigenenTitel(root, ctx, vorname, gid) {
     h("form", { onsubmit: speichern, class: "formular" },
       h("label", null, "Name", name), h("label", null, "Art", art), h("label", null, "Jahr", jahr),
       h("div", null, h("span", { class: "feldname" }, "Bild"), bild),
-      h("label", { class: "haken" }, spaeter, " Noch nicht gesehen – später anschauen"),
+      h("label", null, "Status", status),
       fehler, h("button", { class: "haupt", type: "submit" }, "Anlegen")));
   const formEl = root.querySelector("form");
   // Hat die Adresse einen Namen (aus der Suche), gilt der; sonst wird ein alter Entwurf wiederhergestellt.
   if (!vorname && !ordner) {
     entwurf = entwurfAnbinden({ ctx, key: "eigen", form: formEl, banner,
-      hole: () => ({ name: name.value, art: art.value, jahr: jahr.value, bild: bild.holeBild() }),
-      setze: (w) => { name.value = w.name || ""; if ([...art.options].some((o) => o.value === w.art)) art.value = w.art; jahr.value = w.jahr || ""; bild.setzeBild(w.bild || null); },
-      leer: () => { name.value = ""; jahr.value = ""; art.selectedIndex = 0; bild.setzeBild(null); } });
+      hole: () => ({ name: name.value, art: art.value, jahr: jahr.value, status: status.value, bild: bild.holeBild() }),
+      setze: (w) => { name.value = w.name || ""; if ([...art.options].some((o) => o.value === w.art)) art.value = w.art; jahr.value = w.jahr || ""; if (STATUS.some(([k]) => k === w.status)) status.value = w.status; bild.setzeBild(w.bild || null); },
+      leer: () => { name.value = ""; jahr.value = ""; art.selectedIndex = 0; status.selectedIndex = 0; bild.setzeBild(null); } });
   } else entwurf = { fertig: async () => {} };
   setTimeout(() => name.focus(), 0);
 }

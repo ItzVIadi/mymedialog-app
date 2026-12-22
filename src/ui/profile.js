@@ -4,6 +4,7 @@ import { lesePaketRoh } from "../paket.js";
 import { paketFehlerText } from "../paketfehler.js";
 import { paketAusHash, aktualisierungsText, PROFIL_DATEITYPEN } from "../teilen.js";
 import { gesamtWertung, woraus, istGeplant } from "../model.js";
+import { statusVon } from "../status.js";
 import { abgleich, uebernehmeGeplant, vergleiche } from "../abgleich.js";
 import { vergleichsBlock } from "./vergleich.js";
 import { formatWertung } from "../sortierung.js";
@@ -94,7 +95,7 @@ export function zeigeFremdesProfil(root, ctx, id) {
       const merk = istGeplant(mein);
       const meinW = gesamtWertung(mein);
       rechts = h("span", { class: "abgleich " + status },
-        (status === "vielleicht" ? "Vielleicht schon vorhanden: „" + mein.titel + "“ · " : "") + (merk ? "Auf deiner Merkliste" : "Hast du" + (meinW !== null ? " · ★ " + formatWertung(meinW) : "")), " ",
+        (status === "vielleicht" ? "Vielleicht schon vorhanden: „" + mein.titel + "“ · " : "") + (merk ? "Auf deiner Merkliste" : meinW === null && statusVon(mein) === "schaut" ? "Schaust du gerade" : meinW === null && statusVon(mein) === "abgebrochen" ? "Hast du abgebrochen" : "Hast du" + (meinW !== null ? " · ★ " + formatWertung(meinW) : "")), " ",
         h("a", { class: "knopf-link klein", href: "#/titel/" + encodeURIComponent(mein.id) }, "öffnen"),
         status === "vielleicht" ? h("button", { class: "link", onclick: () => merke([t]) }, "Trotzdem merken") : null);
     } else {

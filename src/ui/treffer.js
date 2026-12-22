@@ -1,7 +1,7 @@
 // Eine Zeile fuer einen gefundenen Titel (Suche und Entdecken).
 import { h } from "./dom.js";
 import { artName } from "../arten.js";
-import { istGeplant } from "../model.js";
+import { statusVon } from "../status.js";
 
 // Aus der Vorschau zurueck: wieder an dieselbe Stelle der Liste
 export function stelleScrollHer(ctx) {
@@ -21,5 +21,5 @@ export function trefferZeile(ctx, t) {
     ctx.scroll = { von: location.hash, y: scrollY }; ctx.zurueck = location.hash; ctx.vorschau = t; ctx.gehe("#/vorschau");
   } },
   t.bild ? h("img", { src: t.bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild klein" }, t.titel.slice(0, 1)),
-  h("div", { class: "kachel-text" }, h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr, (t.sprachen || []).join(", "), (t.autoren || []).join(", ")].filter(Boolean).join(" · ")), h("span", { class: "genres" }, (t.genres || []).slice(0, 4).join(", ")), da ? h("span", { class: "schon" }, istGeplant(da) ? "✓ Schon auf deiner Merkliste" : "✓ Schon in deiner Bibliothek") : null));
+  h("div", { class: "kachel-text" }, h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr, (t.sprachen || []).join(", "), (t.autoren || []).join(", ")].filter(Boolean).join(" · ")), h("span", { class: "genres" }, (t.genres || []).slice(0, 4).join(", ")), da ? h("span", { class: "schon" }, { geplant: "✓ Schon auf deiner Merkliste", schaut: "✓ Schaust du gerade" }[statusVon(da)] || "✓ Schon in deiner Bibliothek") : null));
 }

@@ -1,7 +1,8 @@
 // Ordner fuer zusammengehoerige Titel (Staffeln, Filme, Ableger). Jeder Titel bleibt ein eigener Eintrag mit t.gruppe;
 // zustand.gruppen[id] merkt sich ALLE bekannten Teile, auch die (noch) nicht hinzugefuegten.
-import { newTitel, gesamtWertung, setzeGeplant, istGeplant } from "./model.js";
+import { newTitel, gesamtWertung, setzeGeplant } from "./model.js";
 import { staffelNr } from "./sources/folgen.js";
+import { statusVon, setzeStatus } from "./status.js";
 
 export const teilId = (x) => x.quelle + ":" + x.quelleId;
 
@@ -34,7 +35,7 @@ export function zaehleGanz(e, zustand) {
   const alle = Object.values(zustand.titel).filter((t) => t.gruppe === e.id);
   const platz = new Set(zustand.gruppen[e.id].teile.map(teilId));
   e.anzahl = alle.filter((t) => platz.has(teilId(t))).length;
-  e.gesehen = alle.filter((t) => platz.has(teilId(t)) && !istGeplant(t)).length;
+  e.gesehen = alle.filter((t) => platz.has(teilId(t)) && statusVon(t) === "gesehen").length;
   e.gesamt = ordnerWertung(alle);
 }
 
@@ -58,7 +59,7 @@ export function gruppeVon(zustand, id) {
   return null;
 }
 
-// Ordner speichern. auswahl: { teilId: "gesehen" | "geplant" } fuer neu anzulegende Teile. Vorhandene Titel kommen in den Ordner.
+// Ordner speichern. auswahl: { teilId: "gesehen" | "schaut" | "geplant" } fuer neu anzulegende Teile. Vorhandene Titel kommen in den Ordner.
 export function merkeBundle(bib, bundle, auswahl = {}) {
   const z = bib.zustand;
   z.gruppen = z.gruppen || {};
@@ -71,8 +72,8 @@ export function merkeBundle(bib, bundle, auswahl = {}) {
     if (Object.hasOwn(z.titel, id)) { z.titel[id].gruppe = bundle.id; continue; }
     if (!auswahl[id]) continue;
     const t = newTitel(teil);
-    setzeGeplant(t, auswahl[id] === "geplant");
     t.gruppe = bundle.id;
+    setzeStatus(z, t, auswahl[id]);
     bib.titelHinzufuegen(t);
   }
 }

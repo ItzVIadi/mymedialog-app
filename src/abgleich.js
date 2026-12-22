@@ -1,3 +1,4 @@
+import { statusVon } from "./status.js";
 // Vergleicht ein fremdes Profil mit der eigenen Bibliothek und uebernimmt Titel auf die Merkliste ("Noch anschauen").
 import { newTitel, setzeGeplant, istGeplant, gesamtWertung, GESAMT } from "./model.js";
 
@@ -67,4 +68,4 @@ export function unterschied(r) {
 }
 
 // Beide haben den Titel gesehen (bei dir nicht auf der Merkliste).
-export const beideGesehen = (r) => (r.status === "habe" || r.status === "vielleicht") && !!r.mein && !istGeplant(r.mein);
+export const beideGesehen = (r) => (r.status === "habe" || r.status === "vielleicht") && !!r.mein && !istGeplant(r.mein) && (statusVon(r.mein) === "gesehen" || gesamtWertung(r.mein) !== null);

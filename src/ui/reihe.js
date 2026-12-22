@@ -5,6 +5,7 @@ import { passtZuSuche } from "../suchtext.js";
 import { merkeBundle, ordnerWertung, gruppeVon, teilId, mitglieder, staffelnMitDaten, uebernehmeSerie, inOrdner, ausOrdner, benenneOrdner, setzeOrdnerBild, anzahlText } from "../gruppen.js";
 import { staffelNr } from "../sources/folgen.js";
 import { gesamtWertung, istGeplant } from "../model.js";
+import { statusVon, statusName, standText } from "../status.js";
 import { formatWertung } from "../sortierung.js";
 import { bildWahl } from "./bildwahl.js";
 import { loeseOrdnerMitZurueck } from "../rueckgaengig.js";
@@ -76,11 +77,11 @@ export function zeigeReihe(root, ctx) {
     const id = teilId(x);
     const da = Object.hasOwn(z.titel, id);
     let rechts;
-    if (da) rechts = h("span", { class: "schon" }, istGeplant(z.titel[id]) ? "✓ auf der Merkliste" : "✓ in der Bibliothek");
+    if (da) rechts = h("span", { class: "schon" }, istGeplant(z.titel[id]) ? "✓ auf der Merkliste" : statusVon(z.titel[id]) === "schaut" ? "✓ schaust du gerade" : "✓ in der Bibliothek");
     else if (wandert.has(staffelNr(x))) rechts = h("span", { class: "schon" }, "✓ deine Bewertung wird übernommen");
     else {
       const s = h("select", { "aria-label": x.titel + " hinzufügen als", onchange: beschrifte },
-        [["", "Nicht hinzufügen"], ...(x.offen ? [] : [["gesehen", "Angeschaut"]]), ["geplant", "Noch anschauen"]].map(([w, n]) => h("option", { value: w, selected: w === (id === von ? (x.offen ? "geplant" : "gesehen") : "") }, n)));
+        [["", "Nicht hinzufügen"], ...(x.offen ? [] : [["gesehen", "Angeschaut"], ["schaut", "Schaue gerade"]]), ["geplant", "Noch anschauen"]].map(([w, n]) => h("option", { value: w, selected: w === (id === von ? (x.offen ? "geplant" : "gesehen") : "") }, n)));
       wahlen.set(id, s); rechts = s;
     }
     return h("li", { class: "teil" }, bildVon(x), h("div", { class: "teil-text" }, h("strong", null, x.titel), h("span", null, teilText(x)), rechts));
@@ -89,13 +90,14 @@ export function zeigeReihe(root, ctx) {
   speichern.addEventListener("click", async () => {
     fehler.textContent = "";
     if (!zaehle() && !wandert.size && !bundle.teile.some((x) => Object.hasOwn(z.titel, teilId(x)))) { fehler.textContent = "Wähle mindestens einen Teil aus."; return; }
-    const gesehen = [...wahlen].filter(([, s]) => s.value === "gesehen").map(([id]) => id);
+    const neu = [...wahlen].filter(([, s]) => s.value), gesehen = neu.filter(([, s]) => s.value === "gesehen").map(([id]) => id);
+    const laeuft = neu.length === 1 && neu[0][1].value === "schaut" ? neu[0][0] : null;
     merkeBundle(ctx.bib, bundle, Object.fromEntries([...wahlen].map(([id, s]) => [id, s.value])));
     if (alt) uebernehmeSerie(ctx.bib, alt.id, bundle);
     try { await ctx.speichern(); } catch (_) { return; }
     ctx.reihe = null; ctx.vorschau = null;
     // Genau ein Teil neu angeschaut: gleich bewerten (zurueck geht es von dort in den Ordner)
-    ctx.ersetze(gesehen.length === 1 && Object.hasOwn(z.titel, gesehen[0]) ? "#/titel/" + encodeURIComponent(gesehen[0]) + "?aktion=sichtung" : "#/ordner/" + encodeURIComponent(bundle.id));
+    ctx.ersetze(gesehen.length === 1 && Object.hasOwn(z.titel, gesehen[0]) ? "#/titel/" + encodeURIComponent(gesehen[0]) + "?aktion=sichtung" : laeuft ? "#/titel/" + encodeURIComponent(laeuft) : "#/ordner/" + encodeURIComponent(bundle.id));
   });
   beschrifte();
   root.append(h("a", { href: "#/neu", class: "zurueck", onclick: (e) => { e.preventDefault(); history.back(); } }, "← Zurück"), h("h2", null, bundle.name),
@@ -122,7 +124,8 @@ export function zeigeOrdner(root, ctx, gid) {
     return h("li", { class: "teil" }, bildVon(t), h("div", { class: "teil-text" },
       h("a", { href: "#/titel/" + encodeURIComponent(t.id) }, h("strong", null, t.titel)),
       h("span", null, x ? (x.vonHand ? x.jahr || "Selbst hinzugefügt" : teilText(x)) : "Ganze Serie · dein früherer Gesamteindruck"),
-      h("span", { class: wert !== null ? "wertung" : "unbewertet" }, wert !== null ? "★ " + formatWertung(wert) : istGeplant(t) ? "Noch anschauen" : "noch nicht bewertet")));
+      h("span", { class: wert !== null ? "wertung" : "unbewertet" }, wert !== null ? "★ " + formatWertung(wert) : statusVon(t) !== "gesehen" ? statusName(t) : "noch nicht bewertet"),
+      statusVon(t) === "schaut" || statusVon(t) === "abgebrochen" ? h("span", { class: "vermerk" }, [wert !== null ? statusName(t) : null, standText(z, t)].filter(Boolean).join(" · ")) : null));
   });
 
   // Name und Bild des Ordners; was offen war, bleibt beim Neuzeichnen offen.
@@ -173,7 +176,7 @@ export function zeigeOrdner(root, ctx, gid) {
   } }, "Nach neuen Teilen suchen");
   root.append(h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"), h("h2", null, g.name),
     h("p", { class: "gesamt" }, w !== null ? "★ " + formatWertung(w) + " (Durchschnitt aus " + bewertet + (bewertet === 1 ? " bewerteten Teil)" : " bewerteten Teilen)") : "noch nicht bewertet"),
-    h("p", { class: "hinweis" }, anzahlText(g, anzahl, drin.filter((t) => teile.has(teilId(t)) && !istGeplant(t)).length) + (g.teile.every((x) => x.vonHand) ? " in diesem Ordner. " : ". "), info("Jeden Teil bewertest du einzeln. Die Wertung des Ordners ist der Durchschnitt der bewerteten Teile.")),
+    h("p", { class: "hinweis" }, anzahlText(g, anzahl, drin.filter((t) => teile.has(teilId(t)) && statusVon(t) === "gesehen").length) + (g.teile.every((x) => x.vonHand) ? " in diesem Ordner. " : ". "), info("Jeden Teil bewertest du einzeln. Die Wertung des Ordners ist der Durchschnitt der bewerteten Teile.")),
     zeilen.length ? h("ul", { class: "teile" }, zeilen) : h("p", { class: "leer" }, "Noch nichts in diesem Ordner."),
     h("div", { class: "zeile" }, g.teile.some((x) => !Object.hasOwn(z.titel, teilId(x))) || g.teile.some((x) => !x.vonHand) ? h("button", { type: "button", class: "haupt", onclick: () => { ctx.reihe = { bundle: { id: gid, name: g.name, teile: g.teile }, von: null }; ctx.gehe("#/reihe"); } }, "Teile ansehen und auswählen") : null,
       ),

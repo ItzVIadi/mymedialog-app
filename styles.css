@@ -363,3 +363,17 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 .beschreibung{margin:16px 0;max-width:70ch}.beschreibung p{margin:0 0 8px}
 .beschreibung button{margin:0 0 10px}.beschreibung-text{white-space:pre-line;line-height:1.5;overflow-wrap:anywhere}.fakten{font-weight:600}
 .bild-aendern{scroll-margin-top:calc(var(--kopf-h) + env(safe-area-inset-top) + 8px)}
+
+/* Schaue gerade: Stand, Balken und "+1 Folge" */
+.stand{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0}
+.stand-text{flex:1 1 auto;font-weight:600}.stand progress{order:3;flex:1 0 100%;width:100%;height:6px;accent-color:var(--akzent)}
+.kachel>.stand{margin:auto 0 0;padding:0 10px 10px}.kachel>.stand .stand-text{font-size:13px}.kachel>.stand .plus-eins{padding:6px 10px;font-size:14px;min-height:40px}
+.raster.dicht .kachel>.stand{padding:0 6px 6px}.raster.dicht .kachel>.stand .plus-eins{width:100%}
+.geplant-box .plus-eins{background:var(--akzent);color:#0f1624;font-weight:600}
+.raster.sehr-dicht .kachel>.stand{display:none}
+.stand-aendern summary{cursor:pointer;color:var(--akzent);padding:6px 0}
+.stand-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:6px 0}.stand-form label{display:flex;flex-direction:column;gap:4px;flex:1 1 90px;color:var(--leise);font-size:14px}
+.kachel-text .vermerk,.vermerk{color:var(--leise);font-size:12px}
+.status-wahl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+@media (max-width:699px){.umschalter>.chip{flex:1 1 0;min-width:0;text-align:center;line-height:1.25;white-space:normal;align-self:stretch;border-radius:14px;padding:6px 4px;font-size:14px}.umschalter>.chip .zahl{display:block;font-size:12px}}
+.umschalter>.chip .zahl{color:inherit;opacity:.85}

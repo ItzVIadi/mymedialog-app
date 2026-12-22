@@ -1,6 +1,7 @@
 import { h, info } from "./dom.js";
 import { artName } from "../arten.js";
-import { newTitel, setzeGeplant } from "../model.js";
+import { newTitel } from "../model.js";
+import { setzeStatus } from "../status.js";
 import { reiheHinweis, hole, ordnerZu } from "./reihe.js";
 import { gruppeVon } from "../gruppen.js";
 import { serienOrdnerId } from "../sources/bundle.js";
@@ -42,22 +43,25 @@ export function zeigeVorschau(root, ctx) {
   let offen = false;
   const wahl = h("div", { class: "hinzu-wahl", hidden: true, role: "group", "aria-label": "Wohin hinzufügen?" });
 
-  async function hinzu(geplant) {
+  async function hinzu(status) {
     fehler.textContent = "";
     try {
-      const n = newTitel(t); if (geplant) setzeGeplant(n, true);
+      const n = newTitel(t);
       const gid = gruppeVon(bib.zustand, id); if (gid) n.gruppe = gid;
+      setzeStatus(bib.zustand, n, status);
       const r = bib.titelHinzufuegen(n);
       if (r.neu) await ctx.speichern();
       ctx.vorschau = null;
-      ctx.ersetze("#/titel/" + encodeURIComponent(r.titel.id) + (geplant ? "" : "?aktion=sichtung")); // gesehen: gleich bewerten
+      ctx.ersetze("#/titel/" + encodeURIComponent(r.titel.id) + (status === "gesehen" ? "?aktion=sichtung" : "")); // gesehen: gleich bewerten
     } catch (e) { fehler.textContent = "Konnte nicht hinzugefügt werden: " + e.message; }
   }
   wahl.append(h("p", { class: "hinweis" }, "Wohin soll der Titel?"),
     h("div", { class: "zeile" },
-      h("button", { type: "button", class: "haupt kein-abstand", onclick: () => hinzu(false) }, "Angeschaut"), h("span", { class: "hinweis" }, "Du hast ihn gesehen und willst ihn bewerten."),),
+      h("button", { type: "button", class: "haupt kein-abstand", onclick: () => hinzu("gesehen") }, "Angeschaut"), h("span", { class: "hinweis" }, "Du hast ihn gesehen und willst ihn bewerten.")),
     h("div", { class: "zeile" },
-      h("button", { type: "button", class: "sekundaer", onclick: () => hinzu(true) }, "Noch anschauen"), h("span", { class: "hinweis" }, "Auf die Merkliste, bewerten kannst du später.")));
+      h("button", { type: "button", class: "sekundaer", onclick: () => hinzu("schaut") }, "Schaue gerade"), h("span", { class: "hinweis" }, "Du bist mittendrin und willst dir den Stand merken.")),
+    h("div", { class: "zeile" },
+      h("button", { type: "button", class: "sekundaer", onclick: () => hinzu("geplant") }, "Noch anschauen"), h("span", { class: "hinweis" }, "Auf die Merkliste, bewerten kannst du später.")));
   const knopf = h("button", { type: "button", class: "haupt kein-abstand", "aria-expanded": "false", onclick: async () => {
     // Serien mit mehreren Staffeln werden Ordner: erst die Staffeln waehlen. Ohne Netz oder mit nur einer Staffel wie jeder Titel.
     if (serienOrdnerId(t)) {

@@ -82,7 +82,7 @@ export const datumText = (d) => String(d || "").replace(/^(\d{4})-(\d{2})-(\d{2}
 
 // "Noch anschauen": Titel, den man erst spaeter sehen will. Nur ein Merker, keine Wertung; eine Bewertung hebt ihn auf.
 export const istGeplant = (t) => t.geplant === true;
-export function setzeGeplant(t, wert) { if (wert) t.geplant = true; else delete t.geplant; }
+export function setzeGeplant(t, wert) { if (wert) { t.geplant = true; delete t.status; } else delete t.geplant; } // weitere Status: src/status.js
 
 // Mittelwert aller Bewertungs-Durchschnitte eines Titels, null wenn nichts bewertet ist.
 export function gesamtWertung(titel) {

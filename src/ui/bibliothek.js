@@ -1,8 +1,10 @@
 import { h, leeren, info } from "./dom.js";
 import { artName, artHinzufuegen, chipAufteilung } from "../arten.js";
-import { gesamtWertung, kategorienSpanne, woraus, istGeplant, setzeGeplant } from "../model.js";
+import { gesamtWertung, kategorienSpanne, woraus, istGeplant } from "../model.js";
 import { alleGenres, filtereNachGenres } from "../genres.js";
 import { ansichtSteuerung } from "./ansicht.js";
+import { statusVon, setzeStatus, standText } from "../status.js";
+import { standZeile, fertigBewerten } from "./fortschritt.js";
 import { passtZuSuche } from "../suchtext.js";
 import { sicherungsLeiste, verlustLeiste } from "./sicherungsleiste.js";
 import { sortiereTitel, formatWertung, SORTIERUNGEN } from "../sortierung.js";
@@ -28,6 +30,8 @@ const mitMaus = () => hoverErlaubt && globalThis.matchMedia && matchMedia("(hove
 // "2 Kat." bzw. "2–4 Kat.": Aus so vielen Kategorien ist der Mittelwert berechnet.
 const katKurz = (sp) => (sp ? " · " + (sp.min === sp.max ? sp.min : sp.min + "–" + sp.max) + " Kat." : "");
 
+const reiterVon = (t) => { const s = statusVon(t); return s === "abgebrochen" ? "gesehen" : s; };
+
 export function zeigeBibliothek(root, ctx) {
   const { bib } = ctx;
   hoverErlaubt = bib.zustand.einstellungen.hoverMenue !== false;
@@ -35,7 +39,7 @@ export function zeigeBibliothek(root, ctx) {
   let von = alt.von || "ich"; // "ich" oder die Kennung eines gespeicherten fremden Profils
   let beziehung = alt.beziehung || "alle"; // nur in fremder Ansicht: alle | beide | fehlt
   let sortFremd = alt.sortFremd || "wertung-ab";
-  let ansicht = alt.ansicht || "gesehen"; // "gesehen" oder "geplant" (Noch anschauen)
+  let ansicht = alt.ansicht || "gesehen"; // "gesehen" (auch Abgebrochenes), "schaut" oder "geplant" (Noch anschauen)
   let art = alt.art || "alle";
   let text = alt.text || "";
   let offen = false;
@@ -87,7 +91,7 @@ export function zeigeBibliothek(root, ctx) {
     const meinW = mein ? gesamtWertung(mein) : null;
     const wertung = w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w), h("small", { class: "aus", title: woraus(t) }, katKurz(kategorienSpanne(t)))) : h("span", { class: "unbewertet" }, "nicht bewertet");
     const unten = mein
-      ? h("span", { class: "abgleich " + status }, (status === "vielleicht" ? "Vielleicht: " : "") + (merk ? "auf deiner Merkliste" : "Du: " + (meinW !== null ? "★ " + formatWertung(meinW) : "unbewertet") + (dif !== null && dif >= 3 ? " · Unterschied " + formatWertung(dif) : "")))
+      ? h("span", { class: "abgleich " + status }, (status === "vielleicht" ? "Vielleicht: " : "") + (merk ? "auf deiner Merkliste" : meinW === null && statusVon(mein) === "schaut" ? "schaust du gerade" : meinW === null && statusVon(mein) === "abgebrochen" ? "hast du abgebrochen" : "Du: " + (meinW !== null ? "★ " + formatWertung(meinW) : "unbewertet") + (dif !== null && dif >= 3 ? " · Unterschied " + formatWertung(dif) : "")))
       : h("button", { class: "sekundaer", onclick: async () => { try { uebernehmeGeplant(bib, t); await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ } zeichne(); } }, "Noch anschauen");
     const ziel = mein ? "#/titel/" + encodeURIComponent(mein.id) : null;
     // Bilder reisen im Profil nicht mit: fuer Titel, die man selbst hat, das eigene Bild zeigen.
@@ -99,15 +103,15 @@ export function zeigeBibliothek(root, ctx) {
 
   function kachel(t) {
     const w = gesamtWertung(t);
-    const profil = "#/titel/" + encodeURIComponent(t.id);
+    const profil = "#/titel/" + encodeURIComponent(t.id), status = statusVon(t);
+    const wechsel = (neu) => async () => { setzeStatus(bib.zustand, t, neu); try { await ctx.speichern(); } catch (_) {} zeichne(); };
     const wertung = w !== null ? h("span", { class: "wertung", title: woraus(t) }, "★ " + formatWertung(w), h("small", { class: "aus", title: woraus(t) }, katKurz(kategorienSpanne(t)))) : h("span", { class: "unbewertet" }, "noch nicht bewertet");
     const punkt = (text, fn, extra = "") => h("button", { type: "button", role: "menuitem", class: "menue-punkt " + extra, onclick: (e) => { e.stopPropagation(); schliesse(); fn(); } }, text);
     const menue = h("div", { class: "schnellmenue", role: "menu", "aria-label": "Schnellmenü für " + t.titel, hidden: true },
       punkt("Profil öffnen", () => ctx.gehe(profil)),
-      istGeplant(t)
-        ? punkt("Angeschaut – jetzt bewerten", async () => { setzeGeplant(t, false); try { await ctx.speichern(); } catch (_) {} ctx.gehe(profil + "?aktion=sichtung"); })
+      status === "geplant" || status === "schaut" ? punkt(status === "geplant" ? "Angeschaut – jetzt bewerten" : "Fertig – jetzt bewerten", () => fertigBewerten(ctx, t))
         : punkt("Neue Bewertung", () => ctx.gehe(profil + "?aktion=sichtung")),
-      istGeplant(t) ? null : punkt("Zurück zu „Noch anschauen“", async () => { setzeGeplant(t, true); try { await ctx.speichern(); } catch (_) {} zeichne(); }),
+      status === "geplant" ? punkt("Schaue gerade", wechsel("schaut")) : status === "schaut" ? punkt("Abgebrochen", wechsel("abgebrochen")) : status === "abgebrochen" ? punkt("Weiterschauen", wechsel("schaut")) : punkt("Zurück zu „Noch anschauen“", wechsel("geplant")),
       punkt("Bild ändern", () => ctx.gehe(profil + "?aktion=bild")),
       punkt("Titel löschen", async () => {
         const n = t.sichtungen.length;
@@ -118,11 +122,11 @@ export function zeigeBibliothek(root, ctx) {
         zeigeRueckgaengig(ctx, "„" + t.titel + "“ gelöscht.", zurueck);
       }, "gefahr"));
     const knopf = h("button", { type: "button", class: "kachel-text", "aria-haspopup": "menu", "aria-expanded": "false", title: "Schnellmenü" },
-      h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ")), wertung, h("span", { class: "menue-hinweis", "aria-hidden": "true" }, "⋮ Schnellmenü"));
+      h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ")), wertung, status === "abgebrochen" ? h("span", { class: "vermerk" }, "Abgebrochen" + (t.fortschritt && t.fortschritt.folge ? " bei " + standText(bib.zustand, t) : "")) : null, h("span", { class: "menue-hinweis", "aria-hidden": "true" }, "⋮ Schnellmenü"));
     const unten = h("div", { class: "kachel-unten" }, menue, knopf);
     const karte = h("div", { class: "kachel" },
       h("a", { class: "kachel-bild", href: profil, "aria-label": t.titel + " öffnen" }, t.bild ? h("img", { src: t.bild, alt: "", loading: "lazy" }) : h("div", { class: "ohnebild" }, t.titel.slice(0, 1))),
-      unten);
+      unten, status === "schaut" ? standZeile(ctx, t, zeichne) : null);
     const oeffne = () => { if (menueOffen && menueOffen.karte !== karte) schliesse(); menue.hidden = false; knopf.setAttribute("aria-expanded", "true"); menueOffen = { karte, menue, knopf }; };
     knopf.addEventListener("click", (e) => { e.stopPropagation(); if (menueOffen && menueOffen.karte === karte) schliesse(); else oeffne(); });
     // Mit der Maus: schon beim Darueberfahren oeffnen, beim Verlassen der Karte schliessen
@@ -155,7 +159,7 @@ export function zeigeBibliothek(root, ctx) {
       for (const r of rows) zeilen.set(r.t.id, r);
       if (beziehung === "beide") rows = rows.filter(beideGesehen); else if (beziehung === "fehlt") rows = rows.filter((r) => r.status === "fehlt");
       alleTitel = rows.map((r) => r.t);
-    } else alleTitel = Object.values(bib.zustand.titel).filter((t) => istGeplant(t) === (ansicht === "geplant"));
+    } else alleTitel = Object.values(bib.zustand.titel).filter((t) => reiterVon(t) === ansicht);
     const { oben, mehr } = chipAufteilung(bib.zustand.arten, alleTitel, 3);
     const chip = (wert, name) => h("button", { class: "chip" + (art === wert ? " aktiv" : ""), onclick: () => { art = wert; offen = false; zeichne(); } }, name);
     chips.append(chip("alle", "Alle"), ...oben.map((a) => chip(a.id, a.plural)));
@@ -207,10 +211,12 @@ export function zeigeBibliothek(root, ctx) {
     else liste = sortiereTitel(liste, fp ? sortFremd : sortierung);
     const gesamt = alleTitel.length;
     if (!liste.length) {
-      raster.append(h("p", { class: "leer" }, fp ? "Hier ist nichts, was zu deiner Auswahl passt." : ansicht === "geplant" && !gesamt ? "Hier landen Titel, die du noch anschauen willst. Beim Hinzufügen oder im Profil eines anderen wählst du „Noch anschauen“." : gesamt ? "Nichts gefunden." : "Noch leer. Tippe oben auf „Hinzufügen“ und suche deinen ersten Titel."));
+      raster.append(h("p", { class: "leer" }, fp ? "Hier ist nichts, was zu deiner Auswahl passt." : ansicht === "geplant" && !gesamt ? "Hier landen Titel, die du noch anschauen willst. Beim Hinzufügen oder im Profil eines anderen wählst du „Noch anschauen“." : ansicht === "schaut" && !gesamt ? "Hier landet, was du gerade schaust, mit deinem Stand („Folge 7 von 12“). Wähle beim Hinzufügen „Schaue gerade“ oder ändere den Status auf der Seite eines Titels." : gesamt ? "Nichts gefunden." : "Noch leer. Tippe oben auf „Hinzufügen“ und suche deinen ersten Titel."));
       return;
     }
     if (fp) { zeichneFremde(fp, liste); return; }
+    // Was gerade laeuft, steht einzeln da (nicht im Ordner), damit "+1 Folge" direkt erreichbar ist.
+    if (ansicht === "schaut") { raster.append(...liste.map(kachel)); return; }
     const eintraege = gruppiere(liste, bib.zustand.gruppen);
     // Anzahl und Wertung eines Ordners zaehlen alle seine Titel, nicht nur die in diesem Reiter
     for (const e of eintraege) if (e.typ === "ordner") zaehleGanz(e, bib.zustand);
@@ -251,10 +257,10 @@ export function zeigeBibliothek(root, ctx) {
       return;
     }
     const alle = Object.values(bib.zustand.titel);
-    const n = alle.filter(istGeplant).length;
-    for (const [k, name, zahl] of [["gesehen", "Angeschaut", alle.length - n], ["geplant", "Noch anschauen", n]])
-      umschalter.append(h("button", { type: "button", role: "tab", class: "chip" + (ansicht === k ? " aktiv" : ""), "aria-selected": String(ansicht === k), onclick: () => { ansicht = k; art = "alle"; genres = []; zeichne(); } }, name + " (" + zahl + ")"));
-    umschalter.append(info("„Angeschaut“ sind Titel, die du schon gesehen hast und bewertest. „Noch anschauen“ ist deine Merkliste: Dort stehen Titel ohne Bewertung, sie zählen in keinem Mittelwert und werden nicht geteilt. Im Schnellmenü eines Titels (Text antippen) wechselst du zwischen beiden."));
+    const zahlVon = (k) => alle.filter((t) => reiterVon(t) === k).length;
+    for (const [k, name, zahl] of [["gesehen", "Angeschaut", zahlVon("gesehen")], ["schaut", "Schaue gerade", zahlVon("schaut")], ["geplant", "Noch anschauen", zahlVon("geplant")]])
+      umschalter.append(h("button", { type: "button", role: "tab", class: "chip" + (ansicht === k ? " aktiv" : ""), "aria-selected": String(ansicht === k), onclick: () => { ansicht = k; art = "alle"; genres = []; zeichne(); } }, name + " ", h("span", { class: "zahl" }, "(" + zahl + ")")));
+    umschalter.append(info("„Angeschaut“ sind Titel, die du schon gesehen hast und bewertest; dort steht auch Abgebrochenes. „Schaue gerade“ merkt sich, bei welcher Folge du bist. „Noch anschauen“ ist deine Merkliste: Dort stehen Titel ohne Bewertung, sie zählen in keinem Mittelwert und werden nicht geteilt. Im Schnellmenü eines Titels (Text antippen) oder auf seiner Seite änderst du den Status."));
   }
   root.append(verlustLeiste(ctx.bib.zustand) || "", sicherungsLeiste(ctx) || "", h("h2", { class: bib.fremdeProfile().length ? "handy-unsichtbar" : "" }, "Bibliothek"), umschalter,
     h("div", { class: "such-zeile" }, suchfeld, filterKnopf), gewaehlt, filterFeld, raster);

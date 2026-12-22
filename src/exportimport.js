@@ -1,4 +1,5 @@
 import { dekodiere, vonBase64url } from "./paket.js";
+import { standOk } from "./status.js";
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -60,7 +61,7 @@ function pruefeTitel(schluessel, t) {
     id: t.id, quelle: istText(t.quelle) ? t.quelle : "eigen", quelleId: t.quelleId === undefined ? t.id : String(t.quelleId),
     titel: t.titel, titelAlt: textListe(t.titelAlt || []), jahr: t.jahr ?? null, art: t.art, bild: bildOk(t.bild),
     genres: textListe(t.genres || []), eigeneGenres: textListe(t.eigeneGenres || []), sprachen: textListe(t.sprachen || []),
-    sichtungen, ...(t.geplant === true ? { geplant: true } : {}), ...(istText(t.gruppe) && GID.test(t.gruppe) ? { gruppe: t.gruppe } : {}), hinzugefuegt: istText(t.hinzugefuegt) ? t.hinzugefuegt : undefined,
+    sichtungen, ...(t.geplant === true ? { geplant: true } : t.status === "schaut" || t.status === "abgebrochen" ? { status: t.status } : {}), ...(standOk(t.fortschritt) ? { fortschritt: { folge: t.fortschritt.folge, von: t.fortschritt.von } } : {}), ...(istText(t.gruppe) && GID.test(t.gruppe) ? { gruppe: t.gruppe } : {}), hinzugefuegt: istText(t.hinzugefuegt) ? t.hinzugefuegt : undefined,
   };
 }
 
