@@ -4,13 +4,12 @@ import { titelBild } from "./titelbild.js";
 import { ladeBundle, serienOrdnerId } from "../sources/bundle.js";
 import { netzText } from "../sources/gemeinsam.js";
 import { passtZuSuche } from "../suchtext.js";
-import { merkeBundle, ordnerWertung, gruppeVon, teilId, mitglieder, staffelnMitDaten, uebernehmeSerie, inOrdner, ausOrdner, benenneOrdner, setzeOrdnerBild, anzahlText } from "../gruppen.js";
+import { merkeBundle, ordnerWertung, gruppeVon, teilId, mitglieder, staffelnMitDaten, uebernehmeSerie, inOrdner, ausOrdner, benenneOrdner, setzeOrdnerBild, anzahlText, loeseOrdner } from "../gruppen.js";
 import { staffelNr } from "../sources/folgen.js";
 import { gesamtWertung, istGeplant } from "../model.js";
 import { statusVon, statusName, standText } from "../status.js";
 import { formatWertung } from "../sortierung.js";
 import { bildWahl } from "./bildwahl.js";
-import { loeseOrdnerMitZurueck } from "../rueckgaengig.js";
 import { zeigeRueckgaengig } from "./rueckgaengig.js";
 
 const FORMAT = { TV: "Serie", TV_SHORT: "Kurzserie", MOVIE: "Film", OVA: "OVA", ONA: "Web-Serie", SPECIAL: "Special", STAFFEL: "Staffel", MANGA: "Manga", NOVEL: "Roman", ONE_SHOT: "One-Shot" };
@@ -192,9 +191,9 @@ export function zeigeOrdner(root, ctx, gid) {
       meldung, abschnitte,
       h("p", null, h("button", { type: "button", class: "link gefahr", onclick: async () => {
         if (!confirm("Ordner „" + g.name + "“ auflösen? Deine Titel und Bewertungen bleiben erhalten.")) return;
-        const zurueck = loeseOrdnerMitZurueck(z, gid);
+        loeseOrdner(z, gid);
         try { await ctx.speichern(); } catch (_) {}
         ctx.gehe("#/");
-        zeigeRueckgaengig(ctx, "Ordner „" + g.name + "“ aufgelöst.", zurueck);
+        zeigeRueckgaengig(ctx, "Ordner „" + g.name + "“ aufgelöst.");
       } }, "Ordner auflösen"))));
 }

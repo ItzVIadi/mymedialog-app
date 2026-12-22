@@ -84,7 +84,7 @@ export function kodiere(zustand, opts = {}) {
   const profilId = opts.profilId || zustand.profilId;
   const nurIds = opts.ids ? new Set(opts.ids) : null;
   const titel = Object.values(zustand.titel).filter((t) => teilbar(t) && (!nurIds || nurIds.has(t.id))); // Merkliste und Angefangenes bleiben privat
-  const katNamen = new Map((zustand.kategorien || []).map((c) => [c.id, c.name]));
+  const katNamen = new Map((zustand.kategorien || []).map((c) => [c.id, c.name + (c.id.startsWith("genre-") ? " (Genre)" : "")]));
   katNamen.set(GESAMT, "Gesamtnote");
   const kats = [];
   const merke = (p) => { for (const k of Object.keys(p || {})) if (!kats.includes(k)) kats.push(k); };

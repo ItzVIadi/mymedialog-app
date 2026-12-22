@@ -35,7 +35,7 @@ function ergaenzeAnzahl(ctx, t) {
   holeBeschreibung(t, { tmdbKey: ctx.tmdbKey, rawgKey: ctx.rawgKey }).then(async (b) => {
     const da = ctx.bib.zustand.titel[t.id], f = da && da.fortschritt;
     if (!b || !b.anzahl || !f || f.von || f.folge > b.anzahl) return;
-    f.von = b.anzahl;
+    f.von = b.anzahl; ctx.verlauf.halteFest(true); // selbst nachgetragen, kein eigener Schritt
     await sichere(ctx);
     const auf = document.querySelector(".stand-aendern");
     if (location.hash === adresse(t) && !document.querySelector(".sichtung-form") && !(auf && auf.open)) ctx.neu();

@@ -3,7 +3,6 @@ import { setzeStatus, STATUS } from "../status.js";
 import { erstelleEigenenTitel, doppelter } from "../eigen.js";
 import { doppeltFrage } from "./vorschau.js";
 import { genreWahl } from "./genrewahl.js";
-import { alleGenres } from "../genres.js";
 import { bildWahl } from "./bildwahl.js";
 import { entwurfAnbinden } from "./entwurf-ui.js";
 import { inOrdner } from "../gruppen.js";
@@ -18,7 +17,7 @@ export function zeigeEigenenTitel(root, ctx, vorname, gid) {
   const bild = bildWahl({ beiAenderung: () => {} });
   let genres = [];
   const genrePlatz = h("div"), genreText = h("span", { class: "detail-text" });
-  const zeichneGenres = () => { genreText.textContent = genres.join(", "); genrePlatz.replaceChildren(genreWahl({ art: art.value, hat: () => genres, benutzt: alleGenres(Object.values(bib.zustand.titel)).map((g) => g.name), umschalten: (g, an) => { genres = genres.filter((x) => x !== g).concat(an ? [g] : []); genreText.textContent = genres.join(", "); art.dispatchEvent(new Event("input", { bubbles: true })); } })); };
+  const zeichneGenres = () => { genreText.textContent = genres.join(", "); genrePlatz.replaceChildren(genreWahl({ art: art.value, hat: () => genres, titel: bib.zustand.titel, umschalten: (g, an) => { genres = genres.filter((x) => x !== g).concat(an ? [g] : []); genreText.textContent = genres.join(", "); art.dispatchEvent(new Event("input", { bubbles: true })); } })); };
   art.addEventListener("change", zeichneGenres);
 
   const status = h("select", { "aria-label": "Status" }, STATUS.map(([k, n]) => h("option", { value: k }, n)));
@@ -50,7 +49,7 @@ export function zeigeEigenenTitel(root, ctx, vorname, gid) {
       h("div", null, h("span", { class: "feldname" }, "Bild"), bild),
       h("details", { class: "form-details genre-auswahl" }, h("summary", null, "Genres – was ist es? (freiwillig)", genreText), genrePlatz),
       h("label", null, "Status", status),
-      h("p", { class: "hinweis" }, "Noten für Kategorien wie „Story“ gibst du danach auf der Seite des Titels."),
+      h("p", { class: "hinweis" }, "Noten für Genres und Kategorien wie „Story“ gibst du danach auf der Seite des Titels."),
       fehler, h("button", { class: "haupt", type: "submit" }, "Anlegen")));
   zeichneGenres();
   const formEl = root.querySelector("form");

@@ -102,4 +102,4 @@ export function woraus(titel) {
   if (s.length > 1) return "Mittelwert aller Bewertungen" + (sp && !s.some(hatGesamt) ? ", " + sp : "");
   return hatGesamt(s[0]) ? "frühere Gesamtnote" : sp ? "Mittelwert " + sp : "Mittelwert der Staffeln und Folgen";
 }
-export const spanneText = (sp) => (sp ? "aus " + (sp.min === sp.max ? sp.min : sp.min + "–" + sp.max) + (sp.max === 1 ? " Kategorie" : " Kategorien") : "");
+export const spanneText = (sp) => (sp ? "aus " + (sp.min === sp.max ? sp.min : sp.min + "–" + sp.max) + (sp.max === 1 ? " Note" : " Noten") : "");

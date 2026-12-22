@@ -73,6 +73,7 @@ export class Bibliothek {
   }
   // Schreibvorgaenge laufen nacheinander; Aufrufe waehrend ein Vorgang wartet werden zusammengefasst (es zaehlt der neueste Stand).
   speichern() {
+    if (this.vorSpeichern) this.vorSpeichern();
     this._dirty = true;
     if (this._naechste) return this._naechste;
     const davor = this._laufend || Promise.resolve();
@@ -89,6 +90,7 @@ export class Bibliothek {
     if (this._basis) { fuehreZusammen(this.zustand, this._basis, stand); this._basis = basisVon(stand); }
     else { try { ergaenzeAus(this.zustand, stand); } catch (_) { /* beschaedigter Fremdstand: nicht uebernehmen */ } }
     this.zustand.rev = fremd;
+    if (this.nachFremdem) this.nachFremdem();
     return true;
   }
   // Nur lesen: Neues aus anderen Fenstern holen, ohne zu speichern.

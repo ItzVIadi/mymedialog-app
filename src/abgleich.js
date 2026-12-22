@@ -51,7 +51,7 @@ export function vergleiche(bib, t) {
     const g = findeIn(profil, t);
     if (!g) continue;
     const namen = new Map([[GESAMT, "Frühere Gesamtnote"]]);
-    for (const c of bib.zustand.kategorien || []) namen.set(c.id, c.name);
+    for (const c of bib.zustand.kategorien || []) namen.set(c.id, c.name + (c.id.startsWith("genre-") ? " (Genre)" : ""));
     for (const c of profil.kategorien || []) if (!namen.has(c.id)) namen.set(c.id, c.name);
     const ich = kategorieMittel(t), sie = kategorieMittel(g.fremd);
     const ids = [...new Set(Object.keys(ich).concat(Object.keys(sie)))];

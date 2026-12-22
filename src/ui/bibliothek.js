@@ -30,7 +30,7 @@ const mitMaus = () => hoverErlaubt && globalThis.matchMedia && matchMedia("(hove
 
 
 // "2 Kat." bzw. "2–4 Kat.": Aus so vielen Kategorien ist der Mittelwert berechnet.
-const katKurz = (sp) => (sp ? " · " + (sp.min === sp.max ? sp.min : sp.min + "–" + sp.max) + " Kat." : "");
+const katKurz = (sp) => (sp ? " · " + (sp.min === sp.max ? sp.min : sp.min + "–" + sp.max) + (sp.max === 1 ? " Note" : " Noten") : "");
 
 const reiterVon = (t) => { const s = statusVon(t); return s === "abgebrochen" ? "gesehen" : s; };
 
@@ -135,10 +135,10 @@ export function zeigeBibliothek(root, ctx) {
       punkt("Titel löschen", async () => {
         const n = t.sichtungen.length;
         if (!confirm("„" + t.titel + "“" + (n ? " mit " + n + (n === 1 ? " Bewertung" : " Bewertungen") : "") + " löschen?")) return;
-        const zurueck = loescheTitel(bib.zustand, t.id);
+        loescheTitel(bib.zustand, t.id);
         try { await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ }
         zeichne();
-        zeigeRueckgaengig(ctx, "„" + t.titel + "“ gelöscht.", zurueck);
+        zeigeRueckgaengig(ctx, "„" + t.titel + "“ gelöscht.");
       }, "gefahr"));
     const knopf = h("button", { type: "button", class: "kachel-text", "aria-haspopup": "menu", "aria-expanded": "false", title: "Schnellmenü" },
       h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ")), wertung, status === "abgebrochen" ? h("span", { class: "vermerk" }, "Abgebrochen" + (t.fortschritt && t.fortschritt.folge ? " bei " + standText(bib.zustand, t) : "")) : null, inNotiz.has(t.id) ? h("span", { class: "vermerk" }, "Gefunden in deiner Notiz") : null, h("span", { class: "menue-hinweis", "aria-hidden": "true" }, "⋮ Schnellmenü"));

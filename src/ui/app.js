@@ -13,7 +13,6 @@ import { zeigeReihe, zeigeOrdner } from "./reihe.js";
 import { zeigeEntdecken } from "./entdecken.js";
 import { zeigeProfil } from "./profil.js";
 import { zeigeEigenenTitel } from "./eigener-titel.js";
-import { zeigeKategorien } from "./kategorien.js";
 import { zeigeStatistik } from "./statistik.js";
 import { zeigeSicherung, download, sicherungsName, merkeDaten, istIos } from "./sicherung.js";
 import { planeSicherung, sichereVorUpdate, ordnerMoeglich, waehleOrdner } from "./autosicherung.js";
@@ -21,6 +20,7 @@ import { verlustLeiste } from "./sicherungsleiste.js";
 import { zeigeTeilen, zeigeEinstellungen } from "./teilen.js";
 import { zeigeEmpfangen, zeigeProfile, zeigeFremdesProfil } from "./profile.js";
 import { paketAusHash } from "../teilen.js";
+import { starteVerlauf } from "./rueckgaengig.js";
 
 const root = document.getElementById("app");
 const kopf = document.querySelector(".kopf");
@@ -52,6 +52,7 @@ async function start() {
   document.body.insertBefore(alarm, document.getElementById("app"));
   if (bib.warnung) { alarm.hidden = false; alarm.textContent = bib.warnung; }
   const ctx = { bib, adapter, tmdbKey, rawgKey, beimSchliessen: new Set(), speichern: async () => { try { await bib.speichern(); alarm.hidden = true; } catch (e) { alarm.hidden = false; alarm.textContent = "Speichern ist fehlgeschlagen (" + e.message + "). Bitte jetzt „Jetzt sichern“ nutzen, damit nichts verloren geht."; throw e; } }, gehe: (hash) => { location.hash = hash; }, ersetze: (hash) => location.replace(hash), neu: () => route(), kopfNeu: () => navigation() };
+  starteVerlauf(ctx);
 
   // Mehrere Fenster: nach jedem Speichern Bescheid geben; die anderen holen sich den neuen Stand.
   const kanal = typeof BroadcastChannel === "function" ? new BroadcastChannel("mymedialog") : null;
@@ -71,7 +72,7 @@ async function start() {
   bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); if (kanal) kanal.postMessage("gespeichert"); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
 
   // Kopfzeile: Logo und Name in der Mitte, links der Knopf fuer die Seitenleiste, rechts Speicherstatus und Name.
-  const EINTRAEGE = [["#/", "bibliothek", "Bibliothek"], ["#/neu", "neu", "Hinzufügen"], ["#/statistik", "statistik", "Statistik"], ["#/kategorien", "kategorien", "Kategorien"], ["#/teilen", "teilen", "Teilen"], ["#/profile", "profile", "Profile"], ["#/sicherung", "sicherung", "Sicherung"], ["#/einstellungen", "einstellungen", "Einstellungen"]];
+  const EINTRAEGE = [["#/", "bibliothek", "Bibliothek"], ["#/neu", "neu", "Hinzufügen"], ["#/statistik", "statistik", "Statistik"], ["#/teilen", "teilen", "Teilen"], ["#/profile", "profile", "Profile"], ["#/sicherung", "sicherung", "Sicherung"], ["#/einstellungen", "einstellungen", "Einstellungen"]];
   const seitenleiste = h("nav", { class: "seitenleiste", "aria-label": "Hauptmenü" });
   const abdeckung = h("div", { class: "abdeckung", hidden: true });
   const setzeLeiste = (auf) => { seitenleiste.classList.toggle("offen", auf); abdeckung.hidden = !auf; menueKnopf.setAttribute("aria-expanded", String(auf)); };
@@ -148,6 +149,8 @@ async function start() {
   function zeichneSeite(nachOben) {
     for (const f of ctx.beimSchliessen) { try { f(); } catch (_) {} } // offene Entwuerfe vor dem Wechsel sichern
     ctx.beimSchliessen.clear();
+    // Die Kategorien-Seite gab es bis 0.13.0; alte Lesezeichen landen in der Bibliothek.
+    if (/^#\/kategorien\b/.test(location.hash)) history.replaceState(null, "", "#/");
     // Suche, Filter und Stelle der Bibliothek gelten weiter, wenn man aus einem Titel oder Ordner zurueckkommt; ueber andere Seiten beginnt sie neu.
     seite = location.hash.replace(/^#\/?/, "").split(/[/?]/)[0];
     if (!["", "titel", "ordner"].includes(seite)) ctx.bibliothekAnsicht = null;
@@ -166,7 +169,6 @@ async function start() {
     else if (teile[0] === "ordner" && teile[1]) zeigeOrdner(root, ctx, sichererName(teile[1]));
     else if (teile[0] === "entdecken") zeigeEntdecken(root, ctx);
     else if (teile[0] === "eigen") zeigeEigenenTitel(root, ctx, new URLSearchParams(abfrage || "").get("name") || "", new URLSearchParams(abfrage || "").get("ordner"));
-    else if (teile[0] === "kategorien") zeigeKategorien(root, ctx);
     else if (teile[0] === "statistik") zeigeStatistik(root, ctx);
     else if (teile[0] === "sicherung") zeigeSicherung(root, ctx);
     else if (teile[0] === "teilen") zeigeTeilen(root, ctx);

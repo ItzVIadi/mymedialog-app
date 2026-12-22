@@ -82,7 +82,7 @@ export function pruefeEinstellungen(roh) {
 
 // Kategorien und Arten aus einer Datei: nur bekannte Felder in der richtigen Form, Unbrauchbares faellt weg (sonst bricht spaeter die Anzeige ab).
 const nameOk = (n) => istText(n) && !!n.trim() && n.length <= 200;
-const kategorieOk = (c) => (c && istText(c.id) && c.id !== "__proto__" && /^\S{1,200}$/.test(c.id) && nameOk(c.name) ? { id: c.id, name: c.name, benutzt: Number.isInteger(c.benutzt) ? c.benutzt : 0, aktiv: c.aktiv !== false, ...(Array.isArray(c.arten) ? { arten: c.arten.filter(istText) } : {}) } : null);
+const kategorieOk = (c) => (c && istText(c.id) && c.id !== "__proto__" && /^\S{1,200}$/.test(c.id) && nameOk(c.name) ? { id: c.id, name: c.name, benutzt: Number.isInteger(c.benutzt) ? c.benutzt : 0, aktiv: c.aktiv !== false, ...(c.genre === true ? { genre: true } : {}), ...(Array.isArray(c.arten) ? { arten: c.arten.filter(istText) } : {}) } : null);
 const artOk = (a) => (a && istText(a.id) && /^[a-z0-9-]{1,30}$/.test(a.id) && nameOk(a.name) ? { id: a.id, name: a.name, plural: nameOk(a.plural) ? a.plural : a.name } : null);
 
 // Fuegt Titel, Bewertungen, Kategorien und Arten aus `z` in `neu` ein (nur Fehlendes; Vorhandenes bleibt). Prueft `z` vorher vollstaendig.

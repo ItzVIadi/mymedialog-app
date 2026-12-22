@@ -65,9 +65,6 @@ input[type=range].ungesetzt{opacity:.45}
 .punkte-liste{display:flex;flex-wrap:wrap;gap:6px 14px;list-style:none;padding:0;color:var(--leise);font-size:14px}
 .notiz{white-space:pre-wrap}
 .gesamt{color:var(--gold)}
-.kat-liste{list-style:none;padding:0;display:flex;flex-direction:column;gap:8px;max-width:560px}
-.kat-liste li{display:flex;gap:8px;align-items:center}
-.kat-liste input{flex:1}
 .zurueck{display:inline-block;margin-bottom:8px}
 
 .chips{align-items:center}
@@ -178,9 +175,6 @@ button.link.gefahr{color:var(--rot);border-color:rgba(255,138,138,.4)}
 .kachel-text:hover .menue-hinweis,.kachel-text[aria-expanded=true] .menue-hinweis{border-color:var(--akzent);color:var(--akzent)}
 .treffer-zeile .schon{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:rgba(127,217,154,.15);color:var(--gruen);font-size:12px;width:fit-content}
 .treffer-zeile.vorhanden{opacity:.85}
-.kat-zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.kat-zeile input[type=text]{flex:1;min-width:140px;width:auto}
-.geltung{color:var(--leise);font-size:13px}
-.kat-liste{list-style:none;padding:0;display:grid;gap:8px}
 
 /* Layout-Feinschliff */
 .zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
@@ -448,3 +442,16 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--akzent)}.haken in
 .punktzeile input[type=range]{height:36px}.sicherungs-leiste button.klein{min-height:40px;margin-top:0}
 :root[data-eigen] .form-knoepfe{background:var(--card);border:1px solid var(--rand);border-radius:12px;padding-left:10px;padding-right:10px}
 html{scrollbar-gutter:stable} /* sonst rueckt der Inhalt, wenn die Scrollleiste erscheint */
+
+/* Rueckgaengig-Pfeil unten rechts (0.14.0) */
+.zurueck-pfeil{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;width:52px;height:52px;margin:0;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid var(--akzent);background:var(--card);color:var(--akzent);cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+.zurueck-pfeil[hidden]{display:none}.zurueck-pfeil .sym{width:26px;height:26px}
+.mit-pfeil .update-leiste{bottom:calc(76px + env(safe-area-inset-bottom))}
+/* Hinweis oben: unten laegen „Speichern“ und „Abbrechen“ darunter */
+.update-leiste.rueckgaengig-leiste{top:calc(76px + env(safe-area-inset-top));bottom:auto;padding:6px 12px;pointer-events:none}.rueckgaengig-leiste button{pointer-events:auto}
+.mit-pfeil #app{padding-bottom:84px}.mit-pfeil .form-knoepfe{padding-right:72px}
+/* Genres und Kategorien getrennt benoten */
+.bereich{margin:18px 0 6px}.bereich-schnitt{margin-left:8px;color:var(--akzent);font-weight:600}
+.noten-bereich{margin:8px 0}.noten-bereich .punkte-liste{margin:4px 0}
+.eigene-kategorien summary,.folgen-paket>summary{cursor:pointer;color:var(--akzent);padding:10px 0}
+.eigene-zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}.eigene-zeile input{flex:1;min-width:140px;width:auto}.eigene-zeile .fehler{flex-basis:100%;margin:0}.eigene-zeile .fehler:empty{display:none}
