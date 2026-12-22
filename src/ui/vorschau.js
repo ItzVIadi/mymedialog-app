@@ -4,6 +4,29 @@ import { newTitel, setzeGeplant } from "../model.js";
 import { reiheHinweis, hole, ordnerZu } from "./reihe.js";
 import { gruppeVon } from "../gruppen.js";
 import { serienOrdnerId } from "../sources/bundle.js";
+import { holeBeschreibung } from "../sources/beschreibung.js";
+
+const LANG = 320; // laengere Texte erst gekuerzt zeigen
+const geladen = new Map(); // je Titel nur einmal laden, solange die App offen ist
+
+// Worum geht es, wie lang, wie gut: wird nur angezeigt und nicht gespeichert.
+function beschreibung(ctx, t, id) {
+  const box = h("section", { class: "beschreibung", "aria-live": "polite" }, h("p", { class: "hinweis" }, "Beschreibung wird geladen …"));
+  if (!geladen.has(id)) {
+    const stopp = new AbortController(), zeit = setTimeout(() => stopp.abort(), 10000);
+    geladen.set(id, holeBeschreibung(t, { tmdbKey: ctx.tmdbKey, rawgKey: ctx.rawgKey, signal: stopp.signal }).finally(() => clearTimeout(zeit)).catch((e) => { geladen.delete(id); throw e; }));
+  }
+  geladen.get(id).then((b) => {
+    if (!b) { box.replaceChildren(h("p", { class: "hinweis" }, "Zu diesem Titel gibt es keine Beschreibung.")); return; }
+    const fakten = b.fakten.concat(b.wertung ? ["★ " + b.wertung + " bei " + b.quelle] : []);
+    const kurz = b.text.length > LANG ? b.text.slice(0, LANG).replace(/\s+\S*$/, "") + " …" : b.text;
+    const text = h("p", { class: "beschreibung-text", lang: b.englisch ? "en" : "de" }, kurz);
+    const mehr = kurz !== b.text ? h("button", { type: "button", class: "link", "aria-expanded": "false", onclick: () => { const auf = text.textContent === kurz; text.textContent = auf ? b.text : kurz; mehr.textContent = auf ? "Weniger" : "Weiterlesen"; mehr.setAttribute("aria-expanded", String(auf)); } }, "Weiterlesen") : null;
+    box.replaceChildren(...[fakten.length ? h("p", { class: "fakten" }, fakten.join(" · ")) : null, b.text ? text : null, mehr,
+      h("p", { class: "hinweis" }, (b.text ? "Beschreibung von " : "Angaben von ") + b.quelle + (b.englisch ? ", nur auf Englisch verfügbar" : "") + ".")].filter(Boolean));
+  }).catch(() => { box.replaceChildren(h("p", { class: "hinweis" }, "Beschreibung konnte nicht geladen werden.")); });
+  return box;
+}
 
 // Vorschau eines Suchtreffers: ansehen, ohne etwas zu speichern. Erst "Hinzufuegen" legt den Titel an.
 export function zeigeVorschau(root, ctx) {
@@ -51,7 +74,6 @@ export function zeigeVorschau(root, ctx) {
   root.append(
     h("div", { class: "vorschau-kopf" }, h("a", { href: "#/neu", class: "zurueck", onclick: (e) => { e.preventDefault(); history.back(); } }, "← Zurück"), knopf),
     wahl, fehler,
-    reiheHinweis(ctx, t),
     h("p", { class: "hinweis" }, "Vorschau: Dieser Titel ist noch nicht in deiner Bibliothek. ", info("Du siehst nur, was die Suche gefunden hat. Erst wenn du oben rechts auf „Hinzufügen“ klickst und wählst, wird er gespeichert.")),
     h("div", { class: "profil-kopf" },
       t.bild ? h("img", { src: t.bild, alt: "" }) : h("div", { class: "ohnebild" }, t.titel.slice(0, 1)),
@@ -59,5 +81,6 @@ export function zeigeVorschau(root, ctx) {
         h("p", null, [artName(bib.zustand.arten, t.art), t.jahr, (t.sprachen || []).join(", ")].filter(Boolean).join(" · ")),
         (t.autoren || []).length ? h("p", null, "von " + t.autoren.join(", ")) : null,
         (t.titelAlt || []).length ? h("p", { class: "alt" }, t.titelAlt.join(" · ")) : null,
-        genres.length ? h("div", { class: "chips" }, genres.map((g) => h("span", { class: "chip statisch" }, g))) : null)));
+        genres.length ? h("div", { class: "chips" }, genres.map((g) => h("span", { class: "chip statisch" }, g))) : null)),
+    beschreibung(ctx, t, id), reiheHinweis(ctx, t));
 }

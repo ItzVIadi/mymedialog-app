@@ -52,6 +52,21 @@ export function zeigeBibliothek(root, ctx) {
   const suchfeld = h("input", { type: "search", value: text, placeholder: "In der Bibliothek suchen…", "aria-label": "Suche in der Bibliothek", oninput: (e) => { text = e.target.value; zeichne(); } });
   const chips = h("div", { class: "chips" });
   const genreLeiste = h("div", { class: "chips genre-leiste" });
+  // Handy: Arten, Sortierung, Genres und Ansicht liegen hinter dem Knopf "Filter"; was gewaehlt ist, bleibt als Chip sichtbar. Am PC steht alles offen da.
+  let filterOffen = false;
+  const filterFeld = h("div", { class: "filter-feld", id: "filter-feld" });
+  const filterKnopf = h("button", { type: "button", class: "chip filter-knopf", "aria-controls": "filter-feld", onclick: () => { filterOffen = !filterOffen; if (!filterOffen) { offen = false; genreOffen = false; plusOffen = false; kachelAnsicht.schliesse(); } zeichne(); } });
+  const gewaehlt = h("div", { class: "chips filter-gewaehlt" });
+  function zeichneFilter() {
+    const n = (art === "alle" ? 0 : 1) + genres.length, a = bib.zustand.arten.find((x) => x.id === art);
+    filterKnopf.textContent = "Filter" + (n ? " (" + n + ")" : "") + (filterOffen ? " ▴" : " ▾");
+    filterKnopf.classList.toggle("aktiv", n > 0);
+    filterKnopf.setAttribute("aria-expanded", String(filterOffen));
+    filterFeld.classList.toggle("offen", filterOffen);
+    const weg = (name, fn) => h("button", { type: "button", class: "chip aktiv klein", "aria-label": "Filter entfernen: " + name, onclick: () => { fn(); zeichne(); } }, name + " ×");
+    leeren(gewaehlt).append(...(art === "alle" ? [] : [weg(a ? a.plural : art, () => { art = "alle"; })]), ...genres.map((g) => weg(g, () => { genres = genres.filter((x) => x !== g); })));
+    gewaehlt.hidden = filterOffen || !n;
+  }
   const auswahl = h("select", { "aria-label": "Sortierung", onchange: (e) => {
     if (von !== "ich") { sortFremd = e.target.value; zeichne(); return; }
     sortierung = e.target.value; try { localStorage.setItem("mymedialog.sortierung", sortierung); } catch (_) {} zeichne(); } });
@@ -181,6 +196,7 @@ export function zeigeBibliothek(root, ctx) {
     genreLeiste.append(gWrap, ...genres.map((g) => h("button", { class: "chip aktiv klein", title: "Entfernen", onclick: () => { genres = genres.filter((x) => x !== g); zeichne(); } }, g + " ×")));
     if (genres.length > 1) genreLeiste.append(h("span", { class: "hinweis" }, genreModus === "alle" ? "Titel mit allen gewählten Genres" : "Titel mit mindestens einem der Genres"));
     genreLeiste.append(kachelAnsicht.menue);
+    zeichneFilter();
     leeren(raster);
     const q = text.trim();
     const gefiltert = alleTitel
@@ -240,7 +256,9 @@ export function zeigeBibliothek(root, ctx) {
       umschalter.append(h("button", { type: "button", role: "tab", class: "chip" + (ansicht === k ? " aktiv" : ""), "aria-selected": String(ansicht === k), onclick: () => { ansicht = k; art = "alle"; genres = []; zeichne(); } }, name + " (" + zahl + ")"));
     umschalter.append(info("„Angeschaut“ sind Titel, die du schon gesehen hast und bewertest. „Noch anschauen“ ist deine Merkliste: Dort stehen Titel ohne Bewertung, sie zählen in keinem Mittelwert und werden nicht geteilt. Im Schnellmenü eines Titels (Text antippen) wechselst du zwischen beiden."));
   }
-  root.append(verlustLeiste(ctx.bib.zustand) || "", sicherungsLeiste(ctx) || "", h("h2", null, "Bibliothek"), umschalter, suchfeld, h("div", { class: "leiste" }, chips, auswahl), genreLeiste, raster);
+  root.append(verlustLeiste(ctx.bib.zustand) || "", sicherungsLeiste(ctx) || "", h("h2", { class: bib.fremdeProfile().length ? "handy-unsichtbar" : "" }, "Bibliothek"), umschalter,
+    h("div", { class: "such-zeile" }, suchfeld, filterKnopf), gewaehlt, filterFeld, raster);
+  filterFeld.append(h("div", { class: "leiste" }, chips, auswahl), genreLeiste);
   zeichne();
   if (alt.y) scrollTo(0, alt.y);
   ctx.beimSchliessen.add(() => { ctx.bibliothekAnsicht = { von, beziehung, sortFremd, ansicht, art, text, genres, ordnerFremd, genreModus, y: scrollY }; });

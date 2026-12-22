@@ -153,7 +153,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   const st = ctx.bearbeiten && ctx.bearbeiten.titel === id ? ctx.bearbeiten : (ctx.bearbeiten = { titel: id, was: null });
   // Aus dem Schnellmenue der Bibliothek: Aktion einmal ausfuehren und aus der Adresse entfernen (sonst kaeme sie bei jedem Neuzeichnen wieder)
   if (aktion === "sichtung") { st.was = "neu"; st.zumFormular = true; }
-  if (aktion === "bild") st.bildOffen = true;
+  if (aktion === "bild") { st.bildOffen = true; setTimeout(() => { const b = root.querySelector(".bild-aendern"); if (b) b.scrollIntoView({ block: "start" }); }, 0); }
   if (aktion) history.replaceState(null, "", "#/titel/" + encodeURIComponent(id));
 
   async function bildAendern(neu) { t.bild = neu; await ctx.speichern(); }
@@ -167,6 +167,8 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   const geplantBox = istGeplant(t)
     ? h("div", { class: "geplant-box" }, h("strong", null, "Noch anschauen"), " ", info("Dieser Titel steht auf deiner Merkliste und zählt noch nicht in deine Bewertungen."),
         h("div", { class: "zeile" }, h("button", { class: "haupt", onclick: async () => { setzeGeplant(t, false); await ctx.speichern(); st.was = "neu"; st.zumFormular = true; ctx.neu(); } }, "Angeschaut – jetzt bewerten")))
+    : null;
+  const zurueckBox = istGeplant(t) ? null
     : h("p", null, h("button", { class: "link", onclick: async () => { setzeGeplant(t, true); await ctx.speichern(); ctx.neu(); } }, "Zurück zu „Noch anschauen“"), " ", info("Schiebt den Titel zurück auf deine Merkliste. Bereits gespeicherte Bewertungen bleiben erhalten und zählen wieder, sobald du ihn als angeschaut markierst."));
 
   function zeichneSichtungen() {
@@ -218,9 +220,10 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   root.append(...[
     t.gruppe && (bib.zustand.gruppen || {})[t.gruppe] ? h("a", { href: "#/ordner/" + encodeURIComponent(t.gruppe), class: "zurueck" }, "← " + bib.zustand.gruppen[t.gruppe].name) : h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"),
     vorhanden ? h("p", { class: "hinweis" }, "Dieser Titel ist schon in deiner Bibliothek.") : null,
-    kopf, reiheHinweis(ctx, t), ordnerWahl(ctx, t), geplantBox, genreBlock, h("h3", null, "Bewertungen"),
+    kopf, geplantBox, h("h3", null, "Bewertungen"),
     t.sichtungen.length || st.was ? null : h("p", { class: "leer" }, "Noch keine Bewertung. Bewerte, was du gesehen hast."),
-    zeichneSichtungen(), platz, bildDetails, titelDetails,
+    zeichneSichtungen(), platz, reiheHinweis(ctx, t), genreBlock,
+    h("h3", null, "Titel verwalten"), ordnerWahl(ctx, t), bildDetails, titelDetails, zurueckBox,
     h("p", null, h("button", { class: "link gefahr", onclick: async () => { if (confirm("„" + t.titel + "“ mit allen Bewertungen löschen?")) { const zurueck = loescheTitel(bib.zustand, t.id); await ctx.speichern(); ctx.gehe("#/"); zeigeRueckgaengig(ctx, "„" + t.titel + "“ gelöscht.", zurueck); } } }, "Titel löschen")),
   ].filter(Boolean));
 }

@@ -346,3 +346,20 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 .form-details[open]{display:flex;flex-direction:column;gap:12px}.form-details>*+*{margin-top:12px}
 .detail-text{color:var(--leise);font-size:14px;margin-left:8px}
 .form-knoepfe{position:sticky;bottom:0;z-index:2;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
+
+/* Bibliothek am Handy: Filter hinter einem Knopf, damit die Titel weiter oben beginnen */
+.such-zeile{display:flex;gap:8px;align-items:center}.such-zeile input{flex:1;min-width:0}
+.filter-knopf,.filter-gewaehlt{display:none}
+@media (max-width:699px){
+  .filter-knopf{display:inline-flex;flex:none;min-height:44px;align-items:center}
+  .filter-gewaehlt:not([hidden]){display:flex;margin:8px 0 0}
+  .filter-feld:not(.offen){display:none}
+  .such-zeile{margin-bottom:12px}.filter-gewaehlt:not([hidden]){margin:0 0 12px}
+  h2.handy-unsichtbar{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .umschalter>.profilwahl{flex:1 0 100%}
+  .sicherungs-leiste{padding:8px 10px;gap:6px 8px;font-size:14px}
+}
+/* Vorschau: Beschreibung */
+.beschreibung{margin:16px 0;max-width:70ch}.beschreibung p{margin:0 0 8px}
+.beschreibung button{margin:0 0 10px}.beschreibung-text{white-space:pre-line;line-height:1.5;overflow-wrap:anywhere}.fakten{font-weight:600}
+.bild-aendern{scroll-margin-top:calc(var(--kopf-h) + env(safe-area-inset-top) + 8px)}
