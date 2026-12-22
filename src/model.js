@@ -33,7 +33,7 @@ export function setPunkt(sichtung, kategorieId, wert) {
   sichtung.punkte[kategorieId] = wert;
 }
 
-// Gesamtnote: liegt wie eine Kategorie in "punkte" (reist so beim Sichern und Teilen mit). Ist sie gesetzt, gilt genau sie;
+// Frühere Gesamtnote (bis 0.12.3 vergebbar, seit 0.13.0 nur noch vorhanden oder entfernbar): liegt wie eine Kategorie in "punkte" (reist so beim Sichern und Teilen mit). Ist sie gesetzt, gilt genau sie;
 // Kategorien, Staffeln und Folgen sind dann nur Einzelheiten. Die Kennung kann keine eigene Kategorie bekommen (slug beginnt nie mit "-").
 export const GESAMT = "-gesamt";
 export const hatGesamt = (sichtung) => Object.hasOwn((sichtung && sichtung.punkte) || {}, GESAMT);
@@ -100,6 +100,6 @@ export function woraus(titel) {
   const s = (titel.sichtungen || []).filter((x) => durchschnitt(x) !== null), sp = spanneText(kategorienSpanne(titel));
   if (!s.length) return "";
   if (s.length > 1) return "Mittelwert aller Bewertungen" + (sp && !s.some(hatGesamt) ? ", " + sp : "");
-  return hatGesamt(s[0]) ? "Gesamtnote" : sp ? "Mittelwert " + sp : "Mittelwert der Staffeln und Folgen";
+  return hatGesamt(s[0]) ? "frühere Gesamtnote" : sp ? "Mittelwert " + sp : "Mittelwert der Staffeln und Folgen";
 }
 export const spanneText = (sp) => (sp ? "aus " + (sp.min === sp.max ? sp.min : sp.min + "–" + sp.max) + (sp.max === 1 ? " Kategorie" : " Kategorien") : "");

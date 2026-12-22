@@ -48,8 +48,9 @@ export function zeigeEigenenTitel(root, ctx, vorname, gid) {
     h("form", { onsubmit: speichern, class: "formular" },
       h("label", null, "Name", name), h("label", null, "Art", art), h("label", null, "Jahr", jahr),
       h("div", null, h("span", { class: "feldname" }, "Bild"), bild),
-      h("details", { class: "form-details genre-auswahl" }, h("summary", null, "Genres (freiwillig)", genreText), genrePlatz),
+      h("details", { class: "form-details genre-auswahl" }, h("summary", null, "Genres – was ist es? (freiwillig)", genreText), genrePlatz),
       h("label", null, "Status", status),
+      h("p", { class: "hinweis" }, "Noten für Kategorien wie „Story“ gibst du danach auf der Seite des Titels."),
       fehler, h("button", { class: "haupt", type: "submit" }, "Anlegen")));
   zeichneGenres();
   const formEl = root.querySelector("form");

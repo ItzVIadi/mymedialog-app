@@ -109,7 +109,6 @@ label.mehr-eintrag .gname{flex:1}
   .genre-leiste{margin-top:10px}
 }
 .zaehler{color:var(--leise);font-size:14px;margin:6px 0}
-.weitere-kategorien{margin:8px 0}.weitere-kategorien summary{cursor:pointer;color:var(--akzent)}
 .wertung .aus{color:var(--leise);font-size:11px;font-weight:400}
 
 /* Kachel mit Schnellmenü */
@@ -339,14 +338,17 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 @media (max-width: 420px) { .umschalter { gap: 6px; } .umschalter > .chip { padding-left: 8px; padding-right: 8px; font-size: 14px; } }
 .kachel-unten > .abgleich, .kachel-unten > button.sekundaer { margin: 0 10px 10px; align-self: flex-start; }
 
-/* Bewertungsformular: Gesamtnote gross, Knoepfe bleiben beim Scrollen sichtbar */
+/* Bewertungsformular: Knoepfe bleiben beim Scrollen sichtbar */
 .sichtung-form{scroll-margin-top:calc(var(--kopf-h) + env(safe-area-inset-top) + 8px)}
 .sichtung-form h3,.sichtung-form h4{margin:4px 0 0}
-.gesamtnote{padding:12px;border:1px solid var(--akzent);border-radius:12px;background:var(--card)}
-.gesamtnote .kat{font-weight:700;font-size:16px}.gesamtnote .punktwert{font-weight:700;font-size:20px}
-.gesamtnote input[type=range]{height:32px}
+.gesamtnote{display:flex;align-items:center;gap:10px;padding:6px 12px;border:1px solid var(--rand);border-radius:12px;background:var(--card)}
+.gesamtnote .kat{flex:1}.gesamtnote .punktwert{font-weight:700;font-size:18px}.gesamtnote button.link,.punkte-liste button.link{margin:0;padding:4px 10px}
+.genres-block{scroll-margin-top:calc(var(--kopf-h) + env(safe-area-inset-top) + 8px)}
+.sichtung-form{overflow-anchor:none} /* die Kategorien-Liste haelt ihre Stelle selbst (wahlliste.js) */
+.punkte-liste li{display:flex;align-items:center;gap:6px}.genre-gruppen{padding-right:10px}
+.genre-kopf{margin:8px 0 0;color:var(--leise);font-size:14px}
 .sichtung-form>.zaehler{margin:0}
-.weitere-kategorien>summary,.form-details>summary{cursor:pointer;color:var(--akzent);padding:8px 0}
+.form-details>summary{cursor:pointer;color:var(--akzent);padding:8px 0}
 .form-details[open]{display:flex;flex-direction:column;gap:12px}.form-details>*+*{margin-top:12px}
 .detail-text{color:var(--leise);font-size:14px;margin-left:8px}
 .form-knoepfe{position:sticky;bottom:0;z-index:2;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:var(--bg)}

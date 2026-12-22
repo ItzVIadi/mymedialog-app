@@ -20,6 +20,9 @@ const ABBILDUNG = {
   "tv-film": [], "tv movie": [],
 };
 
+// Kennt eine der Quellen (oder die deutsche Schreibweise) das Wort als Genre?
+export const istBekanntesGenre = (name) => Object.hasOwn(ABBILDUNG, name.trim().toLowerCase());
+
 export function normalisiereGenres(liste) {
   const aus = [];
   const gesehen = new Set();

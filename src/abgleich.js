@@ -50,7 +50,7 @@ export function vergleiche(bib, t) {
     if (!profil) continue;
     const g = findeIn(profil, t);
     if (!g) continue;
-    const namen = new Map([[GESAMT, "Gesamtnote"]]);
+    const namen = new Map([[GESAMT, "Frühere Gesamtnote"]]);
     for (const c of bib.zustand.kategorien || []) namen.set(c.id, c.name);
     for (const c of profil.kategorien || []) if (!namen.has(c.id)) namen.set(c.id, c.name);
     const ich = kategorieMittel(t), sie = kategorieMittel(g.fremd);

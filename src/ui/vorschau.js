@@ -90,6 +90,7 @@ export function zeigeVorschau(root, ctx) {
         h("p", null, [artName(bib.zustand.arten, t.art), t.jahr, (t.sprachen || []).join(", ")].filter(Boolean).join(" · ")),
         (t.autoren || []).length ? h("p", null, "von " + t.autoren.join(", ")) : null,
         (t.titelAlt || []).length ? h("p", { class: "alt" }, t.titelAlt.join(" · ")) : null,
+        genres.length ? h("p", { class: "genre-kopf" }, "Genres – was ist es?") : null,
         genres.length ? h("div", { class: "chips" }, genres.map((g) => h("span", { class: "chip statisch" }, g))) : null)),
     beschreibung(ctx, t, id), reiheHinweis(ctx, t));
 }
