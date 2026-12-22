@@ -273,10 +273,11 @@ body{padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset
 /* Kopfzeile bei grosser Schrift oder schmalem Geraet: rechts kuerzen statt aus dem Bild laufen. */
 .kopf{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
 .kopf-rechts{min-width:0;max-width:100%}
-.kopf-rechts>span{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(.kopf-rechts>span,.konto>span){min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* In Knopfreihen bricht der Erklaertext in eine eigene volle Zeile um, statt rechts aus dem Bild zu laufen. */
-:is(.umschalter, .zeile, .profilwahl, p:has(>button.link))>.info{display:contents}
-:is(.umschalter, .zeile, .profilwahl, p:has(>button.link))>.info>.info-text:not([hidden]){flex:1 0 100%;max-width:100%;box-sizing:border-box;margin:0}
+/* Erklaerung: eigener Block unter der Zeile, der Knopf bleibt stehen */
+.info-text{flex:1 0 100%;grid-column:1/-1;align-self:stretch;box-sizing:border-box;max-width:min(100%,34rem);margin:8px 0;text-align:left;white-space:normal;color:var(--text);cursor:auto}
+.info-text.in-reihe{max-width:100%;margin:0}
 .profilwahl{flex-wrap:wrap;max-width:100%}
 @media (max-width:640px){.kopf{grid-template-columns:auto minmax(0,1fr) auto}.kopf-rechts{max-width:30vw}.marke{min-width:0;max-width:100%}.marke h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 p:has(>button.link){display:flex;flex-wrap:wrap;align-items:center;gap:10px}
@@ -395,3 +396,7 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 .st-kopf{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.st-kopf h3{margin:0}
 .st-beste a{display:flex;align-items:center;gap:10px;padding:5px 0;color:var(--text)}.st-beste img,.st-ohnebild{width:34px;height:50px;object-fit:cover;border-radius:5px;background:#222c3e;flex:none}
 .st-ohnebild{display:flex;align-items:center;justify-content:center;color:var(--leise)}.st-titel{flex:1;min-width:0;overflow-wrap:anywhere}.st-titel .st-zusatz{display:block}.st-beste strong{white-space:nowrap}
+
+/* Name und darunter die Version, damit man sieht, ob ein Update angekommen ist */
+.konto{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25}.kopf-version{color:var(--leise);font-size:12px}
+@media (max-width:699px){.kopf-version{font-size:11px}.kopf .kopf-rechts{line-height:1.2}.konto{line-height:1.2}}

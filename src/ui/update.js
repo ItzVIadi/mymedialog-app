@@ -1,6 +1,13 @@
 import { h } from "./dom.js";
 import { istNativ } from "./sicherung.js";
+import { WEB_VERSION } from "../webversion.js";
 import { RELEASES_API, neuereVersion, gemerktesUpdate, pruefungFaellig } from "../appupdate.js";
+
+// Laufende Version als Text: in der Android-App die der APK, sonst die der Web-Dateien.
+export async function versionText() {
+  if (!istNativ()) return "Version " + WEB_VERSION;
+  try { return "Version " + (await import("../appversion.js")).APP_VERSION; } catch (_) { return "Version unbekannt"; }
+}
 
 // Meldet "Neue Version verfügbar": Der neue Service Worker wartet, bis der Nutzer auf "Aktualisieren" klickt.
 export function ueberwacheUpdates(vorher = async () => true) {

@@ -28,11 +28,43 @@ export function klickZaehlt(regler) {
   regler.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") setTimeout(zaehle, 0); });
 }
 
-// Kleiner Kreis mit "i": Klick zeigt/versteckt eine Erklaerung direkt daneben.
+// Wohin der Erklaerungstext kommt: als eigener Block unter die Zeile mit dem Knopf. Stuende er in der Zeile (oder in einer
+// Flex-Reihe), wuerde er den Knopf beim Oeffnen verschieben. Liefert [Elternelement, davor einfuegen].
+function platzDarunter(el) {
+  const kopfzeile = el.closest("summary");
+  if (kopfzeile) return [kopfzeile, null];
+  const stil = (x) => getComputedStyle(x), inZeile = (x) => /^(inline|contents)/.test(stil(x).display);
+  const reihe = (x) => { const s = stil(x); return s.display.includes("flex") && !s.flexDirection.startsWith("column"); };
+  while (el.parentElement !== document.body && (reihe(el.parentElement) || inZeile(el.parentElement) || (el.parentElement.parentElement && reihe(el.parentElement.parentElement)))) {
+    // Reihe mit Umbruch: hinter das letzte Element derselben Bildschirmzeile, dort beginnt der Text eine eigene Zeile.
+    if (reihe(el.parentElement) && stil(el.parentElement).flexWrap === "wrap") {
+      const unten = el.getBoundingClientRect().bottom;
+      let n = el.nextElementSibling;
+      while (n && (stil(n).display === "none" || n.getBoundingClientRect().top < unten)) n = n.nextElementSibling;
+      return [el.parentElement, n, true];
+    }
+    el = el.parentElement;
+  }
+  const unterkante = el.getBoundingClientRect().bottom, tiefer = (x) => x.matches("input, select, textarea") && x.getBoundingClientRect().top >= unterkante - 2; // Feld in der naechsten Zeile
+  let nach = el.nextElementSibling;
+  while (nach && !tiefer(nach) && (inZeile(nach) || stil(nach).display === "none")) nach = nach.nextElementSibling;
+  return [el.parentElement, nach];
+}
+
+// Kleiner Kreis mit "i": Der Knopf bleibt fest an seiner Stelle, die Erklaerung klappt darunter auf und wieder zu.
 export function info(text) {
-  const box = h("span", { class: "info-text", role: "note", hidden: true }, text);
+  const box = h("span", { class: "info-text", role: "note", hidden: true, onclick: (e) => { e.stopPropagation(); e.preventDefault(); } }, text);
+  // Wird die Seite neu gezeichnet, darf der Text nicht ohne seinen Knopf stehen bleiben.
+  const waechter = typeof MutationObserver === "function" ? new MutationObserver(() => { if (!knopf.isConnected) { box.remove(); waechter.disconnect(); } }) : null;
   const knopf = h("button", { type: "button", class: "info-knopf", "aria-label": "Erklärung anzeigen", "aria-expanded": "false", onclick: (e) => {
-    e.stopPropagation(); box.hidden = !box.hidden; knopf.setAttribute("aria-expanded", String(!box.hidden));
+    e.stopPropagation();
+    e.preventDefault();
+    const auf = box.hidden;
+    if (auf) { const [eltern, davor, inReihe] = platzDarunter(huelle); box.classList.toggle("in-reihe", !!inReihe); eltern.insertBefore(box, davor); if (waechter) waechter.observe(document.body, { childList: true, subtree: true }); }
+    else { huelle.append(box); if (waechter) waechter.disconnect(); }
+    box.hidden = !auf;
+    knopf.setAttribute("aria-expanded", String(auf));
   } }, "i");
-  return h("span", { class: "info" }, knopf, box);
+  const huelle = h("span", { class: "info" }, knopf, box);
+  return huelle;
 }

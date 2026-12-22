@@ -1,3 +1,4 @@
+import { versionText } from "./update.js";
 import { h, info } from "./dom.js";
 import { erzeugePaket } from "../paket.js";
 import { auswahlIds, anzahlGeteilt, empfehlung, linkAus, profilDateiName } from "../teilen.js";
@@ -89,9 +90,8 @@ export function zeigeEinstellungen(root, ctx) {
   const ton = h("input", { type: "text", maxlength: 40, value: e.standardTon, placeholder: "z. B. Deutsch", "aria-label": "Standard-Ton-Sprache" });
   const tonOk = h("button", { class: "sekundaer", onclick: () => { e.standardTon = ton.value.trim().slice(0, 40); sichere(); } }, "Speichern");
 
-  // Welche Version laeuft: Die Datei gibt es nur in der Android-App, die Web-Version ist immer die neueste.
-  const version = h("p", { class: "hinweis version" }, "Web-Version");
-  if (istNativ()) import("../appversion.js").then((m) => { version.textContent = "Version " + m.APP_VERSION; }).catch(() => { version.textContent = "Version unbekannt"; });
+  const version = h("p", { class: "hinweis version" });
+  versionText().then((t) => { version.textContent = t; });
 
   root.append(h("h2", null, "Einstellungen"),
     h("section", { class: "einst" }, h("h3", null, "Profil"),

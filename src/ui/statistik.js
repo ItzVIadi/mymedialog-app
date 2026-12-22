@@ -11,7 +11,7 @@ const karte = (titel, hilfe, ...inhalt) => h("section", { class: "st-karte" }, h
 // Liegende Balken: [{ name, wert (Zahl), text, zusatz, mehr }]
 const balken = (zeilen, hoechst) => h("ul", { class: "st-balken" }, zeilen.map((z) => h("li", { title: z.name + ": " + z.mehr },
   h("span", { class: "st-zeile" }, h("span", null, z.name), z.zusatz ? h("span", { class: "st-zusatz" }, z.zusatz) : null),
-  h("span", { class: "st-spur" }, h("span", { class: "st-fuell", style: "width:calc((100% - 44px) * " + (hoechst ? z.wert / hoechst : 0) + ")" }), h("span", { class: "st-zahl" }, z.text)))));
+  h("span", { class: "st-spur" }, !z.wert ? null : h("span", { class: "st-fuell", style: "width:calc((100% - 44px) * " + (hoechst ? z.wert / hoechst : 0) + ")" }), h("span", { class: "st-zahl" }, z.text)))));
 
 // Stehende Saeulen mit der Zahl obendrauf (0 bleibt leer).
 const saeulen = (werte, namen, lang) => {

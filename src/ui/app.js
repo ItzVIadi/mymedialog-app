@@ -1,5 +1,5 @@
 import { h, leeren } from "./dom.js";
-import { ueberwacheUpdates, pruefeAppUpdate, updateKnopf } from "./update.js";
+import { ueberwacheUpdates, pruefeAppUpdate, updateKnopf, versionText } from "./update.js";
 import { Bibliothek, speicherIndexedDB } from "../store.js";
 import { exportiere, importiere } from "../exportimport.js";
 import { zeigeBibliothek } from "./bibliothek.js";
@@ -59,6 +59,8 @@ async function start() {
   if (kanal) kanal.onmessage = holeNeues;
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") holeNeues(); });
 
+  const versionAnzeige = h("span", { class: "kopf-version" });
+  versionText().then((t) => { versionAnzeige.textContent = t; });
   let statusText = "";
   bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); if (kanal) kanal.postMessage("gespeichert"); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
 
@@ -87,7 +89,7 @@ async function start() {
     leeren(kopf);
     kopf.append(hat ? menueKnopf : h("span", { class: "menue-platz" }),
       h("a", { class: "marke", href: "#/", "aria-label": "MyMedialog, zur Bibliothek" }, h("img", { src: "icons/icon-192.png", alt: "", width: 32, height: 32 }), h("h1", null, "MyMedialog")),
-      h("div", { class: "kopf-rechts" }, updateKnopf(vorUpdate), hat ? status : null, hat ? h("span", { class: "name" }, bib.zustand.name) : null));
+      h("div", { class: "kopf-rechts" }, updateKnopf(vorUpdate), hat ? status : null, hat ? h("span", { class: "konto" }, h("span", { class: "name" }, bib.zustand.name), versionAnzeige) : null));
     kopf.classList.toggle("mit-update", !!updateKnopf(vorUpdate));
   }
 
