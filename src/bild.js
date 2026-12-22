@@ -15,7 +15,12 @@ export function zielGroesse(breite, hoehe, max = 600) {
 export async function bildAusDatei(datei, max = 600) {
   if (!istBildDatei(datei)) throw new Error("Das ist keine passende Bilddatei (erlaubt: PNG, JPG, WebP bis 20 MB).");
   let bmp;
-  try { bmp = await createImageBitmap(datei); } catch (_) { throw new Error("Das Bild konnte nicht gelesen werden."); }
+  try { bmp = await createImageBitmap(datei); }
+  catch (_) {
+    // Android liefert ein gerade gewaehltes Foto manchmal erst beim zweiten Zugriff (im Emulator direkt nach der Installation gesehen)
+    try { await new Promise((r) => setTimeout(r, 400)); bmp = await createImageBitmap(new Blob([await datei.arrayBuffer()], { type: datei.type })); }
+    catch (_) { throw new Error("Das Bild konnte nicht gelesen werden."); }
+  }
   const { breite, hoehe } = zielGroesse(bmp.width, bmp.height, max);
   const c = document.createElement("canvas");
   c.width = breite; c.height = hoehe;

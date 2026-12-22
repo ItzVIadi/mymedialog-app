@@ -11,12 +11,16 @@ export function genreWahl({ art, hat, fest = () => [], benutzt = [], umschalten 
   const feld = h("input", { type: "search", maxlength: 30, placeholder: "Genre suchen oder eigenes eingeben", "aria-label": "Genre suchen oder eigenes eingeben", oninput: () => zeichne() });
   const platz = h("div", { class: "genre-gruppen" }), fehler = h("p", { class: "hinweis fehler", role: "alert" });
   let restOffen = false;
-  const schalte = async (name, an) => { 
+  const schalte = async (name, an) => {
     fehler.textContent = "";
     if (klein(hat()).has(name.toLowerCase()) !== an) { try { await umschalten(name, an); } catch (e) { fehler.textContent = e.message; } } // sonst schneller Doppeltipp: schon erledigt
     const mitFokus = platz.contains(document.activeElement);
+    const finde = () => [...platz.querySelectorAll(".chip")].find((x) => x.dataset.genre === name), hoehe = (b) => b.getBoundingClientRect().top - platz.getBoundingClientRect().top;
+    const alt = finde(), stelle = alt && hoehe(alt);
     zeichne();
-    if (mitFokus) { const b = [...platz.querySelectorAll(".chip")].find((x) => x.dataset.genre === name); if (b) b.focus({ preventScroll: true }); }
+    const neu = finde(); if (!neu) return;
+    if (alt) platz.scrollTop += hoehe(neu) - stelle; // die Liste ist neu gebaut: das angetippte Genre bleibt unter dem Finger
+    if (mitFokus) neu.focus({ preventScroll: true });
   };
   function zeichne() {
     const da = klein(hat()), quelle = klein(fest()), q = feld.value.trim();
