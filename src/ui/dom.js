@@ -18,11 +18,14 @@ export function leeren(el) { while (el.firstChild) el.removeChild(el.firstChild)
 
 // Ein unberuehrter Regler steht schon auf 5: ein Klick darauf aendert nichts und loest kein input/change aus, soll aber zaehlen.
 export function klickZaehlt(regler) {
-  regler.addEventListener("click", () => {
+  const zaehle = () => {
     if (!regler.classList.contains("ungesetzt")) return;
     regler.dispatchEvent(new Event("input", { bubbles: true }));
     regler.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  };
+  regler.addEventListener("click", zaehle);
+  // Finger: Android meldet beim Tipp auf die 5 keinen Klick. Beim Scrollen kommt pointercancel statt pointerup.
+  regler.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") setTimeout(zaehle, 0); });
 }
 
 // Kleiner Kreis mit "i": Klick zeigt/versteckt eine Erklaerung direkt daneben.
