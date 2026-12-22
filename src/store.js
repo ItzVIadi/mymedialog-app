@@ -36,6 +36,8 @@ export function speicherIndexedDB(dbName = "mymedialog") {
     set: (k, v) => tx("readwrite", (s) => s.put(v, k)),
     keys: () => tx("readonly", (s) => s.getAllKeys()),
     delete: (k) => tx("readwrite", (s) => s.delete(k)),
+    // Immer nur ein Fenster darf lesen-zusammenfuehren-schreiben, sonst ueberschreiben sich zwei gleichzeitige Speicherungen.
+    sperre: (fn) => (globalThis.navigator && navigator.locks ? navigator.locks.request(dbName + "-speichern", fn) : fn()),
   };
 }
 
@@ -74,7 +76,7 @@ export class Bibliothek {
     this._dirty = true;
     if (this._naechste) return this._naechste;
     const davor = this._laufend || Promise.resolve();
-    this._naechste = davor.catch(() => {}).then(() => { this._naechste = null; return this._schreibe(); });
+    this._naechste = davor.catch(() => {}).then(() => { this._naechste = null; const los = () => this._schreibe(); return this.adapter.sperre ? this.adapter.sperre(los) : los(); });
     this._laufend = this._naechste;
     return this._naechste;
   }

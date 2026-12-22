@@ -202,6 +202,8 @@ export function zeigeBibliothek(root, ctx) {
       chips.append(h("div", { class: "plus-form" }, f, h("button", { class: "sekundaer", onclick: ok }, "Hinzufügen"), meldung));
       setTimeout(() => f.focus(), 0);
     }
+    // Die Liste wird neu gebaut: Stelle und Tastatur-Fokus behalten, sonst springt sie beim Anhaken nach oben.
+    const alteListe = genreLeiste.querySelector(".genre-scroll"), stelle = alteListe ? alteListe.scrollTop : 0, fokus = alteListe && alteListe.contains(document.activeElement) ? document.activeElement.value : null;
     leeren(genreLeiste);
     const verfuegbar = alleGenres(alleTitel);
     genres = genres.filter((g) => verfuegbar.some((v) => v.name === g)); // entfernte Genres nicht mehr filtern
@@ -212,13 +214,15 @@ export function zeigeBibliothek(root, ctx) {
         h("button", { class: "chip" + (genreModus === "alle" ? " aktiv" : ""), onclick: () => { genreModus = "alle"; zeichne(); } }, "Alle gewählten"),
         h("button", { class: "chip" + (genreModus === "eines" ? " aktiv" : ""), onclick: () => { genreModus = "eines"; zeichne(); } }, "Eines davon"));
       const liste = verfuegbar.length
-        ? verfuegbar.map((g) => h("label", { class: "mehr-eintrag" }, h("input", { type: "checkbox", checked: genres.includes(g.name), onchange: (e) => { genres = e.target.checked ? genres.concat([g.name]) : genres.filter((x) => x !== g.name); zeichne(); } }), h("span", { class: "gname" }, g.name), h("span", { class: "zahl" }, String(g.anzahl))))
+        ? verfuegbar.map((g) => h("label", { class: "mehr-eintrag" }, h("input", { type: "checkbox", value: g.name, checked: genres.includes(g.name), onchange: (e) => { genres = e.target.checked ? genres.concat([g.name]) : genres.filter((x) => x !== g.name); zeichne(); } }), h("span", { class: "gname" }, g.name), h("span", { class: "zahl" }, String(g.anzahl))))
         : [h("p", { class: "leer" }, "Noch keine Genres. Sie kommen mit den Titeln, oder du fügst eigene im Profil hinzu.")];
       gWrap.append(h("div", { class: "mehr-liste genre-liste" }, modus, h("div", { class: "genre-scroll" }, liste), genres.length ? h("button", { class: "link", onclick: () => { genres = []; zeichne(); } }, "Auswahl zurücksetzen") : null));
     }
     genreLeiste.append(gWrap, weitereFilter, ...genres.map((g) => h("button", { class: "chip aktiv klein", title: "Entfernen", onclick: () => { genres = genres.filter((x) => x !== g); zeichne(); } }, g + " ×")));
     if (genres.length > 1) genreLeiste.append(h("span", { class: "hinweis" }, genreModus === "alle" ? "Titel mit allen gewählten Genres" : "Titel mit mindestens einem der Genres"));
     genreLeiste.append(kachelAnsicht.menue);
+    const neueListe = genreLeiste.querySelector(".genre-scroll");
+    if (neueListe) { neueListe.scrollTop = stelle; const f = fokus !== null && [...neueListe.querySelectorAll("input")].find((x) => x.value === fokus); if (f) f.focus({ preventScroll: true }); }
     zeichneWeitere(alleTitel, !!fp);
     zeichneFilter();
     leeren(raster);

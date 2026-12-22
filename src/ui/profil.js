@@ -1,11 +1,11 @@
 import { statusBox, statusWahl } from "./fortschritt.js";
-import { h, info, klickZaehlt } from "./dom.js";
+import { h, info, klickZaehlt, beiEnter } from "./dom.js";
 import { artName } from "../arten.js";
 import { GESAMT, hatGesamt, woraus, newSichtung, setPunkt, durchschnitt, gesamtWertung, aendereTitel, datumText, heuteLokal } from "../model.js";
 import { sortiert, nutzen, grundstock, gehoertZu } from "../categories.js";
 import { formatWertung } from "../sortierung.js";
 import { bildWahl } from "./bildwahl.js";
-import { entwurfAnbinden } from "./entwurf-ui.js";
+import { entwurfAnbinden, VERWERFEN } from "./entwurf-ui.js";
 import { diktatMoeglich, startDiktat, textEinfuegen } from "./sprache.js";
 import { findeEntwurf } from "../entwurf.js";
 import { staffelBlock, oeffneBlock } from "./staffeln.js";
@@ -71,7 +71,7 @@ function sichtungsFormular(ctx, t, alt, fertig) {
     regler.addEventListener("input", setze);
     regler.addEventListener("change", setze);
     klickZaehlt(regler);
-    const loesche = h("button", { type: "button", class: "link", "aria-label": "Bewertung zurücksetzen: " + katName(id), onclick: () => { delete punkte[id]; regler.value = 5; regler.classList.add("ungesetzt"); wert.textContent = "–"; aktualisiere(); } }, "×");
+    const loesche = h("button", { type: "button", class: "link", "aria-label": "Bewertung zurücksetzen: " + katName(id), onclick: () => { delete punkte[id]; regler.value = 5; regler.classList.add("ungesetzt"); wert.textContent = "–"; aktualisiere(); geaendert(); } }, "×");
     ui[id] = { regler, wert };
     return h("div", { class: "punktzeile" }, h("span", { class: "kat" }, katName(id) + (aktiv ? "" : " (ausgeblendet)")), regler, wert, loesche);
   };
@@ -81,7 +81,12 @@ function sichtungsFormular(ctx, t, alt, fertig) {
     e.preventDefault();
     fehler.textContent = "";
     try {
-      const s = alt || newSichtung({});
+      // Hat ein anderes Fenster den Titel oder diese Bewertung inzwischen geloescht: zurueckholen, sonst waere das Geschriebene still verloren.
+      const liste = bib.zustand.titel;
+      if (!Object.hasOwn(liste, t.id)) liste[t.id] = t;
+      const da = liste[t.id];
+      const s = alt ? da.sichtungen.find((x) => x.id === alt.id) || alt : newSichtung({});
+      if (alt && !da.sichtungen.includes(s)) da.sichtungen.push(s);
       s.name = name.value.trim(); s.ton = ton.value.trim(); s.untertitel = untertitel.value.trim(); s.datum = datum.value || s.datum; s.notiz = notiz.value;
       if (serie) s.staffeln = arbeit.staffeln || [];
       const vorher = Object.assign({}, alt ? alt.punkte : {});
@@ -125,7 +130,7 @@ function sichtungsFormular(ctx, t, alt, fertig) {
     h("details", { class: "form-details" }, h("summary", null, "Datum, Sprache und Name", detailText),
     h("label", null, "Gesehen am", datum), h("label", null, h("span", { class: "labelkopf" }, "Name der Bewertung ", info("Ein Name für diese Bewertung, zum Beispiel „Ich“ oder „Anna“. Nur nötig, wenn ihr denselben Titel getrennt bewertet: Der Name steht dann über der Bewertung. Leer lassen ist völlig in Ordnung.")), name), vorschlaege(name, namenVorschlaege(bib)),
     h("label", null, "Ton-Sprache", ton), vorschlaege(ton, sprachVorschlaege(bib, t)), h("label", null, "Untertitel", untertitel), vorschlaege(untertitel, sprachVorschlaege(bib, t)),), fehler,
-    h("div", { class: "zeile form-knoepfe" }, h("button", { class: "haupt", type: "submit" }, "Speichern"), h("button", { type: "button", class: "sekundaer", onclick: async () => { await entwurf.fertig(); fertig(); } }, "Abbrechen")));
+    h("div", { class: "zeile form-knoepfe" }, h("button", { class: "haupt", type: "submit" }, "Speichern"), h("button", { type: "button", class: "sekundaer", onclick: async () => { if (inhalt() !== anfang && !confirm(VERWERFEN)) return; await entwurf.fertig(); fertig(); } }, "Abbrechen")));
   // Zugeklappt zeigt die Zeile, was darin steht (Datum, Ton, Untertitel, Name)
   const zeigeDetails = () => { detailText.textContent = [datumText(datum.value), ton.value.trim(), untertitel.value.trim() && "UT " + untertitel.value.trim(), name.value.trim()].filter(Boolean).join(" · "); };
   zeigeDetails(); formular.addEventListener("input", zeigeDetails); formular.addEventListener("change", zeigeDetails);
@@ -133,8 +138,11 @@ function sichtungsFormular(ctx, t, alt, fertig) {
   geaendert = () => formular.dispatchEvent(new Event("change"));
   // Enter in den Nummernfeldern soll nicht das ganze Formular abschicken.
   formular.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.closest(".form-staffeln") && e.target.tagName === "INPUT") e.preventDefault(); });
+  const hole = () => ({ name: name.value, ton: ton.value, untertitel: untertitel.value, datum: datum.value, notiz: notiz.value, punkte: Object.assign({}, punkte), staffeln: structuredClone(arbeit.staffeln || []) });
+  // Nur nachfragen, wenn wirklich etwas anders ist (die Reihenfolge der Noten zaehlt nicht).
+  const inhalt = () => { const w = hole(); return JSON.stringify({ ...w, punkte: Object.entries(w.punkte).sort(([a], [b]) => (a < b ? -1 : 1)) }); }, anfang = inhalt();
   entwurf = entwurfAnbinden({ ctx, key: "sichtung:" + t.id + ":" + (alt ? alt.id : "neu"), form: formular, banner,
-    hole: () => ({ name: name.value, ton: ton.value, untertitel: untertitel.value, datum: datum.value, notiz: notiz.value, punkte: Object.assign({}, punkte), staffeln: structuredClone(arbeit.staffeln || []) }),
+    hole,
     setze: (w) => { if (w.staffeln) { arbeit.staffeln = structuredClone(w.staffeln); if (arbeit.staffeln.length) oeffneBlock(arbeit.id); zeichneStaffeln(); } name.value = w.name || ""; ton.value = w.ton || ""; untertitel.value = w.untertitel || ""; if (w.datum) datum.value = w.datum; notiz.value = w.notiz || ""; for (const id of Object.keys(punkte)) delete punkte[id]; for (const id of Object.keys(ui)) zeigePunkt(id, undefined); for (const [id, v] of Object.entries(w.punkte || {})) { if (!ui[id]) continue; punkte[id] = v; zeigePunkt(id, v); } if (weitere && ids.slice(kern.length).some((id) => id in punkte)) weitere.open = true; zeigeDetails(); },
     leer: () => { arbeit.staffeln = altStaffeln(); zeichneStaffeln(); name.value = alt ? (alt.name || "") : ""; ton.value = alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""); untertitel.value = alt ? alt.untertitel : ""; notiz.value = alt ? alt.notiz : ""; for (const id of Object.keys(punkte)) delete punkte[id]; for (const id of Object.keys(ui)) zeigePunkt(id, undefined); if (alt) for (const [id, v] of Object.entries(alt.punkte)) { punkte[id] = v; zeigePunkt(id, v); } zeigeDetails(); } });
   return formular;
@@ -197,14 +205,16 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   const titelFeld = h("input", { type: "text", maxlength: 200, value: t.titel, "aria-label": "Name des Titels" });
   const jahrFeld = h("input", { type: "text", inputmode: "numeric", maxlength: 4, value: t.jahr || "", "aria-label": "Jahr" });
   const titelFehler = h("p", { class: "hinweis fehler", role: "alert" });
+  const aendereNamen = async () => { try { aendereTitel(t, { titel: titelFeld.value, jahr: jahrFeld.value }); gleicheTeilAn(bib.zustand, t.id); await ctx.speichern(); ctx.neu(); } catch (e) { titelFehler.textContent = e.message; } };
+  beiEnter(titelFeld, aendereNamen); beiEnter(jahrFeld, aendereNamen);
   const titelDetails = h("details", { class: "titel-aendern" }, h("summary", null, "Name und Jahr ändern"),
     h("div", { class: "formular" }, h("label", null, "Name", titelFeld), h("label", null, "Jahr", jahrFeld), titelFehler,
-      h("button", { type: "button", class: "sekundaer", onclick: async () => { try { aendereTitel(t, { titel: titelFeld.value, jahr: jahrFeld.value }); gleicheTeilAn(bib.zustand, t.id); await ctx.speichern(); ctx.neu(); } catch (e) { titelFehler.textContent = e.message; } } }, "Änderung speichern")));
+      h("button", { type: "button", class: "sekundaer", onclick: aendereNamen }, "Änderung speichern")));
   const bildDetails = h("details", { class: "bild-aendern", open: !!st.bildOffen, ontoggle: (e) => { st.bildOffen = e.target.open; } }, h("summary", null, "Bild ändern"), bildWahl({ start: t.bild, beiAenderung: (b) => { if (b !== t.bild) bildAendern(b).then(() => ctx.neu()); } }));
   // Zustand der Bearbeitung ueber Neuzeichnen hinweg merken
   if (!st.was) findeEntwurf(ctx.adapter, "sichtung:" + t.id + ":").then((e) => { if (!e || st.was) return; const sid = e.key.split(":").pop(); if (sid === "neu" || t.sichtungen.some((s) => s.id === sid)) { st.was = sid; ctx.neu(); } }).catch(() => {});
   if (st.zumFormular) { st.zumFormular = false; setTimeout(() => { const f = root.querySelector(".sichtung-form"); if (f) f.scrollIntoView({ block: "start" }); }, 0); }
-  if (st.scrolleZu) { const z = st.scrolleZu; st.scrolleZu = null; setTimeout(() => { const el = root.querySelector('[data-sichtung="' + z + '"]'); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 0); }
+  if (st.scrolleZu) { const z = st.scrolleZu; st.scrolleZu = null; setTimeout(() => { const el = root.querySelector('[data-sichtung="' + CSS.escape(z) + '"]'); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 0); }
   root.append(...[
     t.gruppe && (bib.zustand.gruppen || {})[t.gruppe] ? h("a", { href: "#/ordner/" + encodeURIComponent(t.gruppe), class: "zurueck" }, "← " + bib.zustand.gruppen[t.gruppe].name) : h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"),
     vorhanden ? h("p", { class: "hinweis" }, "Dieser Titel ist schon in deiner Bibliothek.") : null,

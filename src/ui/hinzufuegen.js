@@ -1,4 +1,4 @@
-import { h, leeren, info } from "./dom.js";
+import { h, leeren, info, beiEnter } from "./dom.js";
 import { begrenzeBuecher } from "../suchwert.js";
 import { quellenZeile } from "./quellen.js";
 import { artName } from "../arten.js";
@@ -13,17 +13,19 @@ export function zeigeHinzufuegen(root, ctx) {
   let uhr = null;
   const liste = h("div", { class: "treffer" });
   const hinweis = h("p", { class: "hinweis", "aria-live": "polite" });
-  const feld = h("input", { type: "search", placeholder: "Name eingeben, z. B. Attack on Titan", "aria-label": "Titel suchen", autofocus: !S.letzte, oninput: () => { clearTimeout(uhr); uhr = setTimeout(suche, 450); } });
+  const feld = h("input", { type: "search", placeholder: "Name eingeben, z. B. Attack on Titan", "aria-label": "Titel suchen", autofocus: !S.letzte, oninput: () => { clearTimeout(uhr); uhr = setTimeout(() => { uhr = null; suche(); }, 450); } });
 
   const eigen = h("a", { class: "knopf-link", href: "#/eigen" }, "Eigenen Titel anlegen"); // nimmt den Suchtext als Namen mit
   const setzeEigen = () => { const n = feld.value.trim(); eigen.setAttribute("href", "#/eigen" + (n ? "?name=" + encodeURIComponent(n) : "")); };
   feld.addEventListener("input", setzeEigen);
+  // Enter sucht sofort; am Handy geht dabei die Tastatur zu, damit man die Treffer sieht.
+  beiEnter(feld, () => { if (uhr) { clearTimeout(uhr); uhr = null; suche(); } if (matchMedia("(pointer: coarse)").matches) feld.blur(); });
 
   async function suche() {
     const q = feld.value.trim();
     const mein = ++lauf;
     leeren(liste); hinweis.textContent = "";
-    if (!q) return;
+    if (!q) { S.letzte = null; S.text = ""; return; } // geleert: beim Zurueckkommen nicht die alte Suche zeigen
     hinweis.textContent = "Suche läuft…";
     const r = await sucheAlle(q, { tmdbKey, rawgKey });
     if (mein !== lauf) return; // veraltete Antwort

@@ -1,6 +1,7 @@
 import { h, leeren } from "./dom.js";
 import { artName } from "../arten.js";
 import { entdecke, ENTDECKBAR } from "../sources/entdecken.js";
+import { netzText } from "../sources/gemeinsam.js";
 import { trefferZeile, stelleScrollHer } from "./treffer.js";
 
 export function zeigeEntdecken(root, ctx) {
@@ -28,7 +29,7 @@ export function zeigeEntdecken(root, ctx) {
       const da = new Set(S.treffer.map((t) => t.quelleId));
       S.treffer = S.treffer.concat(r.treffer.filter((t) => !da.has(t.quelleId))); S.seite++; S.mehr = r.mehr;
       hinweis.textContent = S.treffer.length ? "" : "Nichts gefunden.";
-    } catch (e) { if (mein !== lauf) return; hinweis.textContent = "Laden nicht möglich: " + e.message; S.mehr = true; }
+    } catch (e) { if (mein !== lauf) return; hinweis.textContent = "Laden nicht möglich: " + netzText(e); S.mehr = true; }
     zeichne();
   }
   root.append(h("a", { href: "#/neu", class: "zurueck" }, "← Zurück zur Suche"), h("h2", null, "Entdecken"), arten, ordnungen, hinweis, liste, weiter);

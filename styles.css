@@ -154,7 +154,7 @@ label.mehr-eintrag .gname{flex:1}
 .kachel.gross-unterschied { outline: 2px solid rgba(230,195,107,.6); }
 
 /* Seitenleiste: am PC schmale Leiste mit Symbolen, faehrt bei Maus daneben aus; am Handy per Knopf */
-.seitenleiste{position:fixed;left:0;top:var(--kopf-h);bottom:0;width:56px;padding-top:6px;background:var(--card);border-right:1px solid var(--rand);z-index:7;overflow:hidden;transition:width .18s ease;display:flex;flex-direction:column;gap:2px}
+.seitenleiste{position:fixed;left:0;top:var(--kopf-h);bottom:0;width:56px;padding:6px 0 calc(6px + env(safe-area-inset-bottom));background:var(--card);border-right:1px solid var(--rand);z-index:7;overflow:hidden auto;scrollbar-width:none;transition:width .18s ease;display:flex;flex-direction:column;gap:2px}
 .seitenleiste.offen{width:220px;box-shadow:4px 0 18px rgba(0,0,0,.35)}
 .seitenleiste a{display:flex;align-items:center;gap:14px;padding:11px 16px 11px 13px;color:var(--text);white-space:nowrap;border-left:3px solid transparent}
 .seitenleiste a:hover{background:rgba(106,167,255,.1)}
@@ -170,6 +170,9 @@ body{padding-left:calc(56px + env(safe-area-inset-left))}body.ohne-menue{padding
   .seitenleiste .text{opacity:1}
 }
 @media (hover:hover) and (min-width:700px){.abdeckung{display:none}}
+/* Menü oder QR-Scanner liegen über der Seite: die Seite dahinter scrollt so lange nicht mit */
+@media (max-width:699px),(hover:none){html:has(.abdeckung:not([hidden])){overflow:hidden}}
+html:has(.scanner){overflow:hidden}
 
 button.link.gefahr{color:var(--rot);border-color:rgba(255,138,138,.4)}
 .menue-hinweis{display:inline-block;margin-top:6px;padding:3px 10px;font-size:12px;color:var(--text);background:var(--rand);border:1px solid var(--rand);border-radius:8px;box-shadow:0 1px 0 rgba(255,255,255,.06)}
@@ -429,7 +432,7 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 .weitere-filter{display:contents}.weitere-filter select{min-height:40px;max-width:100%}select.gesetzt{border-color:var(--akzent);outline:1px solid var(--akzent)}
 .genre-auswahl{margin:12px 0}.genre-auswahl>summary{cursor:pointer;color:var(--akzent);min-height:44px;display:flex;align-items:center;flex-wrap:wrap}.genre-auswahl>summary::before{content:"▸";margin-right:8px}.genre-auswahl[open]>summary::before{content:"▾"}
 .genre-wahl{padding:12px;border:1px solid var(--rand);border-radius:12px;background:var(--card)}.genre-wahl input[type=search]{background:var(--bg)}
-.genre-gruppen{max-height:min(60vh,520px);overflow-y:auto;overscroll-behavior:contain;margin-top:10px}.genre-gruppen h4{margin:10px 0 0}.genre-gruppen .chips{margin:8px 0 14px}.genre-gruppen summary{cursor:pointer;color:var(--akzent);padding:10px 0}
+.genre-gruppen{max-height:min(60vh,520px);overflow:hidden auto;overscroll-behavior:contain auto;margin-top:10px}.genre-gruppen h4{margin:10px 0 0}.genre-gruppen .chips{margin:8px 0 14px}.genre-gruppen summary{cursor:pointer;color:var(--akzent);padding:10px 0}
 .genre-wahl .chip:not(.aktiv){background:var(--bg)}.genre-wahl .chip:disabled{opacity:.7;cursor:default}
 
 /* Tippflaechen: mindestens 40 px hoch; der Info-Kreis bleibt klein, reagiert aber auch knapp daneben */
@@ -439,7 +442,7 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 a.knopf-link{display:inline-flex;align-items:center}.chip.klein:not(.statisch){min-height:34px}
 .chip .x{min-width:32px;min-height:32px;margin:-4px -10px -4px 0}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--akzent)}.haken input[type=checkbox]{margin:0}.haken,.einst label.haken{min-height:44px;padding:8px 0;margin:0}
-.plus{width:40px;height:40px}.teil-text a{display:flex;align-items:center;min-height:40px}summary{min-height:32px}
+.plus{width:40px;height:40px}.teil-text a{display:flex;align-items:center;min-height:40px}summary{min-height:40px;padding-top:8px}.zeile>button.haupt{margin-top:0}
 .punktzeile input[type=range]{height:36px}.sicherungs-leiste button.klein{min-height:40px;margin-top:0}
 :root[data-eigen] .form-knoepfe{background:var(--card);border:1px solid var(--rand);border-radius:12px;padding-left:10px;padding-right:10px}
 html{scrollbar-gutter:stable} /* sonst rueckt der Inhalt, wenn die Scrollleiste erscheint */

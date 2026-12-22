@@ -53,12 +53,10 @@ export function zeigeEigenenTitel(root, ctx, vorname, gid) {
       fehler, h("button", { class: "haupt", type: "submit" }, "Anlegen")));
   zeichneGenres();
   const formEl = root.querySelector("form");
-  // Hat die Adresse einen Namen (aus der Suche), gilt der; sonst wird ein alter Entwurf wiederhergestellt.
-  if (!vorname && !ordner) {
-    entwurf = entwurfAnbinden({ ctx, key: "eigen", form: formEl, banner,
-      hole: () => ({ name: name.value, art: art.value, jahr: jahr.value, status: status.value, bild: bild.holeBild(), genres }),
-      setze: (w) => { name.value = w.name || ""; if ([...art.options].some((o) => o.value === w.art)) art.value = w.art; jahr.value = w.jahr || ""; if (STATUS.some(([k]) => k === w.status)) status.value = w.status; bild.setzeBild(w.bild || null); genres = Array.isArray(w.genres) ? w.genres.slice() : []; zeichneGenres(); },
-      leer: () => { name.value = ""; jahr.value = ""; art.selectedIndex = 0; status.selectedIndex = 0; bild.setzeBild(null); genres = []; zeichneGenres(); } });
-  } else entwurf = { fertig: async () => {} };
+  // Name aus der Suche oder Ordner in der Adresse: eigener Entwurf, damit nichts vermischt wird.
+  entwurf = entwurfAnbinden({ ctx, key: vorname ? "eigen:name:" + vorname : ordner ? "eigen:ordner:" + gid : "eigen", form: formEl, banner,
+    hole: () => ({ name: name.value, art: art.value, jahr: jahr.value, status: status.value, bild: bild.holeBild(), genres }),
+    setze: (w) => { name.value = w.name || ""; if ([...art.options].some((o) => o.value === w.art)) art.value = w.art; jahr.value = w.jahr || ""; if (STATUS.some(([k]) => k === w.status)) status.value = w.status; bild.setzeBild(w.bild || null); genres = Array.isArray(w.genres) ? w.genres.slice() : []; zeichneGenres(); },
+    leer: () => { name.value = vorname || ""; jahr.value = ""; art.selectedIndex = 0; status.selectedIndex = 0; bild.setzeBild(null); genres = []; zeichneGenres(); } });
   setTimeout(() => name.focus(), 0);
 }

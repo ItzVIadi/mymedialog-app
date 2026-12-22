@@ -9,9 +9,24 @@ async function lies(adapter) {
 // Lesen-Aendern-Schreiben immer nacheinander, sonst ueberschreiben sich schnelle Eingaben gegenseitig.
 function seriell(adapter, fn) {
   const davor = ketten.get(adapter) || Promise.resolve();
-  const p = davor.catch(() => {}).then(fn);
+  const p = davor.catch(() => {}).then(() => (adapter.sperre ? adapter.sperre(fn) : fn())); // sperre: auch zwischen zwei Fenstern
   ketten.set(adapter, p);
   return p;
+}
+
+// Beim Neuladen oder Schliessen wartet der Browser nicht auf die Datenbank. Der letzte Stand wird deshalb zusaetzlich sofort
+// in localStorage notiert und beim naechsten Start uebernommen; sobald die Datenbank ihn hat, verschwindet die Notiz.
+const NOTIZ = "mymedialog.entwurf-notiz";
+const ablage = () => { try { return globalThis.localStorage || null; } catch (_) { return null; } };
+export function notiereEntwurf(key, wert, zeit = Date.now(), ort = ablage()) { try { ort.setItem(NOTIZ, JSON.stringify({ key, wert, zeit })); } catch (_) { /* voll (grosses Bild) oder gesperrt */ } }
+function liesNotiz(ort) { try { const n = JSON.parse(ort.getItem(NOTIZ)); return n && typeof n.key === "string" && typeof n.zeit === "number" && n.wert && typeof n.wert === "object" ? n : null; } catch (_) { return null; } }
+export function vergissNotiz(key, bis = Infinity, ort = ablage()) { const n = liesNotiz(ort); if (n && n.key === key && n.zeit <= bis) { try { ort.removeItem(NOTIZ); } catch (_) {} } }
+export async function uebernehmeNotiz(adapter, ort = ablage()) {
+  const n = liesNotiz(ort);
+  if (!n) return;
+  const da = (await lies(adapter))[n.key];
+  if (!da || !(da.zeit >= n.zeit)) await speichereEntwurf(adapter, n.key, n.wert, n.zeit);
+  vergissNotiz(n.key, n.zeit, ort);
 }
 
 export function speichereEntwurf(adapter, key, wert, zeit = Date.now()) {

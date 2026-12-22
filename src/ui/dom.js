@@ -14,6 +14,8 @@ export function h(tag, attrs, ...kinder) {
   }
   return el;
 }
+// Enter in einem einzelnen Eingabefeld loest dasselbe aus wie der Knopf daneben.
+export function beiEnter(feld, fn) { feld.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!e.repeat) fn(); } }); return feld; }
 export function leeren(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
 
 // Ein unberuehrter Regler steht schon auf 5: ein Klick darauf aendert nichts und loest kein input/change aus, soll aber zaehlen.

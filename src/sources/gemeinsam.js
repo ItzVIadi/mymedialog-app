@@ -16,6 +16,8 @@ export async function holeJson(fetchFn, url, opt) {
   if (!r.ok) throw new Error("HTTP " + r.status);
   return r.json();
 }
+// Browser melden fehlendes Netz als englischen TypeError ("Failed to fetch", Safari "Load failed").
+export const netzText = (e) => (/failed to fetch|load failed|networkerror/i.test((e && e.message) || "") ? "keine Verbindung" : (e && e.message) || "Fehler");
 export const jahrAus = (datum) => {
   const m = /^(\d{4})/.exec(datum || "");
   return m ? Number(m[1]) : null;

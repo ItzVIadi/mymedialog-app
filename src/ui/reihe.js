@@ -1,7 +1,8 @@
 // Ordner fuer zusammengehoerige Titel: Hinweis "gehoert zu einer Reihe", Auswahl der Teile und Uebersicht.
-import { h, leeren, info } from "./dom.js";
+import { h, leeren, info, beiEnter } from "./dom.js";
 import { titelBild } from "./titelbild.js";
 import { ladeBundle, serienOrdnerId } from "../sources/bundle.js";
+import { netzText } from "../sources/gemeinsam.js";
 import { passtZuSuche } from "../suchtext.js";
 import { merkeBundle, ordnerWertung, gruppeVon, teilId, mitglieder, staffelnMitDaten, uebernehmeSerie, inOrdner, ausOrdner, benenneOrdner, setzeOrdnerBild, anzahlText } from "../gruppen.js";
 import { staffelNr } from "../sources/folgen.js";
@@ -57,9 +58,11 @@ export function ordnerWahl(ctx, t) {
   const name = h("input", { type: "text", maxlength: 200, value: t.titel, "aria-label": "Name des neuen Ordners" });
   const neu = h("label", null, "Name des neuen Ordners", name);
   const wahl = h("select", { "aria-label": "Ordner wählen", onchange: () => { neu.hidden = wahl.value !== ""; } }, h("option", { value: "" }, "Neuer Ordner …"), ordner.map(([id, g]) => h("option", { value: id }, g.name)));
+  const hinein = () => { try { inOrdner(z, t.id, { gid: ordner.length ? wahl.value : "", name: name.value }); sichere(); } catch (e) { fehler.textContent = e.message; } };
+  beiEnter(name, hinein);
   return h("details", { class: "ordner-wahl" }, h("summary", null, "In einen Ordner legen"),
     h("div", { class: "formular" }, ordner.length ? h("label", null, "Ordner", wahl) : null, neu, fehler,
-      h("button", { type: "button", class: "sekundaer", onclick: () => { try { inOrdner(z, t.id, { gid: ordner.length ? wahl.value : "", name: name.value }); sichere(); } catch (e) { fehler.textContent = e.message; } } }, "Hineinlegen")));
+      h("button", { type: "button", class: "sekundaer", onclick: hinein }, "Hineinlegen")));
 }
 
 export function zeigeReihe(root, ctx) {
@@ -173,7 +176,7 @@ export function zeigeOrdner(root, ctx, gid) {
       g.teile = g.teile.concat(neu);
       await ctx.speichern();
       meldung.textContent = neu.length + (neu.length === 1 ? " neuer Teil" : " neue Teile") + " gefunden. Unter „Teile ansehen und auswählen“ kannst du sie hinzufügen."; suche.disabled = false;
-    } catch (e) { meldung.textContent = "Nachsehen nicht möglich: " + e.message; suche.disabled = false; }
+    } catch (e) { meldung.textContent = "Nachsehen nicht möglich: " + netzText(e); suche.disabled = false; }
   } }, "Nach neuen Teilen suchen");
   root.append(h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"), h("h2", null, g.name),
     h("p", { class: "gesamt" }, w !== null ? "★ " + formatWertung(w) + " (Durchschnitt aus " + bewertet + (bewertet === 1 ? " bewerteten Teil)" : " bewerteten Teilen)") : "noch nicht bewertet"),

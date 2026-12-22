@@ -18,8 +18,9 @@ export function trefferZeile(ctx, t) {
   const id = t.quelle + ":" + t.quelleId;
   const da = Object.hasOwn(bib.zustand.titel, id) ? bib.zustand.titel[id] : null;
   return h("button", { type: "button", class: "treffer-zeile" + (da ? " vorhanden" : ""), onclick: () => {
+    ctx.scroll = { von: location.hash, y: scrollY };
     if (da) { ctx.gehe("#/titel/" + encodeURIComponent(id) + "?vorhanden=1"); return; }
-    ctx.scroll = { von: location.hash, y: scrollY }; ctx.zurueck = location.hash; ctx.vorschau = t; ctx.gehe("#/vorschau");
+    ctx.zurueck = location.hash; ctx.vorschau = t; ctx.gehe("#/vorschau");
   } },
   titelBild(t, { klein: true }),
   h("div", { class: "kachel-text" }, h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr, (t.sprachen || []).join(", "), (t.autoren || []).join(", ")].filter(Boolean).join(" · ")), h("span", { class: "genres" }, (t.genres || []).slice(0, 4).join(", ")), da ? h("span", { class: "schon" }, { geplant: "✓ Schon auf deiner Merkliste", schaut: "✓ Schaust du gerade" }[statusVon(da)] || "✓ Schon in deiner Bibliothek") : null));

@@ -1,9 +1,10 @@
-import { h, leeren } from "./dom.js";
+import { h, leeren, beiEnter } from "./dom.js";
 import { symbol } from "./symbole.js";
 import { ohneBild } from "./titelbild.js";
 import { starteAussehen } from "./aussehen.js";
 import { ueberwacheUpdates, pruefeAppUpdate, updateKnopf, versionText } from "./update.js";
 import { Bibliothek, speicherIndexedDB } from "../store.js";
+import { uebernehmeNotiz } from "../entwurf.js";
 import { exportiere, importiere } from "../exportimport.js";
 import { zeigeBibliothek } from "./bibliothek.js";
 import { zeigeHinzufuegen } from "./hinzufuegen.js";
@@ -42,6 +43,7 @@ document.addEventListener("error", (e) => {
 async function start() {
   const adapter = speicherIndexedDB();
   await starteAussehen(adapter);
+  await uebernehmeNotiz(adapter).catch(() => {});
   const bib = await Bibliothek.laden(adapter);
   const schluessel = await ladeSchluessel();
   const tmdbKey = schluessel.tmdb, rawgKey = schluessel.rawg;
@@ -100,8 +102,9 @@ async function start() {
   function zeigeNamensfrage() {
     leeren(root);
     const feld = h("input", { type: "text", placeholder: "Dein Name", "aria-label": "Dein Name", maxlength: 40, autofocus: true });
-    const ok = async () => { if (!feld.value.trim()) return; bib.setzeName(feld.value); await bib.speichern(); route(); };
-    feld.addEventListener("keydown", (e) => { if (e.key === "Enter") ok(); });
+    const nameFehler = h("p", { class: "hinweis fehler", role: "alert" });
+    const ok = async () => { if (!feld.value.trim()) { nameFehler.textContent = "Gib zuerst einen Namen ein. Ein Spitzname reicht."; feld.focus(); return; } bib.setzeName(feld.value); await bib.speichern(); route(); };
+    beiEnter(feld, ok);
     // Schon eine Sicherungsdatei (neues Geraet, Daten geloescht)? Dann hier direkt einspielen, ohne erst einen Namen zu waehlen.
     const fehler = h("p", { class: "hinweis fehler", role: "alert" });
     const datei = h("input", { type: "file", accept: ".json,application/json", "aria-label": "Sicherungsdatei wählen", hidden: true });
@@ -118,7 +121,7 @@ async function start() {
       } catch (e) { fehler.textContent = "Import nicht möglich: " + e.message.replace(/\.?$/, ".") + " Es wurde nichts verändert."; }
       datei.value = "";
     });
-    root.append(verlustLeiste(bib.zustand, () => datei.click()) || "", h("h2", null, "Willkommen bei MyMedialog"), h("p", null, "Wie heißt du? Der Name erscheint später, wenn du dein Profil teilst."), feld, h("button", { class: "haupt", onclick: ok }, "Los geht’s"),
+    root.append(verlustLeiste(bib.zustand, () => datei.click()) || "", h("h2", null, "Willkommen bei MyMedialog"), h("p", null, "Wie heißt du? Der Name erscheint später, wenn du dein Profil teilst."), feld, nameFehler, h("button", { class: "haupt", onclick: ok }, "Los geht’s"),
       h("p", { class: "hinweis" }, "Schon eine Sicherungsdatei von MyMedialog? Dann spiel sie hier ein, dein Name und alle Titel kommen zurück."),
       h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei, fehler);
     // Android-App: Nach einer Neuinstallation den Sicherungs-Ordner wieder waehlen; die neueste Datei wird selbst gefunden.
@@ -134,18 +137,24 @@ async function start() {
     feld.focus();
   }
 
-  let seite = null;
+  let seite = null, letzterPfad = null;
+  // Neuzeichnen derselben Seite: die Stelle bleibt. (Wird ein Feld mit Fokus entfernt, kuerzt der Browser die Seite kurz und wuerde springen.)
   function route() {
+    const pfad = location.hash.split("?")[0], y = scrollY, gleich = pfad === letzterPfad;
+    letzterPfad = pfad;
+    zeichneSeite(!gleich);
+    if (gleich && scrollY !== y) scrollTo(0, y);
+  }
+  function zeichneSeite(nachOben) {
     for (const f of ctx.beimSchliessen) { try { f(); } catch (_) {} } // offene Entwuerfe vor dem Wechsel sichern
     ctx.beimSchliessen.clear();
     // Suche, Filter und Stelle der Bibliothek gelten weiter, wenn man aus einem Titel oder Ordner zurueckkommt; ueber andere Seiten beginnt sie neu.
-    const vorher = seite;
     seite = location.hash.replace(/^#\/?/, "").split(/[/?]/)[0];
     if (!["", "titel", "ordner"].includes(seite)) ctx.bibliothekAnsicht = null;
     setzeLeiste(false);
     navigation();
     leeren(root);
-    if (vorher !== seite) scrollTo(0, 0);
+    if (nachOben) scrollTo(0, 0);
     if (!bib.zustand.name) return zeigeNamensfrage();
     const empfangen = paketAusHash(location.hash);
     if (empfangen) return zeigeEmpfangen(root, ctx, empfangen);

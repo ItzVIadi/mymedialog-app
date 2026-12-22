@@ -80,6 +80,11 @@ export function pruefeEinstellungen(roh) {
   };
 }
 
+// Kategorien und Arten aus einer Datei: nur bekannte Felder in der richtigen Form, Unbrauchbares faellt weg (sonst bricht spaeter die Anzeige ab).
+const nameOk = (n) => istText(n) && !!n.trim() && n.length <= 200;
+const kategorieOk = (c) => (c && istText(c.id) && c.id !== "__proto__" && /^\S{1,200}$/.test(c.id) && nameOk(c.name) ? { id: c.id, name: c.name, benutzt: Number.isInteger(c.benutzt) ? c.benutzt : 0, aktiv: c.aktiv !== false, ...(Array.isArray(c.arten) ? { arten: c.arten.filter(istText) } : {}) } : null);
+const artOk = (a) => (a && istText(a.id) && /^[a-z0-9-]{1,30}$/.test(a.id) && nameOk(a.name) ? { id: a.id, name: a.name, plural: nameOk(a.plural) ? a.plural : a.name } : null);
+
 // Fuegt Titel, Bewertungen, Kategorien und Arten aus `z` in `neu` ein (nur Fehlendes; Vorhandenes bleibt). Prueft `z` vorher vollstaendig.
 export function ergaenzeAus(neu, z) {
   if (!z || typeof z.titel !== "object" || z.titel === null || Array.isArray(z.titel)) throw new Error("Sicherung ist beschädigt");
@@ -103,14 +108,15 @@ export function ergaenzeAus(neu, z) {
   for (const [id, t] of geprueft) if (t.gruppe && neu.titel[id] && !neu.titel[id].gruppe) neu.titel[id].gruppe = t.gruppe;
   if (Array.isArray(z.kategorien)) {
     // Leere Bibliothek: Name, Ausblenden und "gilt fuer" der Grundkategorien aus der Sicherung nehmen
-    if (leer) neu.kategorien = neu.kategorien.map((c) => { const s = z.kategorien.find((x) => x && x.id === c.id); return s && istText(s.name) && s.name.trim() ? { id: c.id, name: s.name, benutzt: Number.isInteger(s.benutzt) ? s.benutzt : 0, aktiv: s.aktiv !== false, ...(Array.isArray(s.arten) ? { arten: s.arten.filter(istText) } : {}) } : c; });
+    const gut = z.kategorien.map(kategorieOk).filter(Boolean);
+    if (leer) neu.kategorien = neu.kategorien.map((c) => gut.find((x) => x.id === c.id) || c);
     const ids = new Set(neu.kategorien.map((c) => c.id));
-    for (const c of z.kategorien) if (c && c.id && !ids.has(c.id)) neu.kategorien.push(clone(c));
+    for (const c of gut) if (!ids.has(c.id)) { ids.add(c.id); neu.kategorien.push(c); }
   }
   if (Array.isArray(z.arten)) {
     neu.arten = neu.arten || [];
     const ids = new Set(neu.arten.map((a) => a.id));
-    for (const a of z.arten) if (a && a.id && a.name && !ids.has(a.id)) neu.arten.push({ id: a.id, name: a.name, plural: a.plural || a.name });
+    for (const a of z.arten.map(artOk).filter(Boolean)) if (!ids.has(a.id)) { ids.add(a.id); neu.arten.push(a); }
   }
   if (z.fremde !== undefined) {
     if (!z.fremde || typeof z.fremde !== "object" || Array.isArray(z.fremde)) throw KAPUTT();
@@ -124,7 +130,7 @@ export function ergaenzeAus(neu, z) {
       hinzugefuegt++;
     }
   }
-  if (!neu.name && z.name) neu.name = z.name;
+  if (!neu.name && istText(z.name) && z.name.trim()) neu.name = z.name.trim().slice(0, 40);
   return { hinzugefuegt, uebersprungen };
 }
 

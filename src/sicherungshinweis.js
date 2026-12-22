@@ -54,6 +54,13 @@ export function sicherungsWeg({ nativ, ios, kannTeilen }) {
   return ios && kannTeilen ? "teilen" : "download";
 }
 
+// Vermerk "zuletzt gesichert" lesen. Bis 0.12.2 kam im Browser ("download") nie eine Datei an, vermerkt wurde sie trotzdem:
+// solche Vermerke (ohne `datei`) zaehlen nicht, damit die Erinnerung wiederkommt.
+export function gueltigerVermerk(o, weg) {
+  if (!o || typeof o.zeit !== "string") return null;
+  return weg === "download" && !o.datei ? null : o;
+}
+
 // Dateiname der Sicherung. iPhone/iPad: immer derselbe, damit "In Dateien sichern" die alte Datei ersetzt, statt immer neue zu sammeln.
 export function dateiName({ ios, datum }) {
   return ios ? "MyMedialog-Sicherung.json" : "mymedialog-" + heuteLokal(datum) + ".json";

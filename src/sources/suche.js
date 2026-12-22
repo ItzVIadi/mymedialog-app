@@ -6,6 +6,7 @@ import { suche as spiele } from "./spiele.js";
 import { suche as rawg } from "./rawg.js";
 import { suche as dnb } from "./dnb.js";
 import { vorschlag } from "./rechtschreibung.js";
+import { netzText } from "./gemeinsam.js";
 import { passung, rettungsBegriffe, rettungsWert, korrekturSinnvoll } from "../suchwert.js";
 
 const QUELLEN = [
@@ -60,11 +61,11 @@ export async function sucheAlle(text, { fetch: f = globalThis.fetch, tmdbKey = "
     try {
       const liste = await Promise.race([
         quelle.lauf(begriff, { fetch: f, signal: ac.signal }, { tmdb: tmdbKey, rawg: rawgKey }),
-        new Promise((_, rej) => ac.signal.addEventListener("abort", () => rej(new Error("Zeitueberschreitung")))),
+        new Promise((_, rej) => ac.signal.addEventListener("abort", () => rej(new Error("Zeitüberschreitung")))),
       ]);
       return { liste, fehler: null };
     } catch (e) {
-      return { liste: [], fehler: quelle.name + " nicht erreichbar (" + (e && e.message ? e.message : "Fehler") + ")" };
+      return { liste: [], fehler: quelle.name + " nicht erreichbar (" + netzText(e) + ")" };
     } finally { clearTimeout(uhr); }
   };
   const ergebnisse = await Promise.all(QUELLEN.map((quelle) => frage(quelle, q)));

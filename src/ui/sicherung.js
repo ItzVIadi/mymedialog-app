@@ -1,7 +1,7 @@
 import { h } from "./dom.js";
 import { exportiere, importiere } from "../exportimport.js";
 import { ordnerMoeglich, ordnerStatus, ordnerZuletzt, ordnerFehler, waehleOrdner } from "./autosicherung.js";
-import { zaehleStand, stempel, istIosGeraet, sicherungsWeg, dateiName } from "../sicherungshinweis.js";
+import { zaehleStand, stempel, istIosGeraet, sicherungsWeg, gueltigerVermerk, dateiName } from "../sicherungshinweis.js";
 
 export const sicherungsName = () => dateiName({ ios: istIos(), datum: new Date() });
 
@@ -27,13 +27,14 @@ export async function download(name, inhalt, typ = "application/json") {
   if (istNativ()) { try { await nativTeilen(name, inhalt); } catch (e) { if (!/cancel/i.test(String(e && (e.message || e)))) alert("Die Datei konnte nicht ausgegeben werden: " + (e && e.message || e)); } return; }
   const blob = new Blob([inhalt], { type: typ });
   const url = URL.createObjectURL(blob);
-  const a = h("a", { href: url, download: name });
+  const a = h("a", { download: name });
+  a.href = url; // nicht ueber h(): das laesst nur https, data und # zu, der Link bliebe leer und es kaeme keine Datei
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 const MERKEN = "mymedialog.sicherung", SPAETER = "mymedialog.sicherung-spaeter";
-export function letzteSicherung() { try { const o = JSON.parse(localStorage.getItem(MERKEN)); return o && typeof o.zeit === "string" ? o : null; } catch (_) { return null; } }
+export function letzteSicherung() { try { return gueltigerVermerk(JSON.parse(localStorage.getItem(MERKEN)), sicherungsWeg({ nativ: istNativ(), ios: istIos(), kannTeilen: true })); } catch (_) { return null; } }
 export const istIos = () => typeof navigator !== "undefined" && istIosGeraet(navigator);
 // Letzter Stand mit Titeln: damit faellt auf, wenn das Geraet die Daten spaeter verloren hat (Bibliothek leer, obwohl frueher gefuellt).
 const HATTE = "mymedialog.hatte-daten";
@@ -42,7 +43,7 @@ export function merkeDaten(zustand) { try { const n = zaehleStand(zustand).titel
 export function vergissDaten() { try { localStorage.setItem(HATTE, JSON.stringify({ titel: 0, zeit: new Date().toISOString() })); } catch (_) {} }
 export function spaeterBis() { try { return localStorage.getItem(SPAETER); } catch (_) { return null; } }
 export function verschiebeErinnerung(stunden = 24) { try { localStorage.setItem(SPAETER, new Date(Date.now() + stunden * 36e5).toISOString()); } catch (_) {} }
-function merkeSicherung(zustand) { try { localStorage.setItem(MERKEN, JSON.stringify(Object.assign({ zeit: new Date().toISOString(), stempel: stempel(zustand) }, zaehleStand(zustand)))); localStorage.removeItem(SPAETER); } catch (_) {} }
+function merkeSicherung(zustand) { try { localStorage.setItem(MERKEN, JSON.stringify(Object.assign({ datei: true, zeit: new Date().toISOString(), stempel: stempel(zustand) }, zaehleStand(zustand)))); localStorage.removeItem(SPAETER); } catch (_) {} }
 
 // Speichert die Sicherungsdatei: Android-App = "Speichern unter" (Ordner selbst waehlen), iPhone/iPad = Menue mit "In Dateien sichern",
 // sonst Download. Gibt true zurueck, wenn die Sicherung ausgegeben wurde (false: abgebrochen oder fehlgeschlagen).
@@ -70,7 +71,10 @@ export function zeigeSicherung(root, ctx) {
   const { bib } = ctx;
   const meldung = h("p", { class: "hinweis", "aria-live": "polite" });
   const fehler = h("p", { class: "hinweis fehler", role: "alert" });
-  const anzahl = Object.keys(bib.zustand.titel).length;
+  // Nach dem Einspielen oder Wiederherstellen stimmt die Zahl sonst nicht mehr.
+  const anzahl = () => Object.keys(bib.zustand.titel).length, anzahlText = h("span");
+  const zeigeStand = () => { anzahlText.textContent = "(" + anzahl() + " Titel)"; ctx.kopfNeu(); };
+  zeigeStand();
   const datei = h("input", { type: "file", accept: ".json,application/json", "aria-label": "Sicherungsdatei wählen", hidden: true });
   datei.addEventListener("change", async () => {
     meldung.textContent = ""; fehler.textContent = "";
@@ -82,6 +86,7 @@ export function zeigeSicherung(root, ctx) {
       const vorher = bib.zustand;
       bib.zustand = r.zustand;
       try { await ctx.speichern(); } catch (e) { bib.zustand = vorher; throw e; }
+      zeigeStand();
       meldung.textContent = r.hinzugefuegt + " neu oder ergänzt, " + r.uebersprungen + " schon vorhanden (übersprungen). Nichts wurde überschrieben.";
     } catch (e) { fehler.textContent = "Import nicht möglich: " + e.message.replace(/\.?$/, ".") + " Deine Bibliothek wurde nicht verändert."; }
     datei.value = "";
@@ -100,7 +105,7 @@ export function zeigeSicherung(root, ctx) {
         h("button", { class: "sekundaer", onclick: async () => {
           if (!confirm("Bibliothek auf den Stand vom " + zeit(e.zeit) + " (" + e.titel + " Titel) zurücksetzen? Der jetzige Stand wird vorher selbst gesichert.")) return;
           meldung.textContent = ""; fehler.textContent = "";
-          try { await bib.wiederherstellen(e.key); meldung.textContent = "Wiederhergestellt: Stand vom " + zeit(e.zeit) + ". Der Stand davor liegt jetzt als „vor dem letzten Speichern“ bereit."; await ladeAuto(); }
+          try { await bib.wiederherstellen(e.key); zeigeStand(); meldung.textContent = "Wiederhergestellt: Stand vom " + zeit(e.zeit) + ". Der Stand davor liegt jetzt als „vor dem letzten Speichern“ bereit."; await ladeAuto(); }
           catch (err) { fehler.textContent = "Wiederherstellen nicht möglich: " + err.message; }
         } }, "Wiederherstellen")))) : h("p", { class: "hinweis" }, "Noch kein älterer Stand.")].filter(Boolean));
   }
@@ -122,9 +127,9 @@ export function zeigeSicherung(root, ctx) {
   ladeAuto().catch((e) => { auto.textContent = "Sicherungen konnten nicht gelesen werden: " + e.message; });
   root.append(
     h("h2", null, "Sicherung"),
-    h("p", null, "Deine Bibliothek liegt nur auf diesem Gerät (" + anzahl + " Titel). Mach regelmäßig eine Sicherungsdatei und leg sie an einen sicheren Ort, z. B. in dein Cloud-Laufwerk."),
+    h("p", null, "Deine Bibliothek liegt nur auf diesem Gerät ", anzahlText, ". Mach regelmäßig eine Sicherungsdatei und leg sie an einen sicheren Ort, z. B. in dein Cloud-Laufwerk."),
     h("div", { class: "zeile" },
-      h("button", { class: "haupt", onclick: async () => { const ok = await speichereSicherung(bib.zustand); if (ok) { meldung.textContent = "Sicherung gespeichert (" + anzahl + " Titel)."; letzte.textContent = letzteText(); } } }, "Sicherung speichern (Datei)"),
+      h("button", { class: "haupt", onclick: async () => { const ok = await speichereSicherung(bib.zustand); if (ok) { meldung.textContent = "Sicherung gespeichert (" + anzahl() + " Titel)."; letzte.textContent = letzteText(); } } }, "Sicherung speichern (Datei)"),
       h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei,
       // In der App zusaetzlich verschicken (Cloud, Mail, anderes Handy); zum Speichern ist der Knopf links da.
       istNativ() ? h("button", { class: "sekundaer", onclick: () => download(sicherungsName(), exportiere(bib.zustand)) }, "Sicherung senden …") : null),
