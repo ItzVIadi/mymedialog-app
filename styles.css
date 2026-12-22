@@ -411,7 +411,7 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 .einst label.eigene-farbe{display:inline-flex;align-items:center;gap:8px;margin:0}.eigene-farbe input{width:52px;height:44px;padding:2px;border:1px solid var(--rand);border-radius:10px;background:var(--card)}
 .bild-regler input{display:block;width:100%;max-width:420px;height:44px}
 .einst p.feldname{margin:12px 0 0}.einst-meldung{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));z-index:3;width:fit-content;padding:6px 14px;border-radius:10px;background:var(--card);border:1px solid var(--rand)}.einst-meldung:empty{display:none}
-.quellen ul{padding-left:20px}.quellen li{margin:8px 0}.quellen li a{text-decoration:underline}
+.quellen ul{padding-left:20px}.quellen li{margin:8px 0}.quellen li a{text-decoration:underline}.quellen .tmdb-logo{display:flex;width:max-content;align-items:center;min-height:40px;margin-top:8px;padding:0 14px;border-radius:8px;background:#0d253f}
 
 /* Linien-Symbole */
 .sym{width:22px;height:22px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
