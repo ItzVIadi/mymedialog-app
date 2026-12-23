@@ -344,7 +344,10 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 .sichtung-form>.zaehler{margin:0}
 .form-details>summary{cursor:pointer;color:var(--akzent);padding:8px 0}
 .form-details[open]{display:flex;flex-direction:column;gap:12px}.form-details>*+*{margin-top:12px}
-.detail-text{color:var(--leise);font-size:14px;margin-left:8px}
+/* Staffel oder Folge bewerten: wie das grosse Formular, nur kompakter */
+.eintrag .bereich{margin:14px 0 6px;font-size:14px}.eintrag .genre-auswahl{margin:4px 0}
+.eintrag-notiz{display:flex;flex-direction:column;gap:4px;margin:12px 0 8px;font-size:14px;color:var(--leise)}
+.eintrag-notiz textarea{width:100%;box-sizing:border-box}
 .form-knoepfe{position:sticky;bottom:0;z-index:2;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
 
 /* Bibliothek am Handy: Filter hinter einem Knopf, damit die Titel weiter oben beginnen */

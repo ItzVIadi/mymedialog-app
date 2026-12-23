@@ -8,6 +8,7 @@ const istText = (x) => typeof x === "string";
 const textListe = (x) => { if (!Array.isArray(x) || !x.every(istText)) throw KAPUTT(); return x.slice(); };
 const bildOk = (b) => (istText(b) && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b) || /^https:\/\//.test(b)) ? b : null);
 
+const notizOk = (x) => { if (x.notiz !== undefined && !istText(x.notiz)) throw KAPUTT(); return x.notiz ? { notiz: x.notiz } : {}; };
 // Staffeln und Folgen einer Bewertung (optional): Nummern und Punkte werden streng geprueft.
 const nrOk = (n) => Number.isInteger(n) && n >= 0 && n <= 10000;
 function punkteOk(p) {
@@ -25,9 +26,9 @@ function pruefeStaffeln(liste) {
     const folgen = s.folgen.map((f) => {
       if (!f || typeof f !== "object" || !istText(f.id) || !nrOk(f.nr)) throw KAPUTT();
       if (f.name !== undefined && (!istText(f.name) || f.name.length > 200)) throw KAPUTT();
-      return { id: f.id, nr: f.nr, name: f.name || "", punkte: punkteOk(f.punkte) };
+      return { id: f.id, nr: f.nr, name: f.name || "", punkte: punkteOk(f.punkte), ...notizOk(f) };
     });
-    return { id: s.id, nr: s.nr, name: s.name || "", punkte: punkteOk(s.punkte), folgen };
+    return { id: s.id, nr: s.nr, name: s.name || "", punkte: punkteOk(s.punkte), folgen, ...notizOk(s) };
   });
 }
 

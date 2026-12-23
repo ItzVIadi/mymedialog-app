@@ -7,7 +7,7 @@ import { formatWertung } from "../sortierung.js";
 import { bildWahl } from "./bildwahl.js";
 import { entwurfAnbinden, VERWERFEN } from "./entwurf-ui.js";
 import { speichereEntwurf } from "../entwurf.js";
-import { diktatMoeglich, startDiktat, textEinfuegen } from "./sprache.js";
+import { diktierKnopf } from "./diktat.js";
 import { findeEntwurf } from "../entwurf.js";
 import { staffelBlock, oeffneBlock, vergissAuswahl } from "./staffeln.js";
 import { folgenArt, gleicheTeilAn } from "../gruppen.js";
@@ -30,8 +30,10 @@ function bereiche(bib, punkte) {
 }
 const schnittText = (punkte) => { const w = punkteMittel(punkte); return w === null ? "" : "★ " + formatWertung(w); };
 
-function namenVorschlaege(bib) {
-  const alle = new Set(bib.zustand.name ? [bib.zustand.name] : []);
+// Neutrale Namen, passend zur wievielten Bewertung es ist, dazu die bisher benutzten.
+const ZAHLWORT = ["Erste", "Zweite", "Dritte", "Vierte", "Fünfte"];
+function namenVorschlaege(bib, t, alt) {
+  const n = alt ? t.sichtungen.indexOf(alt) : t.sichtungen.length, alle = new Set([(ZAHLWORT[n] || n + 1 + ".") + " Bewertung"].concat(n > 0 ? ["Nochmal geschaut"] : []));
   for (const x of Object.values(bib.zustand.titel)) for (const s of x.sichtungen) if (s.name) alle.add(s.name);
   return [...alle];
 }
@@ -42,11 +44,11 @@ function sprachVorschlaege(bib, t) {
   return [...alle];
 }
 
-function sichtungsFormular(ctx, t, alt, fertig) {
+function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
   const { bib } = ctx;
   const punkte = Object.assign({}, alt ? alt.punkte : {});
   const fehler = h("p", { class: "hinweis fehler", role: "alert" });
-  const name = h("input", { type: "text", maxlength: 40, value: alt ? (alt.name || "") : "", "aria-label": "Bewertung", placeholder: "z. B. Ich oder Anna" });
+  const name = h("input", { type: "text", maxlength: 40, value: alt ? (alt.name || "") : "", "aria-label": "Name der Bewertung", placeholder: "z. B. Erste Bewertung" });
   // Vorschlaege als eigene Knoepfe statt <datalist>: das Browser-Auswahlfenster hielt das Feld "fest" und holte den Fokus zurueck.
   const vorschlaege = (feld, liste) => {
     const ein = [...new Set(liste)].filter(Boolean).slice(0, 8);
@@ -90,7 +92,7 @@ function sichtungsFormular(ctx, t, alt, fertig) {
   };
   const zeichneGenres = () => {
     const ids = [...new Set(genres.map((g) => g.id).concat(Object.keys(punkte).filter((id) => id !== GESAMT && istGenre(id))))];
-    genrePlatz.replaceChildren(...(ids.length ? ids.map(punktReihe) : [h("p", { class: "hinweis" }, "Dieser Titel hat noch keine Genres. Du wählst sie oben aus.")]));
+    genrePlatz.replaceChildren(...(ids.length ? ids.map(punktReihe) : [h("p", { class: "hinweis" }, "Dieser Titel hat noch keine Genres. Wähle unten aus, was passt.")]));
   };
   // Waehlt eine Kategorie aus oder ab; die Note verschwindet beim Abwaehlen mit.
   const waehle = (id, an) => {
@@ -105,6 +107,10 @@ function sichtungsFormular(ctx, t, alt, fertig) {
   const zeichnePunkte = () => { reihenPlatz.replaceChildren(...gewaehlt.map(punktReihe)); zeichneGenres(); zeichneGesamt(); aktualisiere(); };
   const wahl = kategorienWahl({ ctx, art: t.art, hat: () => gewaehlt, umschalten: waehle, beiNamen: () => zeichnePunkte() });
   const wahlAuf = h("details", { class: "genre-auswahl kategorie-auswahl", open: !gewaehlt.length && !(GESAMT in punkte) }, h("summary", null, "Kategorien wählen"), wahl);
+
+  // Aendert die Genres des Titels, genau wie der Bereich "Genres" oben auf der Seite.
+  const genreListe = genreWahl({ art: t.art, titel: bib.zustand.titel, hat: () => genresVon(t), fest: () => normalisiereGenres(t.genres), umschalten: (g, an) => genreAendern((x) => (an ? eigenesGenreHinzufuegen(x, g) : eigenesGenreEntfernen(x, g))) });
+  const genreAuf = h("details", { class: "genre-auswahl form-genres", open: !genres.length }, h("summary", null, "Genres wählen"), genreListe);
 
   async function speichern(e) {
     e.preventDefault();
@@ -148,28 +154,20 @@ function sichtungsFormular(ctx, t, alt, fertig) {
     offen && (w !== null) ? (offen === 1 ? "Eine gewählte Kategorie hat" : offen + " gewählte Kategorien haben") + " noch keine Note und " + (offen === 1 ? "zählt" : "zählen") + " nicht mit." : null].filter(Boolean).join(" ");
   };
   zeichnePunkte();
-  let diktat = null;
-  const mikro = h("button", { type: "button", class: "sekundaer mikro", "aria-pressed": "false", onclick: () => {
-    if (diktat) { diktat.stopp(); return; }
-    fehler.textContent = "";
-    mikro.setAttribute("aria-pressed", "true"); mikro.textContent = "■ Aufnahme beenden";
-    diktat = startDiktat({ onText: (x) => textEinfuegen(notiz, x), onFehler: (m) => { fehler.textContent = m; },
-      onEnde: () => { diktat = null; mikro.setAttribute("aria-pressed", "false"); mikro.textContent = "🎤 Notiz diktieren"; } });
-  } }, "🎤 Notiz diktieren");
-  ctx.beimSchliessen.add(() => { if (diktat) diktat.stopp(); });
-  if (!diktatMoeglich()) { mikro.disabled = true; mikro.title = "Dieser Browser kann keine Spracheingabe (Chrome/Edge nutzen)."; }
-  const banner = h("p", { class: "hinweis", "aria-live": "polite" }), detailText = h("span", { class: "detail-text" });
+  const mikro = diktierKnopf(ctx, notiz, fehler);
+  const banner = h("p", { class: "hinweis", "aria-live": "polite" });
   let entwurf = { fertig: async () => {} };
   const formular = h("form", { class: "formular sichtung-form", onsubmit: speichern },
     h("h3", null, alt ? "Bewertung bearbeiten" : "Neue Bewertung"), banner,
+    h("label", null, "Gesehen am", datum),
+    h("label", null, h("span", { class: "labelkopf" }, "Name der Bewertung ", info("Damit unterscheidest du mehrere Bewertungen desselben Titels, zum Beispiel „Erste Bewertung“ und „Nochmal geschaut“. Der Name steht über der Bewertung. Du kannst das Feld auch leer lassen.")), name), vorschlaege(name, namenVorschlaege(bib, t, alt)),
+    h("label", null, "Ton-Sprache", ton), vorschlaege(ton, sprachVorschlaege(bib, t)), h("label", null, "Untertitel", untertitel), vorschlaege(untertitel, sprachVorschlaege(bib, t)),
     gesamtPlatz,
-    h("h4", { class: "bereich" }, "Genres ", info("Wie gut ist der Titel als „Action“ oder „Drama“? Benoten ist freiwillig. Was keine Note hat, zählt nicht mit."), genreSchnitt), genrePlatz,
+    h("h4", { class: "bereich" }, "Genres ", info("Wie gut ist der Titel als „Action“ oder „Drama“? Benoten ist freiwillig. Was keine Note hat, zählt nicht mit."), genreSchnitt), genrePlatz, genreAuf,
     h("h4", { class: "bereich" }, "Kategorien ", info("Wie gut ist zum Beispiel die „Story“ oder die „Musik“? Alle Noten aus Genres und Kategorien zählen zusammen und gleich viel."), kategorieSchnitt), reihenPlatz, wahlAuf, zaehler,
     h("label", null, "Notiz", notiz), mikro,
     serie ? staffelPlatz : null,
-    h("details", { class: "form-details" }, h("summary", null, "Datum, Sprache und Name", detailText),
-    h("label", null, "Gesehen am", datum), h("label", null, h("span", { class: "labelkopf" }, "Name der Bewertung ", info("Ein Name für diese Bewertung, zum Beispiel „Ich“ oder „Anna“. Nur nötig, wenn ihr denselben Titel getrennt bewertet: Der Name steht dann über der Bewertung. Leer lassen ist völlig in Ordnung.")), name), vorschlaege(name, namenVorschlaege(bib)),
-    h("label", null, "Ton-Sprache", ton), vorschlaege(ton, sprachVorschlaege(bib, t)), h("label", null, "Untertitel", untertitel), vorschlaege(untertitel, sprachVorschlaege(bib, t)),), fehler,
+    fehler,
     h("div", { class: "zeile form-knoepfe" }, h("button", { class: "haupt", type: "submit" }, "Speichern"), h("button", { type: "button", class: "sekundaer", onclick: async () => {
       const wert = { ...hole(), gewaehlt: gewaehlt.slice() }, neu = inhalt() !== anfang;
       if (neu && !confirm(VERWERFEN)) return;
@@ -182,9 +180,6 @@ function sichtungsFormular(ctx, t, alt, fertig) {
       });
       fertig();
     } }, "Abbrechen")));
-  // Zugeklappt zeigt die Zeile, was darin steht (Datum, Ton, Untertitel, Name)
-  const zeigeDetails = () => { detailText.textContent = [datumText(datum.value), ton.value.trim(), untertitel.value.trim() && "UT " + untertitel.value.trim(), name.value.trim()].filter(Boolean).join(" · "); };
-  zeigeDetails(); formular.addEventListener("input", zeigeDetails); formular.addEventListener("change", zeigeDetails);
   geaendert = () => formular.dispatchEvent(new Event("change"));
   // Enter in den Nummernfeldern soll nicht das ganze Formular abschicken.
   formular.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.closest(".form-staffeln") && e.target.tagName === "INPUT") e.preventDefault(); });
@@ -200,7 +195,9 @@ function sichtungsFormular(ctx, t, alt, fertig) {
     if (gewaehlt.length && !zurueck) wahlAuf.open = false;
   };
   // Wurden oben Genres geaendert, waehrend das Formular offen ist: Regler dazu oder weg.
-  formular.genresNeu = () => { genres = genreEintraege(bib.zustand.kategorien, genresVon(t)); zeichneGenres(); aktualisiere(); };
+  formular.genresNeu = () => { genres = genreEintraege(bib.zustand.kategorien, genresVon(t)); zeichneGenres(); genreListe.zeichne(); zeichneStaffeln(); aktualisiere(); };
+  // Nur in Folgen benotete eigene Genres: ihr Name reist im Entwurf mit, in der Bibliothek steht er erst nach dem Speichern.
+  const genreNamen = () => { const ids = new Set((arbeit.staffeln || []).flatMap((st) => [st, ...st.folgen]).flatMap((x) => Object.keys(x.punkte))); return bib.zustand.kategorien.filter((c) => c.genre && ids.has(c.id)).map(({ id, name }) => ({ id, name })); };
   const entwurfKey = "sichtung:" + t.id + ":" + (alt ? alt.id : "neu");
   entwurf = entwurfAnbinden({ ctx, key: entwurfKey, form: formular, banner,
     beschreibe: (a, b) => {
@@ -213,9 +210,9 @@ function sichtungsFormular(ctx, t, alt, fertig) {
       const feld = [["notiz", "Notiz"], ["datum", "Datum"], ["ton", "Ton-Sprache"], ["untertitel", "Untertitel"], ["name", "Name der Bewertung"]].find(([k]) => a[k] !== b[k]);
       return feld ? feld[1] : "Folgen";
     },
-    hole: () => ({ ...hole(), gewaehlt: gewaehlt.slice() }),
-    setze: (w, zurueck) => { if (w.staffeln) { arbeit.staffeln = structuredClone(w.staffeln); if (arbeit.staffeln.length) oeffneBlock(arbeit.id); zeichneStaffeln(); } name.value = w.name || ""; ton.value = w.ton || ""; untertitel.value = w.untertitel || ""; if (w.datum) datum.value = w.datum; notiz.value = w.notiz || ""; uebernimm(w.punkte, w.gewaehlt, zurueck); zeigeDetails(); },
-    leer: () => { arbeit.staffeln = altStaffeln(); zeichneStaffeln(); name.value = alt ? (alt.name || "") : ""; ton.value = alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""); untertitel.value = alt ? alt.untertitel : ""; notiz.value = alt ? alt.notiz : ""; uebernimm(alt && alt.punkte); zeigeDetails(); } });
+    hole: () => ({ ...hole(), gewaehlt: gewaehlt.slice(), genreNamen: genreNamen() }),
+    setze: (w, zurueck) => { for (const g of Array.isArray(w.genreNamen) ? w.genreNamen : []) bib.zustand.kategorien = sichereGenre(bib.zustand.kategorien, g); if (w.staffeln) { arbeit.staffeln = structuredClone(w.staffeln); if (arbeit.staffeln.length) oeffneBlock(arbeit.id); zeichneStaffeln(); } name.value = w.name || ""; ton.value = w.ton || ""; untertitel.value = w.untertitel || ""; if (w.datum) datum.value = w.datum; notiz.value = w.notiz || ""; uebernimm(w.punkte, w.gewaehlt, zurueck); },
+    leer: () => { arbeit.staffeln = altStaffeln(); zeichneStaffeln(); name.value = alt ? (alt.name || "") : ""; ton.value = alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""); untertitel.value = alt ? alt.untertitel : ""; notiz.value = alt ? alt.notiz : ""; uebernimm(alt && alt.punkte); } });
   return formular;
 }
 
@@ -228,7 +225,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   // Bearbeitungszustand bleibt beim Neuzeichnen erhalten (gilt nur fuer diesen Titel)
   const st = ctx.bearbeiten && ctx.bearbeiten.titel === id ? ctx.bearbeiten : (ctx.bearbeiten = { titel: id, was: null });
   // Aus dem Schnellmenue der Bibliothek: Aktion einmal ausfuehren und aus der Adresse entfernen (sonst kaeme sie bei jedem Neuzeichnen wieder)
-  if (aktion === "sichtung") { st.was = "neu"; st.zumFormular = t.sichtungen.length ? ".sichtung-form" : ".genres-block"; } // frisch hinzugefuegt: erst die Genres, darunter das Formular
+  if (aktion === "sichtung") { st.was = "neu"; st.zumFormular = ".sichtung-form"; }
   if (aktion === "bild") { st.bildOffen = true; setTimeout(() => { const b = root.querySelector(".bild-aendern"); if (b) b.scrollIntoView({ block: "start" }); }, 0); }
   if (aktion) history.replaceState(null, "", "#/titel/" + encodeURIComponent(id));
 
@@ -254,7 +251,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   function zeichneSichtungen() {
     const liste = h("div", { class: "sichtungen" });
     for (const s of t.sichtungen) {
-      if (st.was === s.id) { liste.append(sichtungsFormular(ctx, t, s, (gespeichert) => { st.was = null; st.scrolleZu = gespeichert || null; ctx.neu(); })); continue; }
+      if (st.was === s.id) { liste.append(sichtungsFormular(ctx, t, s, (gespeichert) => { st.was = null; st.scrolleZu = gespeichert || null; ctx.neu(); }, (fn) => genreAendern(fn))); continue; }
       const d = durchschnitt(s);
       liste.append(h("article", { class: "sichtung", "data-sichtung": s.id },
         h("header", null, h("strong", null, [s.name || null, s.ton || "Sprache offen", s.untertitel ? "Untertitel: " + s.untertitel : null].filter(Boolean).join(" · ")), h("span", { class: "wertung", title: hatGesamt(s) ? "frühere Gesamtnote" : "Mittelwert aus " + noten(Object.keys(s.punkte).length) + ((s.staffeln || []).length ? (folgenArt(bib.zustand, t, s.staffeln) ? " und deinen Folgen" : " und " + s.staffeln.length + (s.staffeln.length === 1 ? " Staffel" : " Staffeln")) : "") }, d !== null ? "★ " + formatWertung(d) + (Object.keys(s.punkte).length && !hatGesamt(s) ? " (" + Object.keys(s.punkte).length + ")" : "") : "unbewertet"), h("span", { class: "alt" }, datumText(s.datum))),
@@ -269,10 +266,10 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
     return liste;
   }
 
-  platz.append(st.was === "neu" ? sichtungsFormular(ctx, t, null, (gespeichert) => { st.was = null; st.scrolleZu = gespeichert || null; ctx.neu(); }) : h("button", { class: "haupt", onclick: () => { st.was = "neu"; st.zumFormular = ".sichtung-form"; ctx.neu(); } }, "+ Neue Bewertung"));
+  platz.append(st.was === "neu" ? sichtungsFormular(ctx, t, null, (gespeichert) => { st.was = null; st.scrolleZu = gespeichert || null; ctx.neu(); }, (fn) => genreAendern(fn)) : h("button", { class: "haupt", onclick: () => { st.was = "neu"; st.zumFormular = ".sichtung-form"; ctx.neu(); } }, "+ Neue Bewertung"));
   const quellGenres = normalisiereGenres(t.genres);
   const genreListe = h("div", { class: "chips" });
-  const genreAendern = async (fn) => { t.eigeneGenres = fn(t).eigeneGenres; zeichneGenres(); const f = root.querySelector(".sichtung-form"); if (f) f.genresNeu(); await ctx.speichern(); };
+  const genreAendern = async (fn) => { t.eigeneGenres = fn(t).eigeneGenres; zeichneGenres(); obereListe.zeichne(); const f = root.querySelector(".sichtung-form"); if (f) f.genresNeu(); await ctx.speichern(); };
   function zeichneGenres() {
     const eigene = t.eigeneGenres || [];
     genreListe.replaceChildren(...quellGenres.map((g) => h("span", { class: "chip statisch" }, g)),
@@ -280,10 +277,11 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
       ...(!quellGenres.length && !eigene.length ? [h("span", { class: "hinweis" }, "Noch keine Genres.")] : []));
   }
   zeichneGenres();
+  const obereListe = genreWahl({ art: t.art, hat: () => genresVon(t), fest: () => quellGenres, titel: bib.zustand.titel,
+    umschalten: (g, an) => genreAendern((x) => (an ? eigenesGenreHinzufuegen(x, g) : eigenesGenreEntfernen(x, g))) });
   const genreBlock = h("section", { class: "genres-block" }, h("h3", null, "Genres – was ist es? ", info("Genres sagen, was ein Titel ist, zum Beispiel „Drama“ oder „Isekai“. Danach filterst du in der Bibliothek. Benoten kannst du sie weiter unten in deiner Bewertung.")), genreListe,
     h("details", { class: "genre-auswahl", open: !!st.genreOffen, ontoggle: (e) => { st.genreOffen = e.target.open; } }, h("summary", null, "Genres aus der Liste wählen"),
-      genreWahl({ art: t.art, hat: () => genresVon(t), fest: () => quellGenres, titel: bib.zustand.titel,
-        umschalten: (g, an) => genreAendern((x) => (an ? eigenesGenreHinzufuegen(x, g) : eigenesGenreEntfernen(x, g))) })));
+      obereListe));
   const titelFeld = h("input", { type: "text", maxlength: 200, value: t.titel, "aria-label": "Name des Titels" });
   const jahrFeld = h("input", { type: "text", inputmode: "numeric", maxlength: 4, value: t.jahr || "", "aria-label": "Jahr" });
   const titelFehler = h("p", { class: "hinweis fehler", role: "alert" });

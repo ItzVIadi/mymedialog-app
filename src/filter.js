@@ -28,8 +28,9 @@ export function passtZuFilter(t, { jahr = "", wertung = "", favorit = false } = 
   return true;
 }
 
+const notizen = (t) => (t.sichtungen || []).flatMap((s) => [s, ...(s.staffeln || []).flatMap((st) => [st, ...(st.folgen || [])])]).map((x) => x.notiz).filter(Boolean);
 // "name", "notiz" oder "" (kein Treffer). Notizen erst ab 3 Zeichen, sonst passt fast jede.
 export function suchTreffer(t, q, ordnerName = "") {
   if ([t.titel, ordnerName].concat(t.titelAlt || []).some((n) => passtZuSuche(n, q))) return "name";
-  return String(q).trim().length >= 3 && (t.sichtungen || []).some((s) => s.notiz && passtZuSuche(s.notiz, q)) ? "notiz" : "";
+  return String(q).trim().length >= 3 && notizen(t).some((n) => passtZuSuche(n, q)) ? "notiz" : "";
 }
