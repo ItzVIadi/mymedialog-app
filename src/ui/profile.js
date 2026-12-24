@@ -59,9 +59,12 @@ export function zeigeProfile(root, ctx) {
       h("span", null, h("strong", null, p.name), " · " + p.titelAnzahl + " Titel"), h("a", { class: "knopf-link", href: "#/profil/" + p.profilId }, "Profil ansehen"),
       h("button", { class: "link gefahr", onclick: async () => { if (confirm("Profil von „" + p.name + "“ entfernen? Deine eigenen Daten bleiben unverändert.")) { await bib.profilEntfernen(p.profilId); ctx.neu(); } } }, "Entfernen"))))
       : h("p", { class: "hinweis" }, "Noch kein Profil von jemand anderem. Öffne einen Link, den du bekommen hast, oder füge ihn hier ein."),
-    h("div", { class: "zeile" }, h("button", { class: "haupt kein-abstand", onclick: scanne }, "📷 QR-Code scannen"), info("Die Kamera öffnet sich. Halte sie auf den QR-Code von der Teilen-Seite einer anderen Person. Danach siehst du, von wem das Profil ist, und bestätigst mit „Hinzufügen“. Die Kamera wird nur zum Scannen benutzt, es wird nichts gespeichert.")),
-    h("div", { class: "zeile" }, feld, h("button", { class: "sekundaer", onclick: ok }, "Link öffnen")),
-    h("div", { class: "zeile" }, h("button", { class: "sekundaer", onclick: () => datei.click() }, "Profil-Datei öffnen (.mymedialog)"), datei), fehler);
+    h("div", { class: "zeile breit" }, h("button", { class: "haupt kein-abstand", onclick: scanne }, "📷 QR-Code scannen"), info("Die Kamera öffnet sich. Halte sie auf den QR-Code von der Teilen-Seite einer anderen Person. Danach siehst du, von wem das Profil ist, und bestätigst mit „Hinzufügen“. Die Kamera wird nur zum Scannen benutzt, es wird nichts gespeichert.")),
+    h("div", { class: "zeile breit" }, feld, h("button", { class: "sekundaer", onclick: ok }, "Link öffnen")),
+    h("div", { class: "zeile breit" }, h("button", { class: "sekundaer", onclick: () => datei.click() }, "Profil-Datei öffnen (.mymedialog)"), datei), fehler,
+    h("section", { class: "mein-profil" }, h("h3", null, "Dein eigenes Profil"),
+      h("p", { class: "hinweis" }, "Deinen Link und deinen QR-Code für andere findest du unter „Teilen“."),
+      h("a", { class: "knopf-link breit", href: "#/teilen" }, "Meinen Link und QR-Code zeigen")));
 }
 
 export function zeigeFremdesProfil(root, ctx, id) {
