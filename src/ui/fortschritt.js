@@ -69,6 +69,6 @@ export function statusBox(ctx, t) {
 // Unter "Titel verwalten": jeden Status von Hand setzen.
 export function statusWahl(ctx, t) {
   const jetzt = statusVon(t);
-  return h("div", { class: "status-wahl" }, h("label", null, "Status ", h("select", { "aria-label": "Status", onchange: async (e) => { setzeStatus(ctx.bib.zustand, t, e.target.value); await sichere(ctx); scrollTo(0, 0); ctx.neu(); } }, STATUS.map(([k, n]) => h("option", { value: k, selected: k === jetzt }, n)))),
+  return h("div", { class: "status-wahl" }, h("label", null, "Status ", h("select", { "aria-label": "Status", onchange: async (e) => { if (e.target.value === "gesehen" && !t.sichtungen.length) { fertigBewerten(ctx, t, ctx.ersetze); return; } setzeStatus(ctx.bib.zustand, t, e.target.value); await sichere(ctx); scrollTo(0, 0); ctx.neu(); } }, STATUS.map(([k, n]) => h("option", { value: k, selected: k === jetzt }, n)))),
     " ", info("Gespeicherte Bewertungen bleiben bei jedem Status erhalten. „Noch anschauen“ legt den Titel zurück auf deine Merkliste."));
 }

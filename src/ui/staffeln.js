@@ -92,11 +92,11 @@ function eintragEditor(ctx, t, hole, { speichere, sichern, stelle, beiNotiz = ()
   const fehler = h("p", { class: "hinweis fehler", role: "alert" });
   const notiz = h("textarea", { rows: 3, maxlength: 5000, "aria-label": "Notiz zu " + was, placeholder: "Deine Notiz…" }, (hole(false) || {}).notiz || "");
   let ungesichert = false;
-  const sichere_ = async () => { if (!sichern || !ungesichert) return; ungesichert = false; fehler.textContent = ""; const text = notiz.value; try { await sichern(); if (notiz.value === text) vergissFolge(); } catch (e) { ungesichert = true; fehler.textContent = e.message; } };
+  const sichere_ = async () => { if (!sichern || !ungesichert) return; ungesichert = false; fehler.textContent = ""; const text = notiz.value; try { await sichern(); if (notiz.value === text) vergissFolge(ctx.adapter); } catch (e) { ungesichert = true; fehler.textContent = e.message; } };
   notiz.addEventListener("input", () => {
     const o = hole(!!notiz.value); if (!o) return;
     if (notiz.value) o.notiz = notiz.value; else delete o.notiz;
-    ungesichert = true; beiNotiz(); if (sichern) notiereFolge(stelle, notiz.value);
+    ungesichert = true; beiNotiz(); if (sichern) notiereFolge(stelle, notiz.value, ctx.adapter);
   });
   notiz.addEventListener("change", sichere_);
   if (sichern) ctx.beimSchliessen.add(sichere_); // Seitenwechsel oder Schliessen, waehrend das Feld noch aktiv ist

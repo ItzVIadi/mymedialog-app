@@ -21,6 +21,9 @@ export function zeigeEigenenTitel(root, ctx, vorname, gid) {
   art.addEventListener("change", zeichneGenres);
 
   const status = h("select", { "aria-label": "Status" }, STATUS.map(([k, n]) => h("option", { value: k }, n)));
+  const wieWeiter = h("p", { class: "hinweis wie-weiter" });
+  const zeigeWieWeiter = () => { wieWeiter.textContent = status.value === "gesehen" ? "Nach „Anlegen“ öffnet sich gleich deine erste Bewertung. Dort benotest du Kategorien wie „Story“ und die Genres." : "Bewerten kannst du den Titel später auf seiner Seite, mit Kategorien wie „Story“ und den Genres."; };
+  status.addEventListener("change", zeigeWieWeiter); zeigeWieWeiter();
   const banner = h("p", { class: "hinweis", "aria-live": "polite" });
   let entwurf = null;
 
@@ -49,14 +52,14 @@ export function zeigeEigenenTitel(root, ctx, vorname, gid) {
       h("div", null, h("span", { class: "feldname" }, "Bild"), bild),
       h("details", { class: "form-details genre-auswahl" }, h("summary", null, "Genres – was ist es? (freiwillig)", genreText), genrePlatz),
       h("label", null, "Status", status),
-      h("p", { class: "hinweis" }, "Noten für Genres und Kategorien wie „Story“ gibst du danach auf der Seite des Titels."),
+      wieWeiter,
       fehler, h("button", { class: "haupt", type: "submit" }, "Anlegen")));
   zeichneGenres();
   const formEl = root.querySelector("form");
   // Name aus der Suche oder Ordner in der Adresse: eigener Entwurf, damit nichts vermischt wird.
   entwurf = entwurfAnbinden({ ctx, key: vorname ? "eigen:name:" + vorname : ordner ? "eigen:ordner:" + gid : "eigen", form: formEl, banner,
     hole: () => ({ name: name.value, art: art.value, jahr: jahr.value, status: status.value, bild: bild.holeBild(), genres }),
-    setze: (w) => { name.value = w.name || ""; if ([...art.options].some((o) => o.value === w.art)) art.value = w.art; jahr.value = w.jahr || ""; if (STATUS.some(([k]) => k === w.status)) status.value = w.status; bild.setzeBild(w.bild || null); genres = Array.isArray(w.genres) ? w.genres.slice() : []; zeichneGenres(); },
-    leer: () => { name.value = vorname || ""; jahr.value = ""; art.selectedIndex = 0; status.selectedIndex = 0; bild.setzeBild(null); genres = []; zeichneGenres(); } });
+    setze: (w) => { name.value = w.name || ""; if ([...art.options].some((o) => o.value === w.art)) art.value = w.art; jahr.value = w.jahr || ""; if (STATUS.some(([k]) => k === w.status)) status.value = w.status; zeigeWieWeiter(); bild.setzeBild(w.bild || null); genres = Array.isArray(w.genres) ? w.genres.slice() : []; zeichneGenres(); },
+    leer: () => { name.value = vorname || ""; jahr.value = ""; art.selectedIndex = 0; status.selectedIndex = 0; zeigeWieWeiter(); bild.setzeBild(null); genres = []; zeichneGenres(); } });
   setTimeout(() => name.focus(), 0);
 }

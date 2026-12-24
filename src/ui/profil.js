@@ -1,3 +1,4 @@
+import { statusVon } from "../status.js";
 import { statusBox, statusWahl } from "./fortschritt.js";
 import { h, info, klickZaehlt, beiEnter } from "./dom.js";
 import { artName } from "../arten.js";
@@ -226,6 +227,9 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   const st = ctx.bearbeiten && ctx.bearbeiten.titel === id ? ctx.bearbeiten : (ctx.bearbeiten = { titel: id, was: null });
   // Aus dem Schnellmenue der Bibliothek: Aktion einmal ausfuehren und aus der Adresse entfernen (sonst kaeme sie bei jedem Neuzeichnen wieder)
   if (aktion === "sichtung") { st.was = "neu"; st.zumFormular = ".sichtung-form"; }
+  // Angeschaut, aber noch ohne Bewertung: die erste ist gleich offen (st.vonSelbst), bis man sie abbricht (st.zu). Weitere nur ueber den Knopf.
+  if (!t.sichtungen.length && statusVon(t) === "gesehen") { if (!st.was && !st.zu) st.was = "neu"; st.vonSelbst = st.was === "neu"; }
+  else if (st.vonSelbst) { st.vonSelbst = false; if (st.was === "neu") st.was = null; } // inzwischen bewertet oder Status geaendert (auch durch Rueckgaengig)
   if (aktion === "bild") { st.bildOffen = true; setTimeout(() => { const b = root.querySelector(".bild-aendern"); if (b) b.scrollIntoView({ block: "start" }); }, 0); }
   if (aktion) history.replaceState(null, "", "#/titel/" + encodeURIComponent(id));
 
@@ -261,12 +265,12 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
         t.art === "serie" || t.art === "anime" ? staffelBlock(ctx, t, s) : null,
         h("div", { class: "zeile" },
           h("button", { class: "sekundaer", onclick: () => { st.was = s.id; st.zumFormular = ".sichtung-form"; ctx.neu(); } }, "Bearbeiten"),
-          h("button", { class: "link", onclick: async () => { if (confirm("Diese Bewertung löschen?")) { loescheSichtung(bib.zustand, t.id, s.id); await ctx.speichern(); ctx.neu(); zeigeRueckgaengig(ctx, "Bewertung gelöscht."); } } }, "Löschen"))));
+          h("button", { class: "link", onclick: async () => { if (confirm("Diese Bewertung löschen?")) { loescheSichtung(bib.zustand, t.id, s.id); st.zu = true; await ctx.speichern(); ctx.neu(); zeigeRueckgaengig(ctx, "Bewertung gelöscht."); } } }, "Löschen"))));
     }
     return liste;
   }
 
-  platz.append(st.was === "neu" ? sichtungsFormular(ctx, t, null, (gespeichert) => { st.was = null; st.scrolleZu = gespeichert || null; ctx.neu(); }, (fn) => genreAendern(fn)) : h("button", { class: "haupt", onclick: () => { st.was = "neu"; st.zumFormular = ".sichtung-form"; ctx.neu(); } }, "+ Neue Bewertung"));
+  platz.append(st.was === "neu" ? sichtungsFormular(ctx, t, null, (gespeichert) => { st.was = null; st.zu = !gespeichert; st.scrolleZu = gespeichert || null; ctx.neu(); }, (fn) => genreAendern(fn)) : h("button", { class: "haupt", onclick: () => { st.was = "neu"; st.zumFormular = ".sichtung-form"; ctx.neu(); } }, "+ Neue Bewertung"));
   const quellGenres = normalisiereGenres(t.genres);
   const genreListe = h("div", { class: "chips" });
   const genreAendern = async (fn) => { t.eigeneGenres = fn(t).eigeneGenres; zeichneGenres(); obereListe.zeichne(); const f = root.querySelector(".sichtung-form"); if (f) f.genresNeu(); await ctx.speichern(); };

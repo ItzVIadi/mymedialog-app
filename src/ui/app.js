@@ -5,7 +5,7 @@ import { starteAussehen } from "./aussehen.js";
 import { ueberwacheUpdates, pruefeAppUpdate, updateKnopf, versionText } from "./update.js";
 import { Bibliothek, speicherIndexedDB } from "../store.js";
 import { uebernehmeNotiz } from "../entwurf.js";
-import { uebernehmeFolge, vergissFolge } from "../folgennotiz.js";
+import { uebernehmeFolge, vergissFolge, gleicheFolgeAb } from "../folgennotiz.js";
 import { exportiere, importiere } from "../exportimport.js";
 import { zeigeBibliothek } from "./bibliothek.js";
 import { zeigeHinzufuegen } from "./hinzufuegen.js";
@@ -46,7 +46,8 @@ async function start() {
   await starteAussehen(adapter);
   await uebernehmeNotiz(adapter).catch(() => {});
   const bib = await Bibliothek.laden(adapter);
-  if (uebernehmeFolge(bib.zustand)) await bib.speichern().then(() => vergissFolge(), () => {});
+  await gleicheFolgeAb(adapter).catch(() => {});
+  if (uebernehmeFolge(bib.zustand)) await bib.speichern().then(() => vergissFolge(adapter), () => {});
   const schluessel = await ladeSchluessel();
   const tmdbKey = schluessel.tmdb, rawgKey = schluessel.rawg;
   const status = h("span", { class: "status", "aria-live": "polite" });
