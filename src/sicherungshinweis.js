@@ -61,7 +61,14 @@ export function gueltigerVermerk(o, weg) {
   return weg === "download" && !o.datei ? null : o;
 }
 
-// Dateiname der Sicherung. iPhone/iPad: immer derselbe, damit "In Dateien sichern" die alte Datei ersetzt, statt immer neue zu sammeln.
-export function dateiName({ ios, datum }) {
-  return ios ? "MyMedialog-Sicherung.json" : "mymedialog-" + heuteLokal(datum) + ".json";
+// Darf die gemerkte Sicherungsdatei (Android-App) einfach ersetzt werden? Ohne Vermerk neu waehlen lassen;
+// sind deutlich weniger Titel da als in der Datei, erst fragen: sonst ersetzt eine fast leere Bibliothek die volle Sicherung.
+export function wieErsetzen(letzte, titel) {
+  if (!letzte) return "dialog";
+  return titel < letzte.titel * 0.8 ? "frage" : "ersetzen";
+}
+
+// Dateiname der Sicherung. Android-App und iPhone/iPad: immer derselbe, damit "In Dateien sichern" die alte Datei ersetzt, statt immer neue zu sammeln.
+export function dateiName({ ios, nativ, datum }) {
+  return ios || nativ ? "MyMedialog-Sicherung.json" : "mymedialog-" + heuteLokal(datum) + ".json";
 }

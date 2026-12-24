@@ -1,9 +1,9 @@
 import { h } from "./dom.js";
 import { exportiere, importiere } from "../exportimport.js";
 import { ordnerMoeglich, ordnerStatus, ordnerZuletzt, ordnerFehler, waehleOrdner } from "./autosicherung.js";
-import { zaehleStand, stempel, istIosGeraet, sicherungsWeg, gueltigerVermerk, dateiName } from "../sicherungshinweis.js";
+import { zaehleStand, stempel, istIosGeraet, sicherungsWeg, gueltigerVermerk, dateiName, wieErsetzen } from "../sicherungshinweis.js";
 
-export const sicherungsName = () => dateiName({ ios: istIos(), datum: new Date() });
+export const sicherungsName = () => dateiName({ ios: istIos(), nativ: istNativ(), datum: new Date() });
 
 // In der Android-App (Capacitor) gibt es keinen Download im Browser-Sinn: Datei in den Zwischenspeicher schreiben und das Teilen-Menue oeffnen.
 export const istNativ = () => !!(typeof window !== "undefined" && window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
@@ -45,16 +45,22 @@ export function spaeterBis() { try { return localStorage.getItem(SPAETER); } cat
 export function verschiebeErinnerung(stunden = 24) { try { localStorage.setItem(SPAETER, new Date(Date.now() + stunden * 36e5).toISOString()); } catch (_) {} }
 function merkeSicherung(zustand) { try { localStorage.setItem(MERKEN, JSON.stringify(Object.assign({ datei: true, zeit: new Date().toISOString(), stempel: stempel(zustand) }, zaehleStand(zustand)))); localStorage.removeItem(SPAETER); } catch (_) {} }
 
-// Speichert die Sicherungsdatei: Android-App = "Speichern unter" (Ordner selbst waehlen), iPhone/iPad = Menue mit "In Dateien sichern",
+// Android-App: Name der gemerkten Sicherungsdatei ("" = noch keine oder nicht mehr da)
+export async function gemerkteDatei() { try { return (istNativ() && (await window.Capacitor.Plugins.Speichern.gemerkt()).name) || ""; } catch (_) { return ""; } }
+
+// Speichert die Sicherungsdatei: Android-App = beim ersten Mal "Speichern unter", danach wird dieselbe Datei ersetzt (`neu` = andere waehlen), iPhone/iPad = Menue mit "In Dateien sichern",
 // sonst Download. Gibt true zurueck, wenn die Sicherung ausgegeben wurde (false: abgebrochen oder fehlgeschlagen).
-export async function speichereSicherung(zustand) {
+export async function speichereSicherung(zustand, { neu = false } = {}) {
   const text = exportiere(zustand), name = sicherungsName();
   const datei = typeof File === "function" ? new File([text], name, { type: "application/json" }) : null;
   const kannTeilen = !!(datei && typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [datei] }));
   const weg = sicherungsWeg({ nativ: istNativ(), ios: istIos(), kannTeilen });
   if (weg === "dialog") {
     try {
-      const r = await window.Capacitor.Plugins.Speichern.speichern({ name, data: text, mime: "application/json" });
+      const alte = neu ? "" : await gemerkteDatei(), vorher = letzteSicherung(), jetzt = zaehleStand(zustand).titel;
+      const wie = alte ? wieErsetzen(vorher, jetzt) : "dialog";
+      if (wie === "frage" && !confirm("Achtung: In deiner Sicherungsdatei sind " + vorher.titel + " Titel, in der App sind gerade nur " + jetzt + ". Willst du die Datei trotzdem ersetzen?")) return false;
+      const r = await window.Capacitor.Plugins.Speichern.speichern({ name, data: text, mime: "application/json", ersetzen: wie !== "dialog" });
       if (!r || !r.gespeichert) return false;
     } catch (e) { alert("Die Sicherung konnte nicht gespeichert werden: " + ((e && e.message) || e)); return false; }
     merkeSicherung(zustand); return true;
@@ -93,6 +99,19 @@ export function zeigeSicherung(root, ctx) {
   });
   const letzteText = () => { const l = letzteSicherung(); return l ? "Letzte Sicherungsdatei: " + new Date(l.zeit).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " (" + l.titel + " Titel)." : "Du hast noch keine Sicherungsdatei gespeichert."; };
   const letzte = h("p", { class: "hinweis" }, letzteText());
+  // Android-App: zeigt, welche Datei ersetzt wird, und laesst eine andere waehlen
+  const ziel = h("div", { class: "sicherungs-ziel" });
+  async function ladeZiel() {
+    const name = await gemerkteDatei();
+    ziel.replaceChildren(...(name ? [h("p", { class: "hinweis" }, "Beim Speichern wird immer diese Datei ersetzt: " + name), h("button", { class: "sekundaer", onclick: () => sichern({ neu: true }) }, "Andere Datei wählen …")]
+      : istNativ() ? [h("p", { class: "hinweis" }, "Beim ersten Mal wählst du, wo die Datei liegen soll. Danach ersetzt die App immer dieselbe Datei.")] : []));
+  }
+  async function sichern(wahl) {
+    meldung.textContent = ""; fehler.textContent = "";
+    if (await speichereSicherung(bib.zustand, wahl)) { meldung.textContent = "Sicherung gespeichert (" + anzahl() + " Titel)."; letzte.textContent = letzteText(); }
+    await ladeZiel();
+  }
+  ladeZiel();
   const auto = h("section", { class: "auto-sicherungen" });
   const zeit = (iso) => { const d = new Date(iso); return isNaN(d) ? "?" : d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }); };
   async function ladeAuto() {
@@ -129,11 +148,11 @@ export function zeigeSicherung(root, ctx) {
     h("h2", null, "Sicherung"),
     h("p", null, "Deine Bibliothek liegt nur auf diesem Gerät ", anzahlText, ". Mach regelmäßig eine Sicherungsdatei und leg sie an einen sicheren Ort, z. B. in dein Cloud-Laufwerk."),
     h("div", { class: "zeile" },
-      h("button", { class: "haupt", onclick: async () => { const ok = await speichereSicherung(bib.zustand); if (ok) { meldung.textContent = "Sicherung gespeichert (" + anzahl() + " Titel)."; letzte.textContent = letzteText(); } } }, "Sicherung speichern (Datei)"),
+      h("button", { class: "haupt", onclick: () => sichern() }, "Sicherung speichern (Datei)"),
       h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei,
       // In der App zusaetzlich verschicken (Cloud, Mail, anderes Handy); zum Speichern ist der Knopf links da.
       istNativ() ? h("button", { class: "sekundaer", onclick: () => download(sicherungsName(), exportiere(bib.zustand)) }, "Sicherung senden …") : null),
-    letzte,
+    meldung, fehler, letzte, ziel,
     istIos() ? h("div", { class: "hinweis ios-hinweis" },
       h("p", null, "So speicherst du auf iPhone/iPad:"),
       h("ol", null,
@@ -143,7 +162,6 @@ export function zeigeSicherung(root, ctx) {
         h("li", null, "Gibt es die Datei schon, wähle „Ersetzen“. So bleibt es bei einer Datei.")),
       h("p", null, "Safari kann die Daten einer Web-App löschen. Mit der Datei in iCloud Drive holst du alles zurück.")) : "",
     h("p", { class: "hinweis" }, "Einspielen fügt nur hinzu: vorhandene Titel und Bewertungen bleiben unverändert. Auf einem neuen Gerät oder nach dem Löschen der App-Daten holt das Einspielen deine ganze Bibliothek zurück."),
-    meldung, fehler,
     ordner,
     auto,
     h("p", { class: "hinweis" }, ctx.dauerhaft ? "Das Gerät hält die Daten dauerhaft vor (auch bei knappem Speicher)." : "Das Gerät hat den Speicher nicht als dauerhaft zugesagt. Eine Sicherungsdatei ist deshalb besonders wichtig."));
