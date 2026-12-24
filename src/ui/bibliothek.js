@@ -14,6 +14,7 @@ import { gruppiere, sortiereEintraege, anzahlText, zaehleGanz } from "../gruppen
 import { abgleich, uebernehmeGeplant, unterschied, beideGesehen } from "../abgleich.js";
 import { loescheTitel } from "../rueckgaengig.js";
 import { zeigeRueckgaengig } from "./rueckgaengig.js";
+import { mehrfachAuswahl } from "./mehrfach.js";
 
 // Ein offenes Schnellmenue zur Zeit; Klick daneben oder Escape schliesst es.
 let menueOffen = null;
@@ -65,6 +66,7 @@ export function zeigeBibliothek(root, ctx) {
   let sortierung = (() => { const e = bib.zustand.einstellungen.sortierung; if (e && e !== "zuletzt") return e; try { return localStorage.getItem("mymedialog.sortierung") || "wertung-ab"; } catch (_) { return "wertung-ab"; } })();
   if (!SORTIERUNGEN.some(([k]) => k === sortierung)) sortierung = "wertung-ab";
   const raster = h("div", { class: "raster" });
+  const mehrfach = mehrfachAuswahl(ctx, raster, { neu: () => zeichne(), vorher: schliesse });
   const kachelAnsicht = ansichtSteuerung(raster, () => { offen = false; genreOffen = false; zeichne(); });
   listenZu = () => { if (offen || genreOffen || kachelAnsicht.offen) { offen = false; genreOffen = false; kachelAnsicht.schliesse(); zeichne(); } };
   const suchfeld = h("input", { type: "search", value: text, placeholder: "Titel oder Notiz suchen…", "aria-label": "Suche in der Bibliothek", oninput: (e) => { text = e.target.value; zeichne(); } });
@@ -141,6 +143,9 @@ export function zeigeBibliothek(root, ctx) {
         : punkt("Neue Bewertung", () => ctx.gehe(profil + "?aktion=sichtung")),
       status === "geplant" ? punkt("Schaue gerade", wechsel("schaut")) : status === "schaut" ? punkt("Abgebrochen", wechsel("abgebrochen")) : status === "abgebrochen" ? punkt("Weiterschauen", wechsel("schaut")) : punkt("Zurück zu „Noch anschauen“", wechsel("geplant")),
       punkt(t.favorit ? "Favorit entfernen" : "Als Favorit merken", async () => { if (t.favorit) delete t.favorit; else t.favorit = true; try { await ctx.speichern(); } catch (_) {} zeichne(); }),
+      punkt("In einen Ordner …", () => mehrfach.beginne([t.id], "ordner")),
+      punkt("Genres …", () => mehrfach.beginne([t.id], "genres")),
+      punkt("Mehrere auswählen", () => mehrfach.beginne([t.id])),
       punkt("Bild ändern", () => ctx.gehe(profil + "?aktion=bild")),
       punkt("Titel löschen", async () => {
         const n = t.sichtungen.length;
@@ -159,9 +164,9 @@ export function zeigeBibliothek(root, ctx) {
     const oeffne = () => { if (menueOffen && menueOffen.karte !== karte) schliesse(); menue.hidden = false; platziere(menue, knopf); knopf.setAttribute("aria-expanded", "true"); menueOffen = { karte, menue, knopf }; };
     knopf.addEventListener("click", (e) => { e.stopPropagation(); if (menueOffen && menueOffen.karte === karte) schliesse(); else oeffne(); });
     // Mit der Maus: schon beim Darueberfahren oeffnen, beim Verlassen der Karte schliessen
-    unten.addEventListener("mouseenter", () => { if (mitMaus()) oeffne(); });
+    unten.addEventListener("mouseenter", () => { if (mitMaus() && !mehrfach.aktiv) oeffne(); });
     karte.addEventListener("mouseleave", () => { if (mitMaus() && menueOffen && menueOffen.karte === karte) schliesse(); });
-    return karte;
+    return mehrfach.merke(karte, [t.id]);
   }
 
   // Ein Ordner als Kachel: erstes Bild, Anzahl der Teile in dieser Ansicht und die Wertung ueber alle bewerteten Teile
@@ -169,13 +174,14 @@ export function zeigeBibliothek(root, ctx) {
     const ziel = "#/ordner/" + encodeURIComponent(e.id);
     const w = e.gesamt;
     const bild = e.bild || e.erster.bild;
-    return h("a", { class: "kachel ordner", href: ziel, "aria-label": "Ordner " + e.name + " öffnen" },
+    return mehrfach.merke(h("a", { class: "kachel ordner", href: ziel, "aria-label": "Ordner " + e.name + " öffnen" },
       h("div", { class: "kachel-bild" }, titelBild({ titel: e.name, art: e.erster.art, bild }), h("span", { class: "ordner-zeichen", title: "Ordner mit mehreren Teilen", "aria-hidden": "true" }, symbol("ordner"))),
       h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, anzahlText(bib.zustand.gruppen[e.id], e.anzahl, e.gesehen)),
-        w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet")));
+        w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet"))), e.titel.map((t) => t.id));
   }
 
-  function zeichne() {
+  function zeichne() { mehrfach.leere(); zeichneAlles(); mehrfach.fertig(); }
+  function zeichneAlles() {
     zeichneUmschalter();
     leeren(chips);
     baueAuswahl();
@@ -294,7 +300,7 @@ export function zeigeBibliothek(root, ctx) {
     const zahlVon = (k) => alle.filter((t) => reiterVon(t) === k).length;
     for (const [k, name, zahl] of [["gesehen", "Angeschaut", zahlVon("gesehen")], ["schaut", "Schaue gerade", zahlVon("schaut")], ["geplant", "Noch anschauen", zahlVon("geplant")]])
       umschalter.append(h("button", { type: "button", role: "tab", class: "chip" + (ansicht === k ? " aktiv" : ""), "aria-selected": String(ansicht === k), onclick: () => { ansicht = k; art = "alle"; genres = []; zeichne(); } }, name + " ", h("span", { class: "zahl" }, "(" + zahl + ")")));
-    umschalter.append(info("„Angeschaut“ sind Titel, die du schon gesehen hast und bewertest; dort steht auch Abgebrochenes. „Schaue gerade“ merkt sich, bei welcher Folge du bist. „Noch anschauen“ ist deine Merkliste: Dort stehen Titel ohne Bewertung, sie zählen in keinem Mittelwert und werden nicht geteilt. Im Schnellmenü eines Titels (Text antippen) oder auf seiner Seite änderst du den Status."));
+    umschalter.append(info("„Angeschaut“ sind Titel, die du schon gesehen hast und bewertest; dort steht auch Abgebrochenes. „Schaue gerade“ merkt sich, bei welcher Folge du bist. „Noch anschauen“ ist deine Merkliste: Dort stehen Titel ohne Bewertung, sie zählen in keinem Mittelwert und werden nicht geteilt. Im Schnellmenü eines Titels (Text antippen) oder auf seiner Seite änderst du den Status. Mehrere auf einmal: Halte einen Titel lange gedrückt, tippe weitere an und wähle unten, was damit passieren soll."));
   }
   root.append(verlustLeiste(ctx.bib.zustand) || "", sicherungsLeiste(ctx) || "", h("h2", { class: bib.fremdeProfile().length ? "handy-unsichtbar" : "" }, "Bibliothek"), umschalter,
     h("div", { class: "such-zeile" }, suchfeld, filterKnopf), gewaehlt, filterFeld, raster);

@@ -71,20 +71,20 @@ function eintragEditor(ctx, t, hole, { speichere, sichern, stelle, beiNotiz = ()
     return h("div", { class: "punktzeile", "data-kategorie": id }, h("span", { class: "kat" }, name), regler, wert, weg);
   };
   // Aufklappbare Auswahl; die Liste entsteht erst beim Aufklappen (lange Serien haben hunderte Folgen).
-  const auswahlBlock = (art, titel, leer, baue) => {
-    const mehr = ort + ":" + art, platz = h("div"), auf = offen.has(mehr) || (leer && !offen.has(mehr + ":zu"));
+  const auswahlBlock = (art, titel, baue) => {
+    const mehr = ort + ":" + art, platz = h("div"), auf = offen.has(mehr);
     const b = { liste: null, el: null }, fuelle = () => { if (!b.liste) { b.liste = baue(); platz.append(b.liste); } };
-    if (auf) { offen.add(mehr); fuelle(); }
-    b.el = h("details", { class: "genre-auswahl " + art, open: auf, ontoggle: (e) => { if (e.target !== b.el) return; if (b.el.open) { offen.add(mehr); offen.delete(mehr + ":zu"); fuelle(); } else { offen.delete(mehr); offen.add(mehr + ":zu"); } } }, h("summary", null, titel), platz);
+    if (auf) fuelle();
+    b.el = h("details", { class: "genre-auswahl " + art, open: auf, ontoggle: (e) => { if (e.target !== b.el) return; if (b.el.open) { offen.add(mehr); fuelle(); } else offen.delete(mehr); } }, h("summary", null, titel), platz);
     return b;
   };
   const genreReihen = h("div", { class: "punkte" }), reihen = h("div", { class: "punkte" }), genreSchnitt = h("span", { class: "bereich-schnitt" }), schnitt = h("span", { class: "bereich-schnitt" });
-  const genreBlock = auswahlBlock("eintrag-genres", "Genres wählen", false, () => genreWahl({ art: t.art, titel: bib.zustand.titel, hat: () => genres().map((g) => g.name), fest: () => normalisiereGenres(genresVon(t)), umschalten: waehleGenre }));
-  const katBlock = auswahlBlock("kategorie-auswahl", "Kategorien wählen", !kategorien().length, () => kategorienWahl({ ctx, art: t.art, hat: kategorien, fest: () => bereit().filter((id) => !(id in punkte()) && !auswahl.has(id)), umschalten: waehle, beiNamen: () => zeichne() }));
+  const genreBlock = auswahlBlock("eintrag-genres", "Genres wählen", () => genreWahl({ art: t.art, titel: bib.zustand.titel, hat: () => genres().map((g) => g.name), fest: () => normalisiereGenres(genresVon(t)), umschalten: waehleGenre }));
+  const katBlock = auswahlBlock("kategorie-auswahl", "Kategorien wählen", () => kategorienWahl({ ctx, art: t.art, hat: kategorien, fest: () => bereit().filter((id) => !(id in punkte()) && !auswahl.has(id)), umschalten: waehle, beiNamen: () => zeichne() }));
   function zeichne() {
     const g = genres(), k = kategorien(), p = punkte(), nur = (ids) => { const w = punkteMittel(Object.fromEntries(ids.filter((id) => id in p).map((id) => [id, p[id]]))); return w === null ? "" : "★ " + formatWertung(w); };
     genreReihen.replaceChildren(...(g.length ? g.map((x) => reihe(x.id, x)) : [h("p", { class: "hinweis" }, "Noch keine Genres gewählt.")]));
-    reihen.replaceChildren(...(k.length ? k.map((id) => reihe(id)) : [h("p", { class: "hinweis" }, "Noch keine Kategorie gewählt. Tippe unten an, was du benoten möchtest.")]));
+    reihen.replaceChildren(...(k.length ? k.map((id) => reihe(id)) : [h("p", { class: "hinweis" }, "Noch keine Kategorie gewählt. Tippe auf „Kategorien wählen“ und such dir aus, was du benoten möchtest.")]));
     genreSchnitt.textContent = nur(g.map((x) => x.id)); schnitt.textContent = nur(k);
     for (const b of [genreBlock, katBlock]) if (b.liste) b.liste.zeichne();
   }

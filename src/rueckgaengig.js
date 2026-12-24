@@ -90,8 +90,8 @@ const TIPP_PAUSE = 1500; // so lange zaehlt Tippen im selben Feld als ein Schrit
 
 // Schritte: {stand} = gespeicherte Aenderung, {form} = Eingabe in einem offenen Formular, {tat} = eigene Ruecknahme.
 export class Verlauf {
-  constructor(hole, beiAenderung = () => {}) { this.hole = hole; this.melde = beiAenderung; this.liste = []; this.formulare = new Map(); this.letztes = abbild(hole(), null); }
-  _rein(e) { this.liste.push(e); if (this.liste.length > SCHRITTE) this.liste.shift(); this.melde(); return e; }
+  constructor(hole, beiAenderung = () => {}) { this.hole = hole; this.melde = beiAenderung; this.liste = []; this.vorListe = []; this.formulare = new Map(); this.letztes = abbild(hole(), null); }
+  _rein(e, neu = true) { if (neu) this.vorListe = []; this.liste.push(e); if (this.liste.length > SCHRITTE) this.liste.shift(); this.melde(); return e; }
   // Vor jedem Speichern. still: gehoert zu keinem eigenen Schritt (z. B. automatisch Nachgeladenes).
   halteFest(still = false) {
     const neu = abbild(this.hole(), this.letztes), alt = this.letztes;
@@ -109,25 +109,31 @@ export class Verlauf {
     const l = this.liste.at(-1), weiter = l && l.art === "form" && l.key === key && quelle && l.quelle === quelle && (regler ? !l.fertig : jetzt - l.zeit < TIPP_PAUSE);
     if (weiter && fertig) l.fertig = true;
     if (gleich(vorher, nachher)) return;
+    this.vorListe = [];
     if (!weiter) { this._rein({ art: "form", key, vorher, nachher, text, quelle, fertig, zeit: jetzt }); return; }
     l.nachher = nachher; l.zeit = jetzt;
     if (gleich(l.vorher, nachher)) { this.liste.pop(); this.melde(); }
   }
-  vergissFormular(key) { this.liste = this.liste.filter((e) => e.key !== key); this.melde(); }
+  vergissFormular(key) { this.liste = this.liste.filter((e) => e.key !== key); this.vorListe = this.vorListe.filter((e) => e.key !== key); this.melde(); }
 
   // Eingaben in einem gerade nicht offenen Formular warten, bis es wieder offen ist.
-  naechster() { return [...this.liste].reverse().find((e) => e.art !== "form" || this.formulare.has(e.key)) || null; }
+  _letzter(l) { return [...l].reverse().find((e) => e.art !== "form" || this.formulare.has(e.key)) || null; }
+  naechster() { return this._letzter(this.liste); }
+  naechsterVor() { return this._letzter(this.vorListe); }
   // Nimmt den letzten (oder den angegebenen) Schritt zurueck. Ergebnis: der Schritt oder null.
   zurueck(e = this.naechster()) {
     const i = this.liste.indexOf(e);
     if (i < 0) return null;
     this.liste.splice(i, 1);
     this._gehe(e, e.nachher, e.vorher);
+    if (e.art !== "tat") this.vorListe.push(e);
     this.melde();
     return e;
   }
   // Doch nicht: den gerade zurueckgenommenen Schritt wiederholen.
-  wiederhole(e) { this._gehe(e, e.vorher, e.nachher); this._rein(e); }
+  wiederhole(e) { this.vorListe = this.vorListe.filter((x) => x !== e); this._gehe(e, e.vorher, e.nachher); this._rein(e, false); }
+  // Wieder vor: den zuletzt zurueckgenommenen Schritt. Nach einer neuen Aenderung gibt es keinen mehr.
+  vor() { const e = this.naechsterVor(); if (e) this.wiederhole(e); return e; }
   _gehe(e, von, nach) {
     if (e.art === "stand") { wendeAn(this.hole(), von, nach); this.letztes = abbild(this.hole(), this.letztes); }
     else if (e.art === "form") { const f = this.formulare.get(e.key); if (f) f(nach); }

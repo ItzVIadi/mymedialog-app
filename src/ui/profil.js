@@ -107,11 +107,11 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
     h("button", { type: "button", class: "link", "aria-label": "Frühere Gesamtnote entfernen", onclick: () => { delete punkte[GESAMT]; zeichneGesamt(); aktualisiere(); geaendert(); } }, "×"))] : []));
   const zeichnePunkte = () => { reihenPlatz.replaceChildren(...gewaehlt.map(punktReihe)); zeichneGenres(); zeichneGesamt(); aktualisiere(); };
   const wahl = kategorienWahl({ ctx, art: t.art, hat: () => gewaehlt, umschalten: waehle, beiNamen: () => zeichnePunkte() });
-  const wahlAuf = h("details", { class: "genre-auswahl kategorie-auswahl", open: !gewaehlt.length && !(GESAMT in punkte) }, h("summary", null, "Kategorien wählen"), wahl);
+  const wahlAuf = h("details", { class: "genre-auswahl kategorie-auswahl" }, h("summary", null, "Kategorien wählen"), wahl);
 
   // Aendert die Genres des Titels, genau wie der Bereich "Genres" oben auf der Seite.
   const genreListe = genreWahl({ art: t.art, titel: bib.zustand.titel, hat: () => genresVon(t), fest: () => normalisiereGenres(t.genres), umschalten: (g, an) => genreAendern((x) => (an ? eigenesGenreHinzufuegen(x, g) : eigenesGenreEntfernen(x, g))) });
-  const genreAuf = h("details", { class: "genre-auswahl form-genres", open: !genres.length }, h("summary", null, "Genres wählen"), genreListe);
+  const genreAuf = h("details", { class: "genre-auswahl form-genres" }, h("summary", null, "Genres wählen"), genreListe);
 
   async function speichern(e) {
     e.preventDefault();
@@ -151,7 +151,7 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
     const w = durchschnitt({ punkte, staffeln: arbeit.staffeln }), staffeln = durchschnitt({ punkte: {}, staffeln: arbeit.staffeln }) !== null;
     zaehler.textContent = [GESAMT in punkte ? "Es gilt noch deine frühere Gesamtnote: ★ " + punkte[GESAMT] + "."
       : w !== null ? "★ " + formatWertung(w) + " – Mittelwert aus " + [n ? noten(n) : null, staffeln ? "deinen Staffeln und Folgen" : null].filter(Boolean).join(" und ") + "."
-      : gewaehlt.length || genres.length ? "Bewege einen Regler, um eine Note zu geben." : "Noch nichts benotet. Tippe unten an, was du benoten möchtest, zum Beispiel „Story“.",
+      : gewaehlt.length || genres.length ? "Bewege einen Regler, um eine Note zu geben." : "Noch nichts benotet. Tippe auf „Kategorien wählen“ und such dir aus, was du benoten möchtest, zum Beispiel „Story“.",
     offen && (w !== null) ? (offen === 1 ? "Eine gewählte Kategorie hat" : offen + " gewählte Kategorien haben") + " noch keine Note und " + (offen === 1 ? "zählt" : "zählen") + " nicht mit." : null].filter(Boolean).join(" ");
   };
   zeichnePunkte();
@@ -193,7 +193,6 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
     Object.assign(punkte, neu);
     gewaehlt = nurKategorien((Array.isArray(auswahl) ? auswahl : []).concat(Object.keys(punkte)));
     zeichnePunkte(); zeichneStaffeln(); wahl.zeichne();
-    if (gewaehlt.length && !zurueck) wahlAuf.open = false;
   };
   // Wurden oben Genres geaendert, waehrend das Formular offen ist: Regler dazu oder weg.
   formular.genresNeu = () => { genres = genreEintraege(bib.zustand.kategorien, genresVon(t)); zeichneGenres(); genreListe.zeichne(); zeichneStaffeln(); aktualisiere(); };
