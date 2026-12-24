@@ -465,3 +465,6 @@ html{scrollbar-gutter:stable} /* sonst rueckt der Inhalt, wenn die Scrollleiste 
 .noten-bereich{margin:8px 0}.noten-bereich .punkte-liste{margin:4px 0}
 .eigene-kategorien summary,.folgen-paket>summary{cursor:pointer;color:var(--akzent);padding:10px 0}
 .eigene-zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}.eigene-zeile input{flex:1;min-width:140px;width:auto}.eigene-zeile .fehler{flex-basis:100%;margin:0}.eigene-zeile .fehler:empty{display:none}
+/* iPhone: noch nicht gesicherte Aenderungen */
+.menue-knopf{position:relative}.menue-knopf.ungesichert::after{content:"";position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:#ff9f1a;border:2px solid var(--card)}
+.offen-zahl{margin-left:auto;margin-right:12px;min-width:22px;padding:2px 7px;border-radius:11px;background:#ff9f1a;color:#1a1200;font-size:13px;font-weight:700;text-align:center}.offen-zahl[hidden]{display:none}

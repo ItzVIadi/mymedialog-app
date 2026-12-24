@@ -1,6 +1,6 @@
 import { h } from "./dom.js";
 import { sicherungFaellig, datenVerloren } from "../sicherungshinweis.js";
-import { ordnerMoeglich, ordnerStatus, waehleOrdner } from "./autosicherung.js";
+import { ordnerMoeglich, ordnerStatus, schalteEin } from "./autosicherung.js";
 import { speichereSicherung, letzteSicherung, spaeterBis, verschiebeErinnerung, istIos, datenMerk, vergissDaten } from "./sicherung.js";
 
 // Rote Leiste: Die Bibliothek ist leer, obwohl sie frueher Titel hatte (Daten vom Geraet geloescht?).
@@ -22,8 +22,11 @@ export function sicherungsLeiste(ctx) {
     ordnerStatus().then((st) => {
       if (st.gewaehlt || !Object.keys(ctx.bib.zustand.titel).length) return;
       const leiste = h("div", { class: "sicherungs-leiste", role: "status" },
-        h("span", null, "Schütze deine Einträge: Wähle einmal einen Ordner, dann sichert die App von selbst."),
-        h("button", { class: "haupt klein", onclick: async () => { if ((await waehleOrdner(ctx)).gewaehlt) leiste.remove(); } }, "Ordner wählen"));
+        h("span", null, "Schütze deine Einträge: Ein Tipp, dann sichert die App nach jeder Änderung von selbst."),
+        h("button", { class: "haupt klein", onclick: async () => {
+          try { if (!(await schalteEin(ctx))) return; } catch (e) { alert("Einschalten nicht möglich: " + e.message); return; }
+          leiste.replaceChildren(h("span", null, "✓ Automatische Sicherung ist an. Du musst nichts mehr tun.")); setTimeout(() => leiste.remove(), 6000);
+        } }, "Einschalten"));
       platz.append(leiste);
     });
     return platz;

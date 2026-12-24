@@ -23,6 +23,7 @@ function verschieden(a, b) { let n = 0; for (const k of new Set(Object.keys(a).c
 const AB_TITELN_NIE_GESICHERT = 5;
 const AB_AENDERUNGEN = 10;
 const AB_TAGEN = 7;
+const AB_TAGEN_IOS = 1;
 
 // iPhone/iPad (auch iPad mit Mac-Kennung): Der Speicher der Web-App ist dort nicht garantiert, deshalb frueher erinnern.
 export function istIosGeraet(nav) {
@@ -36,16 +37,23 @@ export function datenVerloren(zustand, merk) {
   return zaehleStand(zustand).titel === 0 && !!merk && Number.isInteger(merk.titel) && merk.titel > 0;
 }
 
+// Wie viele Aenderungen stecken noch in keiner Sicherungsdatei? (nie gesichert: alle Titel)
+export function offeneAenderungen(zustand, letzte) {
+  const stand = zaehleStand(zustand);
+  if (!letzte) return stand.titel;
+  const neue = Math.abs(stand.titel - letzte.titel) + Math.abs(stand.sichtungen - letzte.sichtungen);
+  return letzte.stempel && typeof letzte.stempel === "object" ? Math.max(neue, verschieden(letzte.stempel, stempel(zustand))) : neue;
+}
+
 export function sicherungFaellig(zustand, letzte, spaeterBis = null, jetzt = Date.now(), streng = false) {
   const stand = zaehleStand(zustand);
   if (!stand.titel) return { faellig: false, aenderungen: 0 };
   if (spaeterBis && Date.parse(spaeterBis) > jetzt) return { faellig: false, aenderungen: 0 };
   if (!letzte) return { faellig: stand.titel >= (streng ? 1 : AB_TITELN_NIE_GESICHERT), aenderungen: stand.titel, nieGesichert: true };
-  const neue = Math.abs(stand.titel - letzte.titel) + Math.abs(stand.sichtungen - letzte.sichtungen);
-  const aenderungen = letzte.stempel && typeof letzte.stempel === "object" ? Math.max(neue, verschieden(letzte.stempel, stempel(zustand))) : neue;
+  const aenderungen = offeneAenderungen(zustand, letzte);
   const t = Date.parse(letzte.zeit);
   const tage = Number.isFinite(t) ? (jetzt - t) / 864e5 : Infinity;
-  return { faellig: aenderungen >= (streng ? 5 : AB_AENDERUNGEN) || (aenderungen > 0 && tage >= AB_TAGEN), aenderungen, tage };
+  return { faellig: aenderungen >= (streng ? 5 : AB_AENDERUNGEN) || (aenderungen > 0 && tage >= (streng ? AB_TAGEN_IOS : AB_TAGEN)), aenderungen, tage };
 }
 
 // Wohin die Sicherungsdatei geht. "dialog" = Speichern-unter-Fenster der Android-App, "teilen" = iOS-Menue mit "In Dateien sichern".

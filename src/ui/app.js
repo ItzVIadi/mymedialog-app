@@ -18,6 +18,7 @@ import { zeigeStatistik } from "./statistik.js";
 import { zeigeSicherung, download, sicherungsName, merkeDaten, istIos } from "./sicherung.js";
 import { planeSicherung, sichereVorUpdate, ordnerMoeglich, waehleOrdner } from "./autosicherung.js";
 import { verlustLeiste } from "./sicherungsleiste.js";
+import { offen, setzeZahl } from "./erinnerung.js";
 import { zeigeTeilen, zeigeEinstellungen } from "./teilen.js";
 import { zeigeEmpfangen, zeigeProfile, zeigeFremdesProfil } from "./profile.js";
 import { paketAusHash } from "../teilen.js";
@@ -72,7 +73,21 @@ async function start() {
   const versionAnzeige = h("span", { class: "kopf-version" });
   versionText().then((t) => { versionAnzeige.textContent = t; });
   let statusText = "";
-  bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); if (kanal) kanal.postMessage("gespeichert"); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓" : "Nicht gespeichert!"; status.replaceChildren(statusText, s === "gespeichert" ? h("span", { class: "status-zeit" }, " " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })) : ""); status.className = "status " + s; };
+  bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); planeOffen(); if (kanal) kanal.postMessage("gespeichert"); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓" : "Nicht gespeichert!"; status.replaceChildren(statusText, s === "gespeichert" ? h("span", { class: "status-zeit" }, " " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })) : ""); status.className = "status " + s; };
+
+  // iPhone: Punkt am Menue und Zahl am App-Symbol, solange Aenderungen in keiner Sicherungsdatei stecken
+  let offenUhr = null;
+  function zeigeOffen() {
+    clearTimeout(offenUhr); offenUhr = null;
+    const n = offen(bib.zustand), zahl = seitenleiste.querySelector(".offen-zahl");
+    menueKnopf.classList.toggle("ungesichert", n > 0);
+    menueKnopf.setAttribute("aria-label", "Menü ein- oder ausklappen" + (n > 0 ? ", " + n + (n === 1 ? " Änderung" : " Änderungen") + " noch nicht gesichert" : ""));
+    if (zahl) { zahl.hidden = !(n > 0); zahl.textContent = n > 99 ? "99+" : String(n); }
+    setzeZahl(n);
+  }
+  const planeOffen = () => { clearTimeout(offenUhr); offenUhr = setTimeout(zeigeOffen, 400); };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && offenUhr) zeigeOffen(); });
+  window.addEventListener("mymedialog-gesichert", zeigeOffen);
 
   // Kopfzeile: Logo und Name in der Mitte, links der Knopf fuer die Seitenleiste, rechts Speicherstatus und Name.
   const EINTRAEGE = [["#/", "bibliothek", "Bibliothek"], ["#/neu", "neu", "Hinzufügen"], ["#/statistik", "statistik", "Statistik"], ["#/teilen", "teilen", "Teilen"], ["#/profile", "profile", "Profile"], ["#/sicherung", "sicherung", "Sicherung"], ["#/einstellungen", "einstellungen", "Einstellungen"]];
@@ -95,12 +110,13 @@ async function start() {
     const hat = !!bib.zustand.name;
     document.body.classList.toggle("ohne-menue", !hat);
     leeren(seitenleiste);
-    if (hat) seitenleiste.append(...EINTRAEGE.map(([ziel, zeichen, name]) => h("a", { href: ziel, class: gefunden && gefunden[0] === ziel ? "aktiv" : "", "aria-current": gefunden && gefunden[0] === ziel ? "page" : false, title: name }, h("span", { class: "symbol" }, symbol(zeichen)), h("span", { class: "text" }, name))));
+    if (hat) seitenleiste.append(...EINTRAEGE.map(([ziel, zeichen, name]) => h("a", { href: ziel, class: gefunden && gefunden[0] === ziel ? "aktiv" : "", "aria-current": gefunden && gefunden[0] === ziel ? "page" : false, title: name }, h("span", { class: "symbol" }, symbol(zeichen)), h("span", { class: "text" }, name), ziel === "#/sicherung" ? h("span", { class: "offen-zahl", hidden: true }) : null)));
     leeren(kopf);
     kopf.append(hat ? menueKnopf : h("span", { class: "menue-platz" }),
       h("a", { class: "marke", href: "#/", "aria-label": "MyMedialog, zur Bibliothek" }, h("img", { src: "icons/icon-192.png", alt: "", width: 32, height: 32 }), h("h1", null, "MyMedialog")),
       h("div", { class: "kopf-rechts" }, updateKnopf(vorUpdate), hat ? status : null, hat ? h("span", { class: "konto" }, h("span", { class: "name" }, bib.zustand.name), versionAnzeige) : null));
     kopf.classList.toggle("mit-update", !!updateKnopf(vorUpdate));
+    zeigeOffen();
   }
 
   function zeigeNamensfrage() {

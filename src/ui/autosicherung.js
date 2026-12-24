@@ -46,6 +46,16 @@ export async function waehleOrdner(ctx) {
   return { gewaehlt: true, wiederhergestellt };
 }
 
+// Ein Knopf, fertig: Ab Android 10 darf die App ihre eigenen Dateien ohne Nachfrage in "Dokumente/MyMedialog" ablegen.
+// Auf aelteren Geraeten bleibt es beim Ordner-Fenster. true = eingeschaltet.
+export async function schalteEin(ctx) {
+  if (!(await ordnerStatus()).einfachMoeglich) return (await waehleOrdner(ctx)).gewaehlt;
+  await plugin().einschalten();
+  if (lohntSich(ctx.bib.zustand) && !(await sichereInOrdner(ctx.bib.zustand))) { const grund = ordnerFehler(); await schalteAus(); throw new Error(grund || "Schreiben fehlgeschlagen"); }
+  return true;
+}
+export async function schalteAus() { await plugin().ausschalten(); merke(ZULETZT, null); merke(FEHLER, null); }
+
 let schreiber = null;
 // Nach jedem Speichern aufrufen: schreibt gebuendelt kurz danach.
 export function planeSicherung(bib) {
@@ -62,7 +72,7 @@ export async function sichereVorUpdate(ctx) {
   await ctx.bib.merkeStand(true);
   if (!plugin() || !lohntSich(ctx.bib.zustand)) return true;
   if (!(await ordnerStatus()).gewaehlt) {
-    if (confirm("Vor dem Update sichern? Wähle dafür einmal einen Ordner auf dem Handy.\n\n„Abbrechen“ aktualisiert ohne Sicherungsdatei (deine Daten bleiben beim Update trotzdem erhalten).")) await waehleOrdner(ctx);
+    if (confirm("Vor dem Update sichern? Damit schaltest du die automatische Sicherung auf diesem Handy ein.\n\n„Abbrechen“ aktualisiert ohne Sicherungsdatei (deine Daten bleiben beim Update trotzdem erhalten).")) { try { await schalteEin(ctx); } catch (e) { return confirm("Die Sicherung hat nicht geklappt. Trotzdem aktualisieren?"); } }
     return true;
   }
   return (await sichereInOrdner(ctx.bib.zustand)) || confirm("Die Sicherung in den Ordner hat nicht geklappt. Trotzdem aktualisieren?");
