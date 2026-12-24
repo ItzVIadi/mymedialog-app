@@ -30,7 +30,9 @@ button.haupt{margin-top:12px;padding:12px 20px;border:0;border-radius:10px;backg
 .treffer-zeile img{width:54px;aspect-ratio:2/3;object-fit:cover;flex:none}
 .hinweis{color:var(--leise);font-size:14px;min-height:1.2em}
 .leer{color:var(--leise);padding:24px 0}
-.profil-kopf{display:flex;gap:16px}
+.profil-kopf{display:flex;gap:16px}.profil-kopf>div{min-width:0}
+body{overflow-wrap:break-word}h1,h2,h3,.kachel-text strong,.kachel strong{hyphens:auto}.kachel-text,.kachel-text strong,.kachel strong{min-width:0;max-width:100%}
+input::placeholder{text-overflow:ellipsis}input:placeholder-shown{text-overflow:ellipsis}
 .profil-kopf img,.profil-kopf .ohnebild{width:140px;flex:none;border-radius:10px;align-self:flex-start;aspect-ratio:2/3;height:auto;object-fit:cover}
 .alt,.genres{color:var(--leise)}
 .sicherung{margin-top:32px;color:var(--leise);font-size:14px}
@@ -172,8 +174,8 @@ body{padding-left:calc(56px + env(safe-area-inset-left))}body.ohne-menue{padding
 html:has(.scanner){overflow:hidden}
 
 button.link.gefahr{color:var(--rot);border-color:rgba(255,138,138,.4)}
-.menue-hinweis{display:inline-block;margin-top:6px;padding:3px 10px;font-size:12px;color:var(--text);background:var(--rand);border:1px solid var(--rand);border-radius:8px;box-shadow:0 1px 0 rgba(255,255,255,.06)}
-.kachel-text:hover .menue-hinweis,.kachel-text[aria-expanded=true] .menue-hinweis{border-color:var(--akzent);color:var(--akzent)}
+.menue-hinweis{display:inline-block;margin-top:6px;padding:3px 10px;font-size:12px;background:var(--rand);border:1px solid var(--rand);border-radius:8px;box-shadow:0 1px 0 rgba(255,255,255,.06)}
+.kachel-text .menue-hinweis{color:var(--text)}.kachel-text:hover .menue-hinweis,.kachel-text[aria-expanded=true] .menue-hinweis{border-color:var(--akzent);color:var(--akzent)}
 .treffer-zeile .schon{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:rgba(127,217,154,.15);color:var(--gruen);font-size:12px;width:fit-content}
 .treffer-zeile.vorhanden{opacity:.85}
 
@@ -231,7 +233,7 @@ a.knopf-link.klein{padding:3px 10px;font-size:13px}
 .staffel>summary,.folge>summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer}
 .folge{margin-left:10px;background:var(--card)}
 .staffel h4{margin:10px 0 4px;font-size:14px;color:var(--leise)}
-input.nr-feld{width:120px;flex:none}
+input.nr-feld{width:140px;flex:none}
 .folge-neu input[type=text]{flex:1;min-width:120px}
 .vergleich-zeile{flex-basis:100%}
 .vergleich-eintrag{display:block!important}.vergleich-zeile>summary{cursor:pointer;padding:4px 0}
@@ -291,7 +293,7 @@ p:has(>button.link){display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .punktzeile .kat{min-width:0;overflow-wrap:anywhere}
 .punktzeile>button{margin:0;padding:4px 10px}
 /* Leere Meldezeilen duerfen keine Luecken erzeugen (bleiben fuer Vorleseprogramme vorhanden). */
-p.hinweis:empty{margin:0}
+p:empty{margin:0;padding:0;min-height:0}.hinweis:empty,.fehler:empty{margin:0;min-height:0}
 
 /* Ordner und Reihen */
 .kachel.ordner{text-decoration:none}
@@ -440,7 +442,7 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 
 /* Tippflaechen: mindestens 40 px hoch; der Info-Kreis bleibt klein, reagiert aber auch knapp daneben */
 /* Runde Knoepfe ohne das blaue Viereck, das Android beim Antippen darueberlegt; sie zeigen das Antippen selbst. */
-.info-knopf,.zurueck-pfeil,.farbe{-webkit-tap-highlight-color:transparent}.zurueck-pfeil:active,.farbe:active{opacity:.7}.info-knopf{position:relative}.info-knopf::after{content:"";position:absolute;inset:-9px}
+.info-knopf,.zurueck-pfeil,.farbe,.plus{-webkit-tap-highlight-color:transparent}.zurueck-pfeil:active,.farbe:active,.plus:active{opacity:.7}.info-knopf{position:relative}.info-knopf::after{content:"";position:absolute;inset:-9px}
 .zurueck{display:inline-flex;align-items:center;min-height:44px;margin-bottom:0;padding-right:12px}
 .chip:not(.statisch):not(.klein),button.sekundaer,button.link,a.knopf-link,select{min-height:40px}
 a.knopf-link{display:inline-flex;align-items:center}.chip.klein:not(.statisch){min-height:34px}

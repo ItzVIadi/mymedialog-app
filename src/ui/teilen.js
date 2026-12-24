@@ -106,7 +106,7 @@ export function zeigeEinstellungen(root, ctx) {
     aussehenAbschnitt(ctx),
     h("section", { class: "einst" }, h("h3", null, "Bibliothek"),
       h("label", null, "Sortierung beim Öffnen ", info("„Zuletzt benutzte“ merkt sich, was du zuletzt in der Bibliothek gewählt hast. Eine feste Wahl hier gilt jedes Mal beim Öffnen."), sortierung),
-      haken("hoverMenue", "Schnellmenü öffnet beim Darüberfahren mit der Maus", "Am PC öffnet sich das Menü einer Kachel schon, wenn du mit der Maus darüberfährst. Ohne Haken öffnet es sich nur per Klick. Am Handy gilt immer Tippen.")),
+      matchMedia("(any-hover: hover)").matches && haken("hoverMenue", "Schnellmenü öffnet beim Darüberfahren mit der Maus", "Am PC öffnet sich das Menü einer Kachel schon, wenn du mit der Maus darüberfährst. Ohne Haken öffnet es sich nur per Klick. Am Handy gilt immer Tippen.")),
     h("section", { class: "einst" }, h("h3", null, "Bewerten"),
       h("label", null, "Standard-Ton-Sprache ", info("Wird bei einer neuen Bewertung vorausgefüllt, wenn der Titel keine eigene Sprache mitbringt. Du kannst sie bei jeder Bewertung ändern."), ton)),
     h("section", { class: "einst" }, h("h3", null, "Teilen"),
