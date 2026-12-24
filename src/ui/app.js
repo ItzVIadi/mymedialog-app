@@ -72,7 +72,7 @@ async function start() {
   const versionAnzeige = h("span", { class: "kopf-version" });
   versionText().then((t) => { versionAnzeige.textContent = t; });
   let statusText = "";
-  bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); if (kanal) kanal.postMessage("gespeichert"); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓ " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Nicht gespeichert!"; status.textContent = statusText; status.className = "status " + s; };
+  bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); if (kanal) kanal.postMessage("gespeichert"); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓" : "Nicht gespeichert!"; status.replaceChildren(statusText, s === "gespeichert" ? h("span", { class: "status-zeit" }, " " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })) : ""); status.className = "status " + s; };
 
   // Kopfzeile: Logo und Name in der Mitte, links der Knopf fuer die Seitenleiste, rechts Speicherstatus und Name.
   const EINTRAEGE = [["#/", "bibliothek", "Bibliothek"], ["#/neu", "neu", "Hinzufügen"], ["#/statistik", "statistik", "Statistik"], ["#/teilen", "teilen", "Teilen"], ["#/profile", "profile", "Profile"], ["#/sicherung", "sicherung", "Sicherung"], ["#/einstellungen", "einstellungen", "Einstellungen"]];

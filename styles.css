@@ -1,10 +1,10 @@
 :root{color-scheme:dark;--kopf-h:57px;--bg:#10151f;--card:#18202e;--rand:#2a3447;--text:#e8ecf3;--leise:#9aa6bb;--akzent:#6aa7ff;--auf-akzent:#07121f;--gold:#ffd166;--rot:#ff8a8a;--gruen:#7fd99a;--gelb:#e6c36b;--hauch:rgba(255,255,255,.07);--wahl:#243049;--leer:#222c3e}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--text)}
-.kopf{height:var(--kopf-h);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:8px 16px 8px 0;background:var(--card);border-bottom:1px solid var(--rand);position:sticky;top:0;z-index:5}
+.kopf{height:var(--kopf-h);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--rand);position:sticky;top:0;z-index:5}
 .kopf h1{margin:0;font-size:20px;color:var(--text)}
 .marke{display:flex;align-items:center;gap:10px;justify-self:center}.marke img{border-radius:8px;display:block}
-.menue-knopf{justify-self:start;margin-left:8px;width:40px;height:40px;border-radius:10px;border:1px solid var(--rand);background:transparent;font-size:20px;line-height:1}
+.menue-knopf{justify-self:start;margin-left:-8px;width:40px;height:40px;border-radius:10px;border:1px solid var(--rand);background:transparent;font-size:20px;line-height:1}
 .menue-platz{width:56px}
 .kopf-rechts{justify-self:end;display:flex;gap:10px;align-items:center;text-align:right}
 .kopf a,a{color:var(--akzent);text-decoration:none}
@@ -99,7 +99,8 @@ label.mehr-eintrag .gname{flex:1}
 
 /* Schmale Bildschirme (Handy) */
 @media (max-width:640px){
-  .kopf{padding:8px 10px 8px 0;gap:6px}
+  .kopf{padding:8px 10px;gap:6px}
+  .menue-knopf{margin-left:-2px}
   .kopf-rechts{flex-direction:column;gap:0;align-items:flex-end}
   .kopf .status,.kopf .name{font-size:11px}
   .marke h1{font-size:18px}
@@ -275,7 +276,10 @@ body{padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset
 .info-text{flex:1 0 100%;grid-column:1/-1;align-self:stretch;box-sizing:border-box;max-width:min(100%,34rem);margin:8px 0;text-align:left;white-space:normal;color:var(--text);cursor:auto}
 .info-text.in-reihe{max-width:100%;margin:0}
 .profilwahl{flex-wrap:wrap;max-width:100%}
-@media (max-width:640px){.kopf{grid-template-columns:auto minmax(0,1fr) auto}.kopf-rechts{max-width:30vw}.marke{min-width:0;max-width:100%}.marke h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+/* Logo und Name immer genau in der Mitte: links und rechts bekommen gleich viel Platz (tests/browser/kopf.mjs misst nach). */
+@media (max-width:400px){.kopf .marke{gap:7px}.kopf .marke h1,.kopf.mit-update .marke h1{font-size:16px}}
+@media (max-width:379px){.status-zeit{display:none}}
+@media (max-width:640px){.marke{min-width:0;max-width:100%}.marke h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 p:has(>button.link){display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 /* Bewertungsformular: keine leeren Luecken, Speichern/Abbrechen auf einer Hoehe. */
 .sichtung-form>.hinweis:empty{display:none}
