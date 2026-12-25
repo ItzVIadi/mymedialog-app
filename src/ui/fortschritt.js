@@ -49,7 +49,7 @@ export function statusBox(ctx, t) {
   const wechsel = (neu) => async () => { setzeStatus(z, t, neu); await sichere(ctx); ctx.neu(); };
   const bewerten = (text, art = "haupt") => h("button", { class: art, onclick: () => fertigBewerten(ctx, t, ctx.ersetze) }, text);
   if (s === "geplant") return h("div", { class: "geplant-box" }, h("strong", null, "Noch anschauen"), " ", info("Dieser Titel steht auf deiner Merkliste und zählt noch nicht in deine Bewertungen."),
-    h("div", { class: "zeile" }, bewerten("Angeschaut – jetzt bewerten"), h("button", { class: "sekundaer", onclick: wechsel("schaut") }, "Schaue gerade")));
+    h("div", { class: "zeile breit" }, bewerten("Angeschaut – jetzt bewerten"), h("button", { class: "sekundaer", onclick: wechsel("schaut") }, "Schaue gerade")));
   if (s === "abgebrochen") return h("div", { class: "geplant-box" }, h("strong", null, "Abgebrochen"), t.fortschritt && t.fortschritt.folge ? " bei " + standText(z, t) : "", " ", info("Der Titel steht bei „Angeschaut“ mit dem Vermerk „Abgebrochen“. Bewerten kannst du ihn, musst du aber nicht."),
     h("div", { class: "zeile" }, h("button", { class: "sekundaer", onclick: wechsel("schaut") }, "Weiterschauen")));
   ergaenzeAnzahl(ctx, t);
@@ -63,7 +63,7 @@ export function statusBox(ctx, t) {
     e ? h("details", { class: "stand-aendern" }, h("summary", null, "Stand ändern"),
       h("form", { class: "stand-form", onsubmit: async (ev) => { ev.preventDefault(); fehler.textContent = ""; try { setzeStand(t, folge.value, von.value); } catch (x) { fehler.textContent = x.message; return; } await sichere(ctx); ctx.neu(); } },
         h("label", null, e, folge), h("label", null, plural + " insgesamt", von), h("button", { class: "sekundaer", type: "submit" }, "Übernehmen")), fehler) : null,
-    h("div", { class: "zeile" }, fertig(t) && e ? null : bewerten("Fertig – jetzt bewerten", e && t.fortschritt ? "sekundaer" : "haupt"), h("button", { class: "sekundaer", onclick: wechsel("abgebrochen") }, "Abgebrochen")));
+    h("div", { class: "zeile breit" }, fertig(t) && e ? null : bewerten("Fertig – jetzt bewerten", e && t.fortschritt ? "sekundaer" : "haupt"), h("button", { class: "sekundaer", onclick: wechsel("abgebrochen") }, "Abgebrochen")));
 }
 
 // Unter "Titel verwalten": jeden Status von Hand setzen.

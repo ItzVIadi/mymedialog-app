@@ -482,3 +482,17 @@ html{scrollbar-gutter:stable} /* sonst rueckt der Inhalt, wenn die Scrollleiste 
 .bib-kopf{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:0 0 8px}.bib-kopf h2{margin:0;min-width:0}.bib-kopf a.knopf-link{flex:none;min-height:44px}a.knopf-link[hidden]{display:none}
 .chip.neue-art{color:var(--akzent)}
 .raster>.leer-knoepfe{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.leer-knoepfe>*{margin:0;min-height:44px;max-width:100%;overflow-wrap:anywhere}.raster>.leer:has(+.leer-knoepfe){margin-bottom:0;padding-bottom:0}
+/* 0.15.9: Zeilen enden gleich weit rechts */
+.mit-symbol{display:inline-flex;align-items:center;justify-content:center;gap:8px}.mit-symbol .symbol{width:18px;height:18px;flex:none}
+@media (min-width:700px){.st-kacheln{grid-template-columns:repeat(5,1fr)}}
+@media (max-width:699px){
+  .st-kacheln{grid-template-columns:repeat(2,1fr)}.st-kachel:last-child:nth-child(odd){grid-column:1/-1}
+  .wahl-raster{display:grid;grid-template-columns:repeat(2,1fr)}.wahl-raster.drei{grid-template-columns:repeat(3,1fr)}.wahl-raster .chip{width:100%;text-align:center;padding-left:6px;padding-right:6px}
+  .aktion-zeile.breit>a.knopf-link{flex:1 1 auto;justify-content:center}
+  .filter-feld>.leiste>select{flex:1 1 100%}
+  .genre-leiste>*,.weitere-filter>*{flex:1 1 calc(50% - 4px);min-width:0}.genre-leiste>.chip.klein{flex:none}.genre-leiste>.hinweis,.genre-leiste>.ansicht-wrap{flex:1 1 100%}
+  .genre-leiste>*>.chip,.weitere-filter>.chip{width:100%;justify-content:center;text-align:center}
+}
+@media (max-width:699px){.leer-knoepfe>*{flex:1 1 auto;justify-content:center}}
+/* Arten ueber den Treffern: eine Zeile zum seitlichen Wischen, damit nichts rutscht, wenn weitere Arten dazukommen */
+@media (max-width:699px){.art-reihe{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}.art-reihe::-webkit-scrollbar{display:none}.art-reihe .chip{flex:none}}

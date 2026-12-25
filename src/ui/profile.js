@@ -1,4 +1,5 @@
 import { h, info, leeren } from "./dom.js";
+import { symbol } from "./symbole.js";
 import { oeffneScanner } from "./scanner.js";
 import { lesePaketRoh } from "../paket.js";
 import { paketFehlerText } from "../paketfehler.js";
@@ -59,7 +60,7 @@ export function zeigeProfile(root, ctx) {
       h("span", null, h("strong", null, p.name), " · " + p.titelAnzahl + " Titel"), h("a", { class: "knopf-link", href: "#/profil/" + p.profilId }, "Profil ansehen"),
       h("button", { class: "link gefahr", onclick: async () => { if (confirm("Profil von „" + p.name + "“ entfernen? Deine eigenen Daten bleiben unverändert.")) { await bib.profilEntfernen(p.profilId); ctx.neu(); } } }, "Entfernen"))))
       : h("p", { class: "hinweis" }, "Noch kein Profil von jemand anderem. Öffne einen Link, den du bekommen hast, oder füge ihn hier ein."),
-    h("div", { class: "zeile breit" }, h("button", { class: "haupt kein-abstand", onclick: scanne }, "📷 QR-Code scannen"), info("Die Kamera öffnet sich. Halte sie auf den QR-Code von der Teilen-Seite einer anderen Person. Danach siehst du, von wem das Profil ist, und bestätigst mit „Hinzufügen“. Die Kamera wird nur zum Scannen benutzt, es wird nichts gespeichert.")),
+    h("div", { class: "zeile breit" }, h("button", { class: "haupt kein-abstand mit-symbol", onclick: scanne }, symbol("kamera"), "QR-Code scannen"), info("Die Kamera öffnet sich. Halte sie auf den QR-Code von der Teilen-Seite einer anderen Person. Danach siehst du, von wem das Profil ist, und bestätigst mit „Hinzufügen“. Die Kamera wird nur zum Scannen benutzt, es wird nichts gespeichert.")),
     h("div", { class: "zeile breit" }, feld, h("button", { class: "sekundaer", onclick: ok }, "Link öffnen")),
     h("div", { class: "zeile breit" }, h("button", { class: "sekundaer", onclick: () => datei.click() }, "Profil-Datei öffnen (.mymedialog)"), datei), fehler,
     h("section", { class: "mein-profil" }, h("h3", null, "Dein eigenes Profil"),
@@ -106,7 +107,7 @@ export function zeigeFremdesProfil(root, ctx, id) {
         h("label", { class: "haken" }, h("input", { type: "checkbox", checked: gewaehlt.has(t.id), "aria-label": t.titel + " auswählen", onchange: (e) => { if (e.target.checked) gewaehlt.add(t.id); else gewaehlt.delete(t.id); zeichneKopf(); } })),
         h("button", { class: "sekundaer", onclick: () => merke([t]) }, "Noch anschauen"));
     }
-    const titelZeile = h("span", null, h("strong", null, t.titel), " · " + [artName(bib.zustand.arten, t.art), t.jahr, t.gruppe && p.gruppen && p.gruppen[t.gruppe] ? "📁 " + p.gruppen[t.gruppe].name : null].filter(Boolean).join(" · ") + " · " + fremd);
+    const titelZeile = h("span", null, h("strong", null, t.titel), " · " + [artName(bib.zustand.arten, t.art), t.jahr, t.gruppe && p.gruppen && p.gruppen[t.gruppe] ? "Ordner " + p.gruppen[t.gruppe].name : null].filter(Boolean).join(" · ") + " · " + fremd);
     if (vergleichen) {
       const v = (() => { try { return vergleiche(bib, mein).find((x) => x.profilId === id); } catch (_) { return null; } })();
       if (v) {

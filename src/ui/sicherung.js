@@ -138,7 +138,7 @@ export function zeigeSicherung(root, ctx) {
         : st.einfachMoeglich ? "Aus. Ein Tipp genügt: Danach sichert die App nach jeder Änderung von selbst in „Dokumente/MyMedialog“. Die Dateien bleiben auch erhalten, wenn du die App löschst."
           : "Aus. Wähle einmal einen Ordner (z. B. Dokumente/MyMedialog), dann sichert die App von selbst. Die Datei bleibt auch erhalten, wenn du die App löschst."),
       schief ? h("p", { class: "hinweis fehler", role: "alert" }, "Das letzte Schreiben hat nicht geklappt: " + schief) : null,
-      h("div", { class: "zeile" }, !st.gewaehlt && st.einfachMoeglich ? h("button", { class: "haupt", onclick: async () => {
+      h("div", { class: "zeile breit" }, !st.gewaehlt && st.einfachMoeglich ? h("button", { class: "haupt", onclick: async () => {
         meldung.textContent = ""; fehler.textContent = "";
         try { await schalteEin(ctx); } catch (e) { fehler.textContent = "Einschalten nicht möglich: " + e.message; }
         await ladeOrdner();
@@ -155,7 +155,7 @@ export function zeigeSicherung(root, ctx) {
   root.append(
     h("h2", null, "Sicherung"),
     h("p", null, "Deine Bibliothek liegt nur auf diesem Gerät ", anzahlText, ". Mach regelmäßig eine Sicherungsdatei und leg sie an einen sicheren Ort, z. B. in dein Cloud-Laufwerk."),
-    h("div", { class: "zeile" },
+    h("div", { class: "zeile breit" },
       h("button", { class: "haupt", onclick: () => sichern() }, "Sicherung speichern (Datei)"),
       h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei,
       // In der App zusaetzlich verschicken (Cloud, Mail, anderes Handy); zum Speichern ist der Knopf links da.

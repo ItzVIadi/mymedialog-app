@@ -28,11 +28,13 @@ const norm = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""
 // Anime-Filme stehen bei AniList als Anime und bei TMDB als Film: Nur echte Zeichentrickfilme mit gemeinsamem Namen und
 // hoechstens einem Jahr Abstand (Kinostart je Land) gelten als derselbe. Realfilme und Anime-Serien bleiben eigene Treffer.
 const namenVon = (t) => [t.titel].concat(t.titelAlt || []).map(norm).filter(Boolean);
+// Der Originaltitel traegt mal den Zusatz "Kinofilm" (劇場版, 映画), mal nicht.
+const filmNamen = (t) => namenVon(t).map((n) => n.replace(/^(劇場版|映画)/, "")).filter(Boolean);
 const EINZELN = new Set(["MOVIE", "SPECIAL", "OVA"]);
 function animeZuFilm(f, liste) {
   if (f.quelle !== "tmdb" || f.art !== "film" || !f.jahr || !(f.genres || []).some((g) => /anim/i.test(g))) return null;
-  const n = new Set(namenVon(f)), id = "tmdb:" + f.quelleId;
-  return liste.filter((a) => a.quelle === "anilist" && a.art === "anime" && EINZELN.has(a.format) && a.jahr && Math.abs(a.jahr - f.jahr) <= 1 && (!a.auch || a.auch.includes(id)) && namenVon(a).some((x) => n.has(x)))
+  const n = new Set(filmNamen(f)), id = "tmdb:" + f.quelleId;
+  return liste.filter((a) => a.quelle === "anilist" && a.art === "anime" && EINZELN.has(a.format) && a.jahr && Math.abs(a.jahr - f.jahr) <= 1 && (!a.auch || a.auch.includes(id)) && filmNamen(a).some((x) => n.has(x)))
     .sort((a, b) => Math.abs(a.jahr - f.jahr) - Math.abs(b.jahr - f.jahr))[0] || null;
 }
 
@@ -69,7 +71,32 @@ export function varianten(q) {
 
 const WENIG = 5;
 
-export async function sucheAlle(text, { fetch: f = globalThis.fetch, tmdbKey = "", rawgKey = "", zeitlimitMs = 6000 } = {}) {
+const namen = (t) => [t.titel].concat(t.titelAlt || []);
+// Erst nach Aehnlichkeit (in Stufen), dann nach der Reihenfolge, die die Quelle selbst fuer richtig haelt. listen: je Quelle eine.
+function ordne(listen, q, korrektur, wert) {
+  const treffer = dedupe(listen.flat()), rang = new Map(); listen.forEach((l, i) => l.forEach((t, n) => rang.set(t, { i, n })));
+  const stufe = (t) => { const w = wert.get(t) || 0; return w >= 0.99 ? 0 : w >= 0.85 ? 1 : w >= 0.7 ? 2 : w >= 0.6 ? 3 : 4; };
+  // TMDB fuehrt manche Filme unter einem fremden Originaltitel ("Alien Space Battle" = "Attack on Titan"): gibt es genug Titel,
+  // die wirklich so heissen, rutschen sie nach hinten. Buecher stehen bei gleicher Aehnlichkeit hinter Filmen, Serien usw.
+  const suchtNach = [q].concat(korrektur || []), heisstSo = (t) => Math.max(...suchtNach.map((x) => passung(x, [t.titel])));
+  const echte = treffer.filter((t) => t.art !== "buch" && heisstSo(t) >= 0.99).length;
+  const platz = (t) => { const s = stufe(t); return echte >= 2 && t.quelle === "tmdb" && s < 3 && heisstSo(t) < 0.3 ? 3 : s && t.art === "buch" ? s + 0.5 : s; };
+  return treffer.map((t) => ({ t, s: platz(t), ...rang.get(t) })).sort((a, b) => a.s - b.s || a.n - b.n || a.i - b.i);
+}
+
+// Kommen spaeter weitere Treffer dazu, bleiben die schon gezeigten Zeilen (`gezeigt`) auf ihrem Platz, damit unter dem Finger nichts verrutscht.
+export function haltePlaetze(gezeigt, neu) {
+  const id = (t) => t.quelle + ":" + t.quelleId, oben = [], offen = new Set(neu);
+  for (const g of gezeigt) {
+    const da = [...offen], n = new Set(namenVon(g));
+    const ersatz = da.find((t) => id(t) === id(g)) || da.find((t) => (t.auch || []).includes(id(g))) || da.find((t) => t.jahr === g.jahr && namenVon(t).some((x) => n.has(x)));
+    if (ersatz) { offen.delete(ersatz); oben.push(ersatz); }
+  }
+  return oben.concat([...offen]);
+}
+
+// zwischen(ergebnis): meldet gut passende Treffer, sobald ersteNachMs um sind und noch eine Quelle fehlt (Open Library braucht oft Sekunden).
+export async function sucheAlle(text, { fetch: f = globalThis.fetch, tmdbKey = "", rawgKey = "", zeitlimitMs = 6000, zwischen = null, ersteNachMs = 600 } = {}) {
   const q = typeof text === "string" ? text.trim() : "";
   if (!q) return { treffer: [], fehler: [] };
   const frage = async (quelle, begriff) => {
@@ -85,7 +112,16 @@ export async function sucheAlle(text, { fetch: f = globalThis.fetch, tmdbKey = "
       return { liste: [], fehler: quelle.name + " nicht erreichbar (" + netzText(e) + ")" };
     } finally { clearTimeout(uhr); }
   };
-  const ergebnisse = await Promise.all(QUELLEN.map((quelle) => frage(quelle, q)));
+  const bisher = QUELLEN.map(() => []);
+  let zeitUm = false, uhrErste = null, fehlen = QUELLEN.length;
+  const melde = () => {
+    const kopien = bisher.map((l) => l.map((t) => ({ ...t }))), wert = new Map(); // dedupe aendert Treffer; die echten bleiben unberuehrt
+    for (const t of kopien.flat()) wert.set(t, Math.max(...[q, ...varianten(q)].map((b) => passung(b, namen(t)))));
+    const gut = ordne(kopien, q, null, wert).filter((x) => x.s < 2).map((x) => x.t);
+    if (gut.length) zwischen({ treffer: gut, korrektur: null, fehler: [] });
+  };
+  if (zwischen) uhrErste = setTimeout(() => { zeitUm = true; melde(); }, ersteNachMs);
+  const ergebnisse = await Promise.all(QUELLEN.map(async (quelle, i) => { const e = await frage(quelle, q); bisher[i] = e.liste.slice(); if (--fehlen && zeitUm && e.liste.length) melde(); return e; }));
   // Passt kein Film, Anime usw. genau, fragen wir, ob der Begriff falsch geschrieben ist
   let korrektur = null;
   const genau = ergebnisse.some((e) => e.liste.some((t) => ["film", "serie", "anime", "manga"].includes(t.art) && passung(q, [t.titel].concat(t.titelAlt || [])) >= 0.99));
@@ -109,7 +145,6 @@ export async function sucheAlle(text, { fetch: f = globalThis.fetch, tmdbKey = "
     await ergaenze(v);
   }
   // Nichts Passendes dabei (falsch geschrieben, halb erinnert)? Mit den wichtigsten Woertern nachsuchen und nur Aehnliches behalten.
-  const namen = (t) => [t.titel].concat(t.titelAlt || []);
   const wert = new Map();
   const korrekturWert = (t) => (korrektur ? passung(korrektur, namen(t)) * 0.98 : 0);
   const bewerte = (t, begriffe) => { const w = Math.max(korrekturWert(t), ...begriffe.map((b) => passung(b, namen(t)))); wert.set(t, w); return w; };
@@ -139,16 +174,8 @@ export async function sucheAlle(text, { fetch: f = globalThis.fetch, tmdbKey = "
       bewerte(ziel, [q]);
     }
   }
-  const treffer = dedupe(ergebnisse.flatMap((e) => e.liste)); const rang = new Map(); ergebnisse.forEach((e, i) => e.liste.forEach((t, n) => rang.set(t, { i, n })));
-  // Erst nach Aehnlichkeit (in Stufen), dann nach der Reihenfolge, die die Quelle selbst fuer richtig haelt.
-  const stufe = (t) => { const w = wert.get(t) || 0; return w >= 0.99 ? 0 : w >= 0.85 ? 1 : w >= 0.7 ? 2 : w >= 0.6 ? 3 : 4; };
-  // TMDB fuehrt manche Filme unter einem fremden Originaltitel ("Alien Space Battle" = "Attack on Titan"): gibt es genug Titel,
-  // die wirklich so heissen, rutschen sie nach hinten. Buecher stehen bei gleicher Aehnlichkeit hinter Filmen, Serien usw.
-  const suchtNach = [q].concat(korrektur || []), heisstSo = (t) => Math.max(...suchtNach.map((x) => passung(x, [t.titel])));
-  const echte = treffer.filter((t) => t.art !== "buch" && heisstSo(t) >= 0.99).length;
-  const platz = (t) => { const s = stufe(t); return echte >= 2 && t.quelle === "tmdb" && s < 3 && heisstSo(t) < 0.3 ? 3 : s && t.art === "buch" ? s + 0.5 : s; };
-  const sortierte = treffer.map((t) => ({ t, s: platz(t), ...rang.get(t) }))
-    .sort((a, b) => a.s - b.s || a.n - b.n || a.i - b.i).map((x) => x.t);
+  clearTimeout(uhrErste);
+  const sortierte = ordne(ergebnisse.map((e) => e.liste), q, korrektur, wert).map((e) => e.t);
   // Den Hinweis nur zeigen, wenn der Vorschlag auch etwas Passendes gefunden hat
   if (korrektur && !sortierte.some((t) => passung(korrektur, namen(t)) >= 0.85)) korrektur = null;
   return { treffer: sortierte, korrektur, fehler: ergebnisse.map((e) => e.fehler).filter(Boolean) };

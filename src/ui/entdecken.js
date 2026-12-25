@@ -8,7 +8,7 @@ export function zeigeEntdecken(root, ctx) {
   // Stand bleibt erhalten, damit man aus der Vorschau an dieselbe Stelle zurueckkommt
   const S = ctx.entdecken || (ctx.entdecken = { art: "anime", ordnung: "beliebt", treffer: [], seite: 0, mehr: true });
   let lauf = 0;
-  const arten = h("div", { class: "chips" }), ordnungen = h("div", { class: "chips" });
+  const arten = h("div", { class: "chips wahl-raster drei" }), ordnungen = h("div", { class: "chips wahl-raster" });
   const liste = h("div", { class: "treffer" });
   const hinweis = h("p", { class: "hinweis", "aria-live": "polite" });
   const weiter = h("button", { type: "button", class: "sekundaer", hidden: true, onclick: () => lade() }, "Mehr anzeigen");
