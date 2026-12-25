@@ -16,7 +16,7 @@ import { zeigeProfil } from "./profil.js";
 import { zeigeEigenenTitel } from "./eigener-titel.js";
 import { zeigeStatistik } from "./statistik.js";
 import { zeigeSicherung, download, sicherungsName, merkeDaten, istIos } from "./sicherung.js";
-import { planeSicherung, sichereVorUpdate, ordnerMoeglich, waehleOrdner } from "./autosicherung.js";
+import { planeSicherung, holeSicherungNach, sichereVorUpdate, ordnerMoeglich, waehleOrdner } from "./autosicherung.js";
 import { verlustLeiste } from "./sicherungsleiste.js";
 import { offen, setzeZahl } from "./erinnerung.js";
 import { zeigeTeilen, zeigeEinstellungen } from "./teilen.js";
@@ -205,7 +205,7 @@ async function start() {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
   try { if (navigator.storage && navigator.storage.persist) ctx.dauerhaft = await navigator.storage.persist(); } catch (_) {}
   window.addEventListener("hashchange", route);
-  route();
+  route(); holeSicherungNach(bib);
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) ueberwacheUpdates(vorUpdate);
   pruefeAppUpdate(navigation);
 }

@@ -1,8 +1,8 @@
 import { h } from "./dom.js";
 import { exportiere, importiere } from "../exportimport.js";
-import { ordnerMoeglich, ordnerStatus, ordnerZuletzt, ordnerFehler, waehleOrdner, schalteEin, schalteAus } from "./autosicherung.js";
+import { ordnerMoeglich, ordnerStatus, ordnerZuletzt, ordnerFehler, ordnerAktuell, waehleOrdner, schalteEin, schalteAus } from "./autosicherung.js";
 import { zahlAbschnitt } from "./erinnerung.js";
-import { zaehleStand, stempel, istIosGeraet, sicherungsWeg, gueltigerVermerk, dateiName, wieErsetzen } from "../sicherungshinweis.js";
+import { zaehleStand, stempel, istIosGeraet, sicherungsWeg, gueltigerVermerk, dateiName, wieErsetzen, darfVonSelbst } from "../sicherungshinweis.js";
 
 export const sicherungsName = () => dateiName({ ios: istIos(), nativ: istNativ(), datum: new Date() });
 
@@ -44,7 +44,10 @@ export function merkeDaten(zustand) { try { const n = zaehleStand(zustand).titel
 export function vergissDaten() { try { localStorage.setItem(HATTE, JSON.stringify({ titel: 0, zeit: new Date().toISOString() })); } catch (_) {} }
 export function spaeterBis() { try { return localStorage.getItem(SPAETER); } catch (_) { return null; } }
 export function verschiebeErinnerung(stunden = 24) { try { localStorage.setItem(SPAETER, new Date(Date.now() + stunden * 36e5).toISOString()); } catch (_) {} }
-function merkeSicherung(zustand) { try { localStorage.setItem(MERKEN, JSON.stringify(Object.assign({ datei: true, zeit: new Date().toISOString(), stempel: stempel(zustand) }, zaehleStand(zustand)))); localStorage.removeItem(SPAETER); } catch (_) {} window.dispatchEvent(new Event("mymedialog-gesichert")); }
+const DATEI_FEHLER = "mymedialog.datei-fehler"; // letzter Fehler der Automatik beim Ersetzen der ausgewaehlten Datei
+export function merkeDateiFehler(text) { try { if (text) localStorage.setItem(DATEI_FEHLER, text); else localStorage.removeItem(DATEI_FEHLER); } catch (_) {} }
+const dateiFehler = () => { try { return localStorage.getItem(DATEI_FEHLER); } catch (_) { return null; } };
+export function merkeSicherung(zustand) { merkeDateiFehler(null); try { localStorage.setItem(MERKEN, JSON.stringify(Object.assign({ datei: true, zeit: new Date().toISOString(), stempel: stempel(zustand) }, zaehleStand(zustand)))); localStorage.removeItem(SPAETER); } catch (_) {} window.dispatchEvent(new Event("mymedialog-gesichert")); }
 
 // Android-App: Name der gemerkten Sicherungsdatei ("" = noch keine oder nicht mehr da)
 export async function gemerkteDatei() { try { return (istNativ() && (await window.Capacitor.Plugins.Speichern.gemerkt()).name) || ""; } catch (_) { return ""; } }
@@ -104,7 +107,7 @@ export function zeigeSicherung(root, ctx) {
   const ziel = h("div", { class: "sicherungs-ziel" });
   async function ladeZiel() {
     const name = await gemerkteDatei();
-    ziel.replaceChildren(...(name ? [h("p", { class: "hinweis" }, "Beim Speichern wird immer diese Datei ersetzt: " + name), h("button", { class: "sekundaer", onclick: () => sichern({ neu: true }) }, "Andere Datei wählen …")]
+    ziel.replaceChildren(...(name ? [h("p", { class: "hinweis" }, "Beim Speichern wird immer diese Datei ersetzt: " + name), h("div", { class: "zeile breit" }, h("button", { class: "sekundaer", onclick: () => sichern({ neu: true }) }, "Andere Datei wählen …"))]
       : istNativ() ? [h("p", { class: "hinweis" }, "Beim ersten Mal wählst du, wo die Datei liegen soll. Danach ersetzt die App immer dieselbe Datei.")] : []));
   }
   async function sichern(wahl) {
@@ -130,12 +133,25 @@ export function zeigeSicherung(root, ctx) {
         } }, "Wiederherstellen")))) : h("p", { class: "hinweis" }, "Noch kein älterer Stand.")].filter(Boolean));
   }
   const ordner = h("section", { class: "auto-sicherungen" });
+  const RAT = "Mach regelmäßig eine Sicherungsdatei und leg sie an einen sicheren Ort, z. B. in dein Cloud-Laufwerk.", rat = h("span", null, RAT);
   async function ladeOrdner() {
     if (!ordnerMoeglich()) return;
     const st = await ordnerStatus(), zuletzt = ordnerZuletzt(), schief = ordnerFehler();
+    const name = st.gewaehlt ? await gemerkteDatei() : "", l = letzteSicherung(), n = anzahl(), dateiSchief = dateiFehler();
+    const fertig = n > 0 && !schief && !dateiSchief && !!zuletzt && ordnerAktuell(bib.zustand), wartet = name && l && n > 0 && !darfVonSelbst(l, n);
+    letzte.hidden = st.gewaehlt; rat.textContent = st.gewaehlt ? "Geht das Gerät kaputt oder verloren, hilft nur eine Kopie woanders: Schick dir ab und zu eine mit „Sicherung senden …“, z. B. in dein Cloud-Laufwerk." : RAT;
     ordner.replaceChildren(...[h("h3", null, "Automatische Sicherung"),
-      h("p", { class: "hinweis" }, st.gewaehlt ? "An. Ordner: " + (st.name || "gewählt") + ". Nach jeder Änderung schreibt MyMedialog die Sicherung dorthin; sie bleibt auch erhalten, wenn du die App löschst." + (zuletzt ? " Zuletzt: " + zeit(zuletzt) + "." : "")
-        : st.einfachMoeglich ? "Aus. Ein Tipp genügt: Danach sichert die App nach jeder Änderung von selbst in „Dokumente/MyMedialog“. Die Dateien bleiben auch erhalten, wenn du die App löschst."
+      !st.gewaehlt ? null : h("p", { class: "sicherungs-stand" + (schief || dateiSchief ? " schief" : fertig ? " fertig" : ""), role: "status" }, !n ? "An. Noch keine Titel zum Sichern."
+        : schief || dateiSchief ? "Nicht alles gesichert. Beim nächsten Speichern oder Start versucht es die App wieder."
+          : fertig ? (wartet ? "✓ Im Ordner gesichert · " : "✓ Alles gesichert · ") + zeit(zuletzt) + " · " + n + " Titel" : "Letzte Änderung wird gleich gesichert …"),
+      st.gewaehlt ? h("p", { class: "hinweis" }, "Ein paar Sekunden nach jeder Änderung schreibt die App von selbst. Die Dateien bleiben auch erhalten, wenn du die App löschst:") : null,
+      st.gewaehlt ? h("ul", { class: "sicherungs-ziele" },
+        name ? h("li", null, h("strong", null, name), " (deine ausgewählte Datei): " + (wartet ? "bleibt auf dem Stand mit " + l.titel + " Titeln." : "immer der neueste Stand.")) : null,
+        h("li", null, "Ordner ", h("strong", null, st.name || "gewählt"), ": eine Datei je Wochentag, damit du bis zu 7 Tage zurück kannst.")) : null,
+      wartet ? h("p", { class: "hinweis fehler", role: "alert" }, "In " + name + " stehen " + l.titel + " Titel, in der App sind nur noch " + n + ". Zur Sicherheit wird diese Datei deshalb nicht ersetzt.") : null,
+      wartet ? h("div", { class: "zeile breit" }, h("button", { class: "sekundaer", onclick: () => sichern() }, "Trotzdem ersetzen")) : null,
+      dateiSchief ? h("p", { class: "hinweis fehler", role: "alert" }, name + " konnte nicht geschrieben werden: " + dateiSchief) : null,
+      st.gewaehlt ? null : h("p", { class: "hinweis" }, st.einfachMoeglich ? "Aus. Ein Tipp genügt: Danach sichert die App nach jeder Änderung von selbst in „Dokumente/MyMedialog“. Die Dateien bleiben auch erhalten, wenn du die App löschst."
           : "Aus. Wähle einmal einen Ordner (z. B. Dokumente/MyMedialog), dann sichert die App von selbst. Die Datei bleibt auch erhalten, wenn du die App löschst."),
       schief ? h("p", { class: "hinweis fehler", role: "alert" }, "Das letzte Schreiben hat nicht geklappt: " + schief) : null,
       h("div", { class: "zeile breit" }, !st.gewaehlt && st.einfachMoeglich ? h("button", { class: "haupt", onclick: async () => {
@@ -150,13 +166,20 @@ export function zeigeSicherung(root, ctx) {
       } }, st.gewaehlt ? "Anderen Ordner wählen" : st.einfachMoeglich ? "Eigenen Ordner wählen …" : "Ordner wählen"),
       st.gewaehlt ? h("button", { class: "sekundaer", onclick: async () => { await schalteAus(); await ladeOrdner(); } }, "Ausschalten") : null)].filter(Boolean));
   }
+  // Die Seite zeigt den Stand live: Die Sicherung laeuft erst einige Sekunden nach der Aenderung.
+  if (ordnerMoeglich()) {
+    const neu = () => { if (ordner.isConnected) ladeOrdner(); else for (const w of ["mymedialog-ordner", "mymedialog-gesichert"]) window.removeEventListener(w, neu); };
+    setTimeout(() => { for (const w of ["mymedialog-ordner", "mymedialog-gesichert"]) window.addEventListener(w, neu); });
+  }
   ladeOrdner();
   ladeAuto().catch((e) => { auto.textContent = "Sicherungen konnten nicht gelesen werden: " + e.message; });
   root.append(
     h("h2", null, "Sicherung"),
-    h("p", null, "Deine Bibliothek liegt nur auf diesem Gerät ", anzahlText, ". Mach regelmäßig eine Sicherungsdatei und leg sie an einen sicheren Ort, z. B. in dein Cloud-Laufwerk."),
+    h("p", null, "Deine Bibliothek liegt nur auf diesem Gerät ", anzahlText, ". ", rat),
+    ordnerMoeglich() ? ordner : "",
+    ordnerMoeglich() ? h("h3", { class: "von-hand" }, "Von Hand sichern") : "",
     h("div", { class: "zeile breit" },
-      h("button", { class: "haupt", onclick: () => sichern() }, "Sicherung speichern (Datei)"),
+      h("button", { class: ordnerMoeglich() ? "sekundaer" : "haupt", onclick: () => sichern() }, "Sicherung speichern (Datei)"),
       h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei,
       // In der App zusaetzlich verschicken (Cloud, Mail, anderes Handy); zum Speichern ist der Knopf links da.
       istNativ() ? h("button", { class: "sekundaer", onclick: () => download(sicherungsName(), exportiere(bib.zustand)) }, "Sicherung senden …") : null),
@@ -171,7 +194,6 @@ export function zeigeSicherung(root, ctx) {
       h("p", null, "Safari kann die Daten einer Web-App löschen. Mit der Datei in iCloud Drive holst du alles zurück.")) : "",
     h("p", { class: "hinweis" }, "Einspielen fügt nur hinzu: vorhandene Titel und Bewertungen bleiben unverändert. Auf einem neuen Gerät oder nach dem Löschen der App-Daten holt das Einspielen deine ganze Bibliothek zurück."),
     zahlAbschnitt(ctx) || "",
-    ordner,
     auto,
     h("p", { class: "hinweis" }, ctx.dauerhaft ? "Das Gerät hält die Daten dauerhaft vor (auch bei knappem Speicher)." : "Das Gerät hat den Speicher nicht als dauerhaft zugesagt. Eine Sicherungsdatei ist deshalb besonders wichtig."));
 }

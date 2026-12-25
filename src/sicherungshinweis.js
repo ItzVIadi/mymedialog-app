@@ -76,6 +76,11 @@ export function wieErsetzen(letzte, titel) {
   return titel < letzte.titel * 0.8 ? "frage" : "ersetzen";
 }
 
+// Darf die Automatik die ausgewaehlte Datei ohne Rueckfrage ersetzen? Ein paar geloeschte Titel sind normal, ein grosser Verlust nicht.
+export function darfVonSelbst(letzte, titel) {
+  return !!letzte && (titel >= letzte.titel * 0.8 || letzte.titel - titel < 5);
+}
+
 // Dateiname der Sicherung. Android-App und iPhone/iPad: immer derselbe, damit "In Dateien sichern" die alte Datei ersetzt, statt immer neue zu sammeln.
 export function dateiName({ ios, nativ, datum }) {
   return ios || nativ ? "MyMedialog-Sicherung.json" : "mymedialog-" + heuteLokal(datum) + ".json";
