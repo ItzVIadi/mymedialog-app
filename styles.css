@@ -70,8 +70,7 @@ input[type=range].ungesetzt{opacity:.45}
 .zurueck{display:inline-block;margin-bottom:8px}
 
 .chips{align-items:center}
-.plus{width:32px;height:32px;border-radius:50%;border:1px solid var(--rand);background:var(--card);font-size:20px;line-height:1;padding:0;color:var(--akzent)}
-.plus:hover,.chip:hover{border-color:var(--akzent)}
+.chip:hover{border-color:var(--akzent)}
 .plus-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%}
 .plus-form input{flex:1;min-width:180px;padding:8px 12px;border-radius:10px;border:1px solid var(--rand);background:var(--card);color:var(--text);font:inherit}
 .mehr-wrap{position:relative}
@@ -183,7 +182,6 @@ button.link.gefahr{color:var(--rot);border-color:rgba(255,138,138,.4)}
 .zeile{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 button.haupt.kein-abstand{margin-top:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.plus{display:inline-flex;align-items:center;justify-content:center;flex:none}
 /* Info-Knopf: ueberall gleich gross (1,35 rem), direkt hinter dem Text, mittig zur Textzeile */
 .info{display:inline-flex;vertical-align:middle;margin-left:6px;line-height:1;top:-.1em}.zeile>.info,.umschalter>.info{top:0} /* .1em: von der Mitte der Kleinbuchstaben auf die der Grossbuchstaben */
 .info-knopf{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:1.35rem;height:1.35rem;min-width:0;min-height:0;margin:0;padding:0;line-height:1}
@@ -211,11 +209,6 @@ a.knopf-link.klein{padding:3px 10px;font-size:13px}
 .auto-liste li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 
 /* Plus-Knopf: Kreuz aus zwei Strichen, exakt mittig (ein Textzeichen sitzt je nach Schrift zu tief) */
-.plus{position:relative;width:34px;height:34px;padding:0;font-size:0;line-height:0;color:transparent}
-.plus::before,.plus::after{content:"";position:absolute;left:50%;top:50%;background:var(--akzent);border-radius:1px;transform:translate(-50%,-50%)}
-.plus::before{width:14px;height:2px}
-.plus::after{width:2px;height:14px}
-.plus:hover::before,.plus:hover::after{background:var(--text)}
 
 .vorschau-kopf{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
 .vorschau-kopf .zurueck{margin:0}
@@ -364,7 +357,6 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
   .filter-gewaehlt:not([hidden]){display:flex;margin:8px 0 0}
   .filter-feld:not(.offen){display:none}
   .such-zeile{margin-bottom:12px}.filter-gewaehlt:not([hidden]){margin:0 0 12px}
-  h2.handy-unsichtbar{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .umschalter>.profilwahl{flex:1 0 100%}
   .sicherungs-leiste{padding:8px 10px;gap:6px 8px;font-size:14px}
 }
@@ -384,7 +376,7 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 .stand-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:6px 0}.stand-form label{display:flex;flex-direction:column;gap:4px;flex:1 1 90px;color:var(--leise);font-size:14px}
 .kachel-text .vermerk,.vermerk{color:var(--leise);font-size:12px}
 .status-wahl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}.status-wahl>.info{top:0}
-@media (max-width:699px){.umschalter>.chip{flex:1 1 0;min-width:0;text-align:center;line-height:1.25;white-space:normal;align-self:stretch;border-radius:14px;padding:6px 4px;font-size:14px}.umschalter>.chip .zahl{display:block;font-size:12px}}
+@media (max-width:699px){.umschalter>.chip{flex:1 1 0;min-width:min-content;overflow-wrap:normal;text-align:center;line-height:1.25;white-space:normal;align-self:stretch;border-radius:14px;padding:6px 4px;font-size:14px}.umschalter>.chip .zahl{display:block;font-size:12px}}
 .umschalter>.chip .zahl{color:inherit;opacity:.85}
 
 /* Statistik: ein Blauton fuer alle Balken (dunkler als --akzent, auf --card geprueft) */
@@ -442,13 +434,13 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 
 /* Tippflaechen: mindestens 40 px hoch; der Info-Kreis bleibt klein, reagiert aber auch knapp daneben */
 /* Runde Knoepfe ohne das blaue Viereck, das Android beim Antippen darueberlegt; sie zeigen das Antippen selbst. */
-.info-knopf,.zurueck-pfeil,.farbe,.plus{-webkit-tap-highlight-color:transparent}.zurueck-pfeil:active,.farbe:active,.plus:active{opacity:.7}.info-knopf{position:relative}.info-knopf::after{content:"";position:absolute;inset:-9px}
+.info-knopf,.zurueck-pfeil,.farbe{-webkit-tap-highlight-color:transparent}.zurueck-pfeil:active,.farbe:active{opacity:.7}.info-knopf{position:relative}.info-knopf::after{content:"";position:absolute;inset:-9px}
 .zurueck{display:inline-flex;align-items:center;min-height:44px;margin-bottom:0;padding-right:12px}
 .chip:not(.statisch):not(.klein),button.sekundaer,button.link,a.knopf-link,select{min-height:40px}
 a.knopf-link{display:inline-flex;align-items:center}.chip.klein:not(.statisch){min-height:34px}
 .chip .x{min-width:32px;min-height:32px;margin:-4px -10px -4px 0}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--akzent)}.haken input[type=checkbox]{margin:0}.haken,.einst label.haken{min-height:44px;padding:8px 0;margin:0}
-.plus{width:40px;height:40px}.teil-text a{display:flex;align-items:center;min-height:40px}summary{min-height:40px;padding-top:8px}.zeile>button.haupt{margin-top:0}
+.teil-text a{display:flex;align-items:center;min-height:40px}summary{min-height:40px;padding-top:8px}.zeile>button.haupt{margin-top:0}
 .punktzeile input[type=range]{height:36px}.sicherungs-leiste button.klein{min-height:40px;margin-top:0}
 :root[data-eigen] .form-knoepfe{background:var(--card);border:1px solid var(--rand);border-radius:12px;padding-left:10px;padding-right:10px}
 html{scrollbar-gutter:stable} /* sonst rueckt der Inhalt, wenn die Scrollleiste erscheint */
@@ -486,3 +478,7 @@ html{scrollbar-gutter:stable} /* sonst rueckt der Inhalt, wenn die Scrollleiste 
 .auswahl-ziele{display:grid;gap:8px;margin-bottom:10px}.auswahl-ziele button{margin:0}.auswahl-ziele .fehler{margin:0}.auswahl-ziele .fehler:empty{display:none}.auswahl-ziele select{height:46px}.auswahl-status{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
 .waehlt-aus #app{padding-bottom:calc(var(--auswahl-hoehe,160px) + 20px)}.waehlt-aus .verlauf-knoepfe,body:has(.mehr-liste) .verlauf-knoepfe{display:none}
 @media (max-width:699px){.verlauf-knoepfe{gap:6px}.verlauf-knoepfe .zurueck-pfeil{width:46px;height:46px}.mit-pfeil .form-knoepfe{padding-right:100px}}@media (max-width:357px){.mit-pfeil .form-knoepfe{padding-right:0}}
+/* Bibliothek: Ueberschrift links, "+ Hinzufügen" rechts; ohne Knopf (fremde Bibliothek) bleibt die Zeile gleich hoch */
+.bib-kopf{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:0 0 8px}.bib-kopf h2{margin:0;min-width:0}.bib-kopf a.knopf-link{flex:none;min-height:44px}a.knopf-link[hidden]{display:none}
+.chip.neue-art{color:var(--akzent)}
+.raster>.leer-knoepfe{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.leer-knoepfe>*{margin:0;min-height:44px;max-width:100%;overflow-wrap:anywhere}.raster>.leer:has(+.leer-knoepfe){margin-bottom:0;padding-bottom:0}

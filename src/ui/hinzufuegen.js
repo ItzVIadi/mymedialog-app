@@ -13,7 +13,7 @@ export function zeigeHinzufuegen(root, ctx) {
   let uhr = null;
   const liste = h("div", { class: "treffer" });
   const hinweis = h("p", { class: "hinweis", "aria-live": "polite" });
-  const feld = h("input", { type: "search", placeholder: "Name eingeben, z. B. Attack on Titan", "aria-label": "Titel suchen", autofocus: !S.letzte, oninput: () => { clearTimeout(uhr); uhr = setTimeout(() => { uhr = null; suche(); }, 450); } });
+  const feld = h("input", { type: "search", placeholder: "Name eingeben, z. B. Attack on Titan", "aria-label": "Titel suchen", autofocus: !S.letzte && !S.text, oninput: () => { clearTimeout(uhr); uhr = setTimeout(() => { uhr = null; suche(); }, 450); } });
 
   const eigen = h("a", { class: "knopf-link", href: "#/eigen" }, "Eigenen Titel anlegen"); // nimmt den Suchtext als Namen mit
   const setzeEigen = () => { const n = feld.value.trim(); eigen.setAttribute("href", "#/eigen" + (n ? "?name=" + encodeURIComponent(n) : "")); };
@@ -57,7 +57,8 @@ export function zeigeHinzufuegen(root, ctx) {
 
   root.append(h("h2", null, "Hinzufügen"), feld, h("div", { class: "aktion-zeile" }, h("a", { class: "knopf-link", href: "#/entdecken" }, "Entdecken: beliebte und beste Titel"), eigen), hinweis, liste, quellenZeile());
   if (rawgKey) root.append(h("p", { class: "hinweis" }, "Spieledaten von ", h("a", { href: "https://rawg.io", target: "_blank", rel: "noopener noreferrer" }, "RAWG")));
-  if (S.letzte) { feld.value = S.text; setzeEigen(); zeigeTreffer(); }
+  if (S.text) { feld.value = S.text; setzeEigen(); }
+  if (S.letzte) zeigeTreffer(); else if (S.text) suche(); // Text aus der Bibliothek: gleich suchen
   // Nach der Rueckkehr nicht fokussieren: am Handy ginge sonst jedes Mal die Tastatur auf
-  if (!stelleScrollHer(ctx) && !S.letzte) setTimeout(() => feld.focus(), 0);
+  if (!stelleScrollHer(ctx) && !S.letzte && !S.text) setTimeout(() => feld.focus(), 0);
 }

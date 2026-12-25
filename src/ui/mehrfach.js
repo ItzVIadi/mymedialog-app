@@ -18,7 +18,8 @@ export function mehrfachAuswahl(ctx, raster, { neu, vorher = () => {} }) {
   let an = false, wahl = new Set(), uhr = null, start = null, schluckeKlick = false, finger = false, feld = null; // feld: "status" | "ordner" | "genres"
   const leiste = h("div", { class: "auswahl-leiste", role: "region", "aria-label": "Ausgewählte Titel" });
 
-  const alleIds = () => [...kacheln.values()].flat();
+  let rest = []; // Kennungen der Titel, deren Kacheln erst beim Scrollen gezeichnet werden
+  const alleIds = () => [...kacheln.values()].flat().concat(rest);
   const ganz = (ids) => ids.length > 0 && ids.every((id) => wahl.has(id));
   function markiere() {
     raster.classList.toggle("waehlt", an);
@@ -141,7 +142,8 @@ export function mehrfachAuswahl(ctx, raster, { neu, vorher = () => {} }) {
   return {
     get aktiv() { return an; },
     beginne,
-    leere: () => kacheln.clear(),
+    leere: () => { kacheln.clear(); rest = []; },
+    nochNicht: (ids) => { rest = ids; if (an) markiere(); },
     merke: (kachel, ids) => { kacheln.set(kachel, ids); return kachel; },
     // Nach dem Neuzeichnen: Was nicht mehr zu sehen ist, ist auch nicht mehr ausgewaehlt.
     fertig: () => { if (!an) return; const da = new Set(alleIds()); wahl = new Set([...wahl].filter((id) => da.has(id))); zeige(); },

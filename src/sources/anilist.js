@@ -16,7 +16,7 @@ export function ausMedium(m) {
     const haupt = m.title.english || m.title.romaji || m.title.native;
     const alt = [m.title.romaji, m.title.native, m.title.english].filter((x) => x && x !== haupt);
     return {
-      quelle: "anilist", quelleId: String(m.id), titel: haupt, titelAlt: Array.from(new Set(alt)), jahr: m.seasonYear || null, art: ANIME.has(m.format) ? "anime" : "manga",
+      quelle: "anilist", quelleId: String(m.id), titel: haupt, titelAlt: Array.from(new Set(alt)), jahr: m.seasonYear || null, art: ANIME.has(m.format) ? "anime" : "manga", format: m.format || "",
       bild: (m.coverImage && (m.coverImage.large || m.coverImage.medium)) || null, genres: normalisiereGenres(m.genres), sprachen: sprache(LAND[m.countryOfOrigin] || "ja"),
     };
 }

@@ -26,6 +26,7 @@ function platziere(menue, knopf) {
   const b = menue.offsetWidth, hoch = menue.offsetHeight;
   const y = k.top - hoch >= oben ? k.top - hoch : k.bottom + hoch <= innerHeight - 8 ? k.bottom : Math.max(oben, Math.min(k.top - hoch, innerHeight - 8 - hoch));
   menue.style.left = Math.max(8, Math.min(k.left + 6, breite - 8 - b)) + "px"; menue.style.top = y + "px";
+  return y < k.bottom - 1 && y + hoch > k.top + 1; // true: liegt ueber dem Knopf selbst
 }
 addEventListener("scroll", () => schliesse(), { passive: true }); // sonst bliebe es stehen, waehrend die Kachel wegscrollt
 addEventListener("resize", () => schliesse());
@@ -44,6 +45,8 @@ const mitMaus = () => hoverErlaubt && globalThis.matchMedia && matchMedia("(hove
 const katKurz = (sp) => (sp ? " · " + (sp.min === sp.max ? sp.min : sp.min + "–" + sp.max) + (sp.max === 1 ? " Note" : " Noten") : "");
 
 const reiterVon = (t) => { const s = statusVon(t); return s === "abgebrochen" ? "gesehen" : s; };
+
+const REITER = [["gesehen", "Angeschaut"], ["schaut", "Schaue gerade"], ["geplant", "Noch anschauen"]];
 
 export function zeigeBibliothek(root, ctx) {
   const { bib } = ctx;
@@ -66,6 +69,18 @@ export function zeigeBibliothek(root, ctx) {
   let sortierung = (() => { const e = bib.zustand.einstellungen.sortierung; if (e && e !== "zuletzt") return e; try { return localStorage.getItem("mymedialog.sortierung") || "wertung-ab"; } catch (_) { return "wertung-ab"; } })();
   if (!SORTIERUNGEN.some(([k]) => k === sortierung)) sortierung = "wertung-ab";
   const raster = h("div", { class: "raster" });
+  // Kacheln entstehen in Portionen: genug fuer fuenf Bildschirme, der Rest beim Scrollen. So bleibt die Suche auch bei vielen Titeln schnell.
+  let rest = []; // [Kachel bauen, Kennungen]
+  const ende = h("div", { class: "raster-ende", "aria-hidden": "true" });
+  const portion = () => { raster.append(...rest.splice(0, 40).map(([baue]) => baue())); mehrfach.nochNicht(rest.flatMap(([, ids]) => ids)); };
+  const inPortionen = (liste, baue, ids) => { rest = liste.map((x) => [() => baue(x), ids(x)]); if (rest.length) portion(); };
+  // Der Platz fuer die fehlenden Kacheln ist schon da (geschaetzt), sonst bricht der Schwung beim Wischen am vorlaeufigen Ende ab.
+  const fuelle = (y) => {
+    while (rest.length && ende.getBoundingClientRect().top + scrollY < y + 5 * innerHeight) portion();
+    ende.style.height = rest.length ? Math.round(raster.offsetHeight * rest.length / raster.childElementCount) + "px" : "";
+  };
+  const waechter = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) fuelle(scrollY); }, { rootMargin: "0px 0px 300% 0px" }); // weniger als die fuenf Bildschirme oben
+  waechter.observe(ende);
   const mehrfach = mehrfachAuswahl(ctx, raster, { neu: () => zeichne(), vorher: schliesse });
   const kachelAnsicht = ansichtSteuerung(raster, () => { offen = false; genreOffen = false; zeichne(); });
   listenZu = () => { if (offen || genreOffen || kachelAnsicht.offen) { offen = false; genreOffen = false; kachelAnsicht.schliesse(); zeichne(); } };
@@ -161,10 +176,10 @@ export function zeigeBibliothek(root, ctx) {
     const karte = h("div", { class: "kachel" },
       h("a", { class: "kachel-bild", href: profil, "aria-label": t.titel + " öffnen" }, titelBild(t), t.favorit ? h("span", { class: "herz-zeichen", role: "img", "aria-label": "Favorit" }, symbol("herz", "voll")) : null),
       unten, status === "schaut" ? standZeile(ctx, t, zeichne) : null);
-    const oeffne = () => { if (menueOffen && menueOffen.karte !== karte) schliesse(); menue.hidden = false; platziere(menue, knopf); knopf.setAttribute("aria-expanded", "true"); menueOffen = { karte, menue, knopf }; };
-    knopf.addEventListener("click", (e) => { e.stopPropagation(); if (menueOffen && menueOffen.karte === karte) schliesse(); else oeffne(); });
+    const oeffne = () => { if (menueOffen && menueOffen.karte !== karte) schliesse(); menue.hidden = false; const verdeckt = platziere(menue, knopf); knopf.setAttribute("aria-expanded", "true"); menueOffen = { karte, menue, knopf }; return verdeckt; };
+    knopf.addEventListener("click", (e) => { e.stopPropagation(); const offenHier = menueOffen && menueOffen.karte === karte; if (offenHier && menueOffen.vonMaus) menueOffen.vonMaus = false; else if (offenHier) schliesse(); else oeffne(); });
     // Mit der Maus: schon beim Darueberfahren oeffnen, beim Verlassen der Karte schliessen
-    unten.addEventListener("mouseenter", () => { if (mitMaus() && !mehrfach.aktiv) oeffne(); });
+    unten.addEventListener("mouseenter", () => { if (mitMaus() && !mehrfach.aktiv && !(menueOffen && menueOffen.karte === karte)) { if (oeffne()) schliesse(); else menueOffen.vonMaus = true; } }); // Laege es unter der Maus, traefe der naechste Klick einen Menuepunkt: dann oeffnet erst der Klick
     karte.addEventListener("mouseleave", () => { if (mitMaus() && menueOffen && menueOffen.karte === karte) schliesse(); });
     return mehrfach.merke(karte, [t.id]);
   }
@@ -180,7 +195,11 @@ export function zeigeBibliothek(root, ctx) {
         w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet"))), e.titel.map((t) => t.id));
   }
 
-  function zeichne() { mehrfach.leere(); zeichneAlles(); mehrfach.fertig(); }
+  function zeichne() {
+    const y = scrollY;
+    mehrfach.leere(); rest = []; zeichneAlles(); fuelle(y); mehrfach.fertig();
+    if (scrollY !== y) scrollTo(0, y); // kurz war die Seite kuerzer
+  }
   function zeichneAlles() {
     zeichneUmschalter();
     leeren(chips);
@@ -205,7 +224,7 @@ export function zeigeBibliothek(root, ctx) {
       if (offen) wrap.append(h("div", { class: "mehr-liste", role: "listbox" }, mehr.map((a) => h("button", { role: "option", class: "mehr-eintrag" + (art === a.id ? " aktiv" : ""), onclick: () => { art = a.id; offen = false; zeichne(); } }, a.plural, h("span", { class: "zahl" }, String(alleTitel.filter((x) => x.art === a.id).length))))));
       chips.append(wrap);
     }
-    const plus = h("button", { class: "plus", "aria-label": "Neue Art hinzufügen", title: "Neue Art hinzufügen (z. B. Dokumentation)", onclick: () => { plusOffen = !plusOffen; offen = false; zeichne(); } }, "+");
+    const plus = h("button", { type: "button", class: "chip neue-art", "aria-expanded": String(plusOffen), "aria-label": "Neue Art hinzufügen", title: "Neue Art hinzufügen (z. B. Dokumentation)", onclick: () => { plusOffen = !plusOffen; offen = false; zeichne(); } }, "+ Art");
     chips.append(plus);
     if (plusOffen) {
       const f = h("input", { type: "text", maxlength: 30, placeholder: "Neue Art, z. B. Dokumentation", "aria-label": "Name der neuen Art" });
@@ -251,37 +270,56 @@ export function zeigeBibliothek(root, ctx) {
     else liste = sortiereTitel(liste, fp ? sortFremd : sortierung);
     const gesamt = alleTitel.length;
     if (!liste.length) {
-      raster.append(h("p", { class: "leer" }, fp ? "Hier ist nichts, was zu deiner Auswahl passt." : ansicht === "geplant" && !gesamt ? "Hier landen Titel, die du noch anschauen willst. Beim Hinzufügen oder im Profil eines anderen wählst du „Noch anschauen“." : ansicht === "schaut" && !gesamt ? "Hier landet, was du gerade schaust, mit deinem Stand („Folge 7 von 12“). Wähle beim Hinzufügen „Schaue gerade“ oder ändere den Status auf der Seite eines Titels." : gesamt ? "Nichts gefunden." : "Noch leer. Tippe oben auf „Hinzufügen“ und suche deinen ersten Titel."));
+      raster.append(h("p", { class: "leer" }, fp ? "Hier ist nichts, was zu deiner Auswahl passt." : ansicht === "geplant" && !gesamt ? "Hier landen Titel, die du noch anschauen willst. Beim Hinzufügen oder im Profil eines anderen wählst du „Noch anschauen“." : ansicht === "schaut" && !gesamt ? "Hier landet, was du gerade schaust, mit deinem Stand („Folge 7 von 12“). Wähle beim Hinzufügen „Schaue gerade“ oder ändere den Status auf der Seite eines Titels." : gesamt ? "Nichts gefunden." : "Noch leer. Tippe auf „Hinzufügen“ und suche deinen ersten Titel."));
+      const knoepfe = fp ? [] : leerKnoepfe(q);
+      if (knoepfe.length) raster.append(h("div", { class: "leer-knoepfe" }, knoepfe));
       return;
     }
     if (fp) { zeichneFremde(fp, liste); return; }
     // Was gerade laeuft, steht einzeln da (nicht im Ordner), damit "+1 Folge" direkt erreichbar ist.
-    if (ansicht === "schaut") { raster.append(...liste.map(kachel)); return; }
+    if (ansicht === "schaut") { inPortionen(liste, kachel, (t) => [t.id]); return; }
     const eintraege = gruppiere(liste, bib.zustand.gruppen);
     // Anzahl und Wertung eines Ordners zaehlen alle seine Titel, nicht nur die in diesem Reiter
     for (const e of eintraege) if (e.typ === "ordner") zaehleGanz(e, bib.zustand);
-    for (const e of sortiereEintraege(eintraege, sortierung)) raster.append(e.typ === "ordner" ? ordnerKachel(e) : kachel(e.t));
+    inPortionen(sortiereEintraege(eintraege, sortierung), (e) => (e.typ === "ordner" ? ordnerKachel(e) : kachel(e.t)), (e) => (e.typ === "ordner" ? e.titel.map((t) => t.id) : [e.t.id]));
   }
   // Fremde Bibliothek: Ordner des anderen als eine Kachel, Antippen zeigt ihren Inhalt.
   function zeichneFremde(fp, liste) {
     const ordner = fp.gruppen || {};
     if (ordnerFremd && ordner[ordnerFremd]) {
       raster.append(h("div", { class: "ordner-kopf" }, h("button", { type: "button", class: "link", onclick: () => { ordnerFremd = null; zeichne(); } }, "← Alle Titel"), h("strong", null, ordner[ordnerFremd].name)));
-      for (const t of liste) if (t.gruppe === ordnerFremd) raster.append(fremdKachel(zeilen.get(t.id)));
+      inPortionen(liste.filter((t) => t.gruppe === ordnerFremd), (t) => fremdKachel(zeilen.get(t.id)), () => []);
       return;
     }
     // Gleich einsortiert wie in der eigenen Bibliothek (Ordner nach Schnitt bzw. Name); "Unterschied" behaelt seine Reihenfolge.
-    for (const e of sortiereEintraege(gruppiere(liste, ordner), sortFremd)) {
-      if (e.typ !== "ordner") { raster.append(fremdKachel(zeilen.get(e.t.id))); continue; }
+    inPortionen(sortiereEintraege(gruppiere(liste, ordner), sortFremd), (e) => {
+      if (e.typ !== "ordner") return fremdKachel(zeilen.get(e.t.id));
       const gid = e.id, drin = e.titel, w = e.gesamt;
-      raster.append(h("button", { type: "button", class: "kachel ordner", "aria-label": "Ordner " + ordner[gid].name + " öffnen", onclick: () => { ordnerFremd = gid; zeichne(); } },
+      return h("button", { type: "button", class: "kachel ordner", "aria-label": "Ordner " + ordner[gid].name + " öffnen", onclick: () => { ordnerFremd = gid; zeichne(); } },
         h("div", { class: "kachel-bild" }, (() => { const b = drin.map((x) => (zeilen.get(x.id).mein || {}).bild).find(Boolean); return titelBild({ titel: ordner[gid].name, art: drin[0].art, bild: b }); })(), h("span", { class: "ordner-zeichen", "aria-hidden": "true" }, symbol("ordner"))),
-        h("div", { class: "kachel-text" }, h("strong", null, ordner[gid].name), h("span", null, drin.length + " Titel"), w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "nicht bewertet"))));
-    }
+        h("div", { class: "kachel-text" }, h("strong", null, ordner[gid].name), h("span", null, drin.length + " Titel"), w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "nicht bewertet")));
+    }, () => []);
+  }
+  // Zum Hinzufuegen, ohne den Umweg ueber das Menue. Was hier schon in der Suche steht, wird dort gleich gesucht.
+  const zumHinzufuegen = () => {
+    const q = text.trim();
+    if (q && !(ctx.suche && ctx.suche.letzte && ctx.suche.text.trim() === q)) { ctx.suche = { text: q, letzte: null, filterArt: "alle" }; ctx.scroll = null; }
+  };
+  const neuKnopf = h("a", { class: "knopf-link haupt-knopf", href: "#/neu", onclick: zumHinzufuegen }, "+ Hinzufügen");
+  // Leere Liste: erst sagen, wo der Titel schon steht (anderer Reiter oder von einem Filter versteckt), dann das Hinzufuegen anbieten.
+  function leerKnoepfe(q) {
+    const alle = Object.values(bib.zustand.titel);
+    if (!alle.length) return [h("a", { class: "knopf-link", href: "#/neu", onclick: zumHinzufuegen }, "Ersten Titel hinzufügen")];
+    if (!q) return [];
+    const passt = alle.filter((t) => suchTreffer(t, q, ((bib.zustand.gruppen || {})[t.gruppe] || {}).name || ""));
+    const da = REITER.map(([k, name]) => [k, name, passt.filter((t) => reiterVon(t) === k).length]).filter(([, , n]) => n);
+    return [...da.map(([k, name, n]) => h("button", { type: "button", class: "sekundaer", onclick: () => { ansicht = k; art = "alle"; genres = []; jahr = ""; wertungAb = ""; favorit = false; zeichne(); } }, (k === ansicht ? "Ohne Filter" : "In „" + name + "“") + ": " + n + " Treffer")),
+      h("a", { class: "knopf-link", href: "#/neu", onclick: zumHinzufuegen }, "„" + (q.length > 30 ? q.slice(0, 29) + "…" : q) + "“ hinzufügen")];
   }
   const umschalter = h("div", { class: "umschalter", role: "tablist" });
   function zeichneUmschalter() {
     leeren(umschalter);
+    neuKnopf.hidden = von !== "ich"; // in der Bibliothek eines anderen legt man nichts an
     const fremde = bib.fremdeProfile();
     if (fremde.length) {
       umschalter.append(h("label", { class: "profilwahl" }, "Bibliothek von ",
@@ -298,14 +336,15 @@ export function zeigeBibliothek(root, ctx) {
     }
     const alle = Object.values(bib.zustand.titel);
     const zahlVon = (k) => alle.filter((t) => reiterVon(t) === k).length;
-    for (const [k, name, zahl] of [["gesehen", "Angeschaut", zahlVon("gesehen")], ["schaut", "Schaue gerade", zahlVon("schaut")], ["geplant", "Noch anschauen", zahlVon("geplant")]])
+    for (const [k, name, zahl] of REITER.map(([k, name]) => [k, name, zahlVon(k)]))
       umschalter.append(h("button", { type: "button", role: "tab", class: "chip" + (ansicht === k ? " aktiv" : ""), "aria-selected": String(ansicht === k), onclick: () => { ansicht = k; art = "alle"; genres = []; zeichne(); } }, name + " ", h("span", { class: "zahl" }, "(" + zahl + ")")));
     umschalter.append(info("„Angeschaut“ sind Titel, die du schon gesehen hast und bewertest; dort steht auch Abgebrochenes. „Schaue gerade“ merkt sich, bei welcher Folge du bist. „Noch anschauen“ ist deine Merkliste: Dort stehen Titel ohne Bewertung, sie zählen in keinem Mittelwert und werden nicht geteilt. Im Schnellmenü eines Titels (Text antippen) oder auf seiner Seite änderst du den Status. Mehrere auf einmal: Halte einen Titel lange gedrückt, tippe weitere an und wähle unten, was damit passieren soll."));
   }
-  root.append(verlustLeiste(ctx.bib.zustand) || "", sicherungsLeiste(ctx) || "", h("h2", { class: bib.fremdeProfile().length ? "handy-unsichtbar" : "" }, "Bibliothek"), umschalter,
-    h("div", { class: "such-zeile" }, suchfeld, filterKnopf), gewaehlt, filterFeld, raster);
+  root.append(verlustLeiste(ctx.bib.zustand) || "", sicherungsLeiste(ctx) || "", h("div", { class: "bib-kopf" }, h("h2", null, "Bibliothek"), neuKnopf), umschalter,
+    h("div", { class: "such-zeile" }, suchfeld, filterKnopf), gewaehlt, filterFeld, raster, ende);
   filterFeld.append(h("div", { class: "leiste" }, chips, auswahl), genreLeiste);
   zeichne();
-  if (alt.y) scrollTo(0, alt.y);
+  if (alt.y) { fuelle(alt.y); scrollTo(0, alt.y); }
+  ctx.beimSchliessen.add(() => waechter.disconnect());
   ctx.beimSchliessen.add(() => { ctx.bibliothekAnsicht = { von, beziehung, sortFremd, ansicht, art, text, genres, ordnerFremd, genreModus, jahr, wertungAb, favorit, y: scrollY }; });
 }

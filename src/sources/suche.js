@@ -25,11 +25,28 @@ const norm = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""
 
 // Gleicher Titel und gleiches Jahr aus mehreren Quellen: nur der von der wichtigsten Quelle bleibt.
 // Anime gelten gegenueber Serien als gleich (AniList-Anime steht oft auch bei TVmaze/TMDB als Serie).
+// Anime-Filme stehen bei AniList als Anime und bei TMDB als Film: Nur echte Zeichentrickfilme mit gemeinsamem Namen und
+// hoechstens einem Jahr Abstand (Kinostart je Land) gelten als derselbe. Realfilme und Anime-Serien bleiben eigene Treffer.
+const namenVon = (t) => [t.titel].concat(t.titelAlt || []).map(norm).filter(Boolean);
+const EINZELN = new Set(["MOVIE", "SPECIAL", "OVA"]);
+function animeZuFilm(f, liste) {
+  if (f.quelle !== "tmdb" || f.art !== "film" || !f.jahr || !(f.genres || []).some((g) => /anim/i.test(g))) return null;
+  const n = new Set(namenVon(f)), id = "tmdb:" + f.quelleId;
+  return liste.filter((a) => a.quelle === "anilist" && a.art === "anime" && EINZELN.has(a.format) && a.jahr && Math.abs(a.jahr - f.jahr) <= 1 && (!a.auch || a.auch.includes(id)) && namenVon(a).some((x) => n.has(x)))
+    .sort((a, b) => Math.abs(a.jahr - f.jahr) - Math.abs(b.jahr - f.jahr))[0] || null;
+}
+
 export function dedupe(liste) {
   const sortiert = liste.slice().sort((a, b) => (PRIO[a.quelle] ?? 9) - (PRIO[b.quelle] ?? 9));
   const gesehen = new Set();
   const behalten = new Set();
   for (const t of sortiert) {
+    const anime = animeZuFilm(t, [...behalten]);
+    if (anime) { // der deutsche Titel von TMDB bleibt sichtbar; "auch" merkt die zweite Kennung (nur fuer die Trefferliste)
+      if (anime.titel !== t.titel) { anime.titelAlt = [...new Set([anime.titel, ...(anime.titelAlt || []), ...(t.titelAlt || [])])].filter((x) => x !== t.titel); anime.titel = t.titel; }
+      anime.auch = ["tmdb:" + t.quelleId];
+      continue;
+    }
     const art = ["film", "manga", "buch", "spiel"].includes(t.art) ? t.art : "reihe";
     const namen = [t.titel].concat(t.titelAlt || []).map(norm).filter(Boolean);
     // Buecher haben je Ausgabe ein anderes Jahr: dort zaehlt der Titel allein.

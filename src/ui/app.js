@@ -172,7 +172,9 @@ async function start() {
     if (/^#\/kategorien\b/.test(location.hash)) history.replaceState(null, "", "#/");
     // Suche, Filter und Stelle der Bibliothek gelten weiter, wenn man aus einem Titel oder Ordner zurueckkommt; ueber andere Seiten beginnt sie neu.
     seite = location.hash.replace(/^#\/?/, "").split(/[/?]/)[0];
-    if (!["", "titel", "ordner"].includes(seite)) ctx.bibliothekAnsicht = null;
+    // Nach dem Hinzufuegen bleibt nur der Reiter (z. B. "Noch anschauen"), Suche und Filter nicht.
+    const hinzu = ["neu", "vorschau", "eigen", "entdecken", "reihe"].includes(seite) && ctx.bibliothekAnsicht;
+    if (!["", "titel", "ordner"].includes(seite)) ctx.bibliothekAnsicht = hinzu ? { ansicht: hinzu.ansicht } : null;
     setzeLeiste(false);
     navigation();
     leeren(root);

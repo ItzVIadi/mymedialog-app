@@ -15,7 +15,8 @@ export function stelleScrollHer(ctx) {
 
 export function trefferZeile(ctx, t) {
   const { bib } = ctx;
-  const id = t.quelle + ":" + t.quelleId;
+  // Zusammengefasste Treffer: Wer den Titel schon aus der anderen Quelle hat, sieht das auch hier.
+  const id = [t.quelle + ":" + t.quelleId, ...(t.auch || [])].find((x) => Object.hasOwn(bib.zustand.titel, x)) || t.quelle + ":" + t.quelleId;
   const da = Object.hasOwn(bib.zustand.titel, id) ? bib.zustand.titel[id] : null;
   return h("button", { type: "button", class: "treffer-zeile" + (da ? " vorhanden" : ""), onclick: () => {
     ctx.scroll = { von: location.hash, y: scrollY };
