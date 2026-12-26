@@ -6,7 +6,8 @@ import { ueberwacheUpdates, pruefeAppUpdate, updateKnopf, versionText } from "./
 import { Bibliothek, speicherIndexedDB } from "../store.js";
 import { uebernehmeNotiz } from "../entwurf.js";
 import { uebernehmeFolge, vergissFolge, gleicheFolgeAb } from "../folgennotiz.js";
-import { exportiere, importiere } from "../exportimport.js";
+import { importiere } from "../exportimport.js";
+import { ausDatei } from "../sicherungsdatei.js";
 import { zeigeBibliothek } from "./bibliothek.js";
 import { zeigeHinzufuegen } from "./hinzufuegen.js";
 import { zeigeVorschau } from "./vorschau.js";
@@ -14,6 +15,7 @@ import { zeigeReihe, zeigeOrdner } from "./reihe.js";
 import { zeigeEntdecken } from "./entdecken.js";
 import { zeigeProfil } from "./profil.js";
 import { zeigeEigenenTitel } from "./eigener-titel.js";
+import { zeigeEinfuehrung } from "./einfuehrung.js";
 import { zeigeStatistik } from "./statistik.js";
 import { zeigeSicherung, download, sicherungsName, merkeDaten, istIos } from "./sicherung.js";
 import { planeSicherung, holeSicherungNach, sichereVorUpdate, ordnerMoeglich, waehleOrdner } from "./autosicherung.js";
@@ -90,7 +92,7 @@ async function start() {
   window.addEventListener("mymedialog-gesichert", zeigeOffen);
 
   // Kopfzeile: Logo und Name in der Mitte, links der Knopf fuer die Seitenleiste, rechts Speicherstatus und Name.
-  const EINTRAEGE = [["#/", "bibliothek", "Bibliothek"], ["#/neu", "neu", "Hinzufügen"], ["#/statistik", "statistik", "Statistik"], ["#/teilen", "teilen", "Teilen"], ["#/profile", "profile", "Profile"], ["#/sicherung", "sicherung", "Sicherung"], ["#/einstellungen", "einstellungen", "Einstellungen"]];
+  const EINTRAEGE = [["#/", "bibliothek", "Bibliothek"], ["#/neu", "neu", "Hinzufügen"], ["#/statistik", "statistik", "Statistik"], ["#/teilen", "teilen", "Teilen"], ["#/profile", "profile", "Profile"], ["#/sicherung", "sicherung", "Sicherung"], ["#/einstellungen", "einstellungen", "Einstellungen"], ["#/einfuehrung", "hilfe", "Einführung"]];
   const seitenleiste = h("nav", { class: "seitenleiste", "aria-label": "Hauptmenü" });
   const abdeckung = h("div", { class: "abdeckung", hidden: true });
   const setzeLeiste = (auf) => { seitenleiste.classList.toggle("offen", auf); abdeckung.hidden = !auf; menueKnopf.setAttribute("aria-expanded", String(auf)); };
@@ -123,7 +125,9 @@ async function start() {
     leeren(root);
     const feld = h("input", { type: "text", placeholder: "Dein Name", "aria-label": "Dein Name", maxlength: 40, autofocus: true });
     const nameFehler = h("p", { class: "hinweis fehler", role: "alert" });
-    const ok = async () => { if (!feld.value.trim()) { nameFehler.textContent = "Gib zuerst einen Namen ein. Ein Spitzname reicht."; feld.focus(); return; } bib.setzeName(feld.value); await bib.speichern(); route(); };
+    const ok = async () => { if (!feld.value.trim()) { nameFehler.textContent = "Gib zuerst einen Namen ein. Ein Spitzname reicht."; feld.focus(); return; } bib.setzeName(feld.value); await bib.speichern();
+      // Neu hier: kurze Einfuehrung. Nicht, wenn man ueber einen geteilten Link kam oder schon Titel hat.
+      if (/^#?\/?$/.test(location.hash) && !Object.keys(bib.zustand.titel).length) ctx.ersetze("#/einfuehrung"); else route(); };
     beiEnter(feld, ok);
     // Schon eine Sicherungsdatei (neues Geraet, Daten geloescht)? Dann hier direkt einspielen, ohne erst einen Namen zu waehlen.
     const fehler = h("p", { class: "hinweis fehler", role: "alert" });
@@ -135,7 +139,7 @@ async function start() {
       try {
         if (f.size > 100 * 1024 * 1024) throw new Error("Datei ist zu groß.");
         const vorher = bib.zustand;
-        bib.zustand = importiere(await f.text(), vorher).zustand;
+        bib.zustand = importiere(await ausDatei(await f.text()), vorher).zustand;
         try { await ctx.speichern(); } catch (e) { bib.zustand = vorher; throw e; }
         route();
       } catch (e) { fehler.textContent = "Import nicht möglich: " + e.message.replace(/\.?$/, ".") + " Es wurde nichts verändert."; }
@@ -192,6 +196,7 @@ async function start() {
     else if (teile[0] === "eigen") zeigeEigenenTitel(root, ctx, new URLSearchParams(abfrage || "").get("name") || "", new URLSearchParams(abfrage || "").get("ordner"));
     else if (teile[0] === "statistik") zeigeStatistik(root, ctx);
     else if (teile[0] === "sicherung") zeigeSicherung(root, ctx);
+    else if (teile[0] === "einfuehrung") zeigeEinfuehrung(root, ctx);
     else if (teile[0] === "teilen") zeigeTeilen(root, ctx);
     else if (teile[0] === "profile") zeigeProfile(root, ctx);
     else if (teile[0] === "profil" && teile[1]) zeigeFremdesProfil(root, ctx, sichererName(teile[1]));

@@ -13,9 +13,9 @@ export const SORTIERUNGEN = [
 // Neuestes "Gesehen am" aller Bewertungen, "" ohne Datum.
 export const zuletztGesehen = (t) => (t.sichtungen || []).reduce((d, s) => (s.datum > d ? s.datum : d), "");
 
-export function sortiereTitel(liste, modus) {
+// wert: wonach "Beste/Schlechteste" geht (mit Kategorien-Filter deren Note)
+export function sortiereTitel(liste, modus, wert = gesamtWertung) {
   const l = liste.slice();
-  const wert = (t) => gesamtWertung(t);
   if (modus === "wertung-ab" || modus === "wertung-auf") {
     const f = modus === "wertung-ab" ? -1 : 1;
     return l.sort((a, b) => {

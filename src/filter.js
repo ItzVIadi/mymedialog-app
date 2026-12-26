@@ -1,6 +1,22 @@
 // Filter der Bibliothek: Erscheinungsjahr, Wertung, Favoriten und die Suche in Namen und Notizen.
 import { gesamtWertung } from "./model.js";
 import { passtZuSuche } from "./suchtext.js";
+import { haeufigkeit, istGenreId, kategorieName } from "./categories.js";
+import { GESAMT } from "./model.js";
+
+// Note je Kategorie eines Titels: Mittelwert seiner Bewertungen; wo sie nur in Staffeln oder Folgen steht, deren Mittelwert.
+export function kategorieNote(t, id) {
+  const mittel = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
+  const aus = (x) => (x.punkte && id in x.punkte ? [x.punkte[id]] : []);
+  return mittel((t.sichtungen || []).map((s) => mittel(aus(s)) ?? mittel((s.staffeln || []).flatMap((st) => [st, ...(st.folgen || [])]).flatMap(aus))).filter((w) => w !== null));
+}
+// Mittelwert der gewaehlten Kategorien, null ohne eine davon.
+export function auswahlNote(t, ids) { const w = ids.map((id) => kategorieNote(t, id)).filter((x) => x !== null); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null; }
+// Was in dieser Liste benotet ist (ohne Genres), meistbenutzte zuerst.
+export function kategorieAuswahl(titel, liste) {
+  return [...haeufigkeit(titel)].filter(([id]) => id !== GESAMT && !istGenreId(liste, id)).map(([id, anzahl]) => ({ id, name: kategorieName(liste, id), anzahl }))
+    .sort((a, b) => b.anzahl - a.anzahl || a.name.localeCompare(b.name, "de"));
+}
 
 const jahrVon = (t) => { const n = parseInt(t.jahr, 10); return Number.isInteger(n) ? n : null; };
 const zehnt = (j) => Math.floor(j / 10) * 10 + "er";
@@ -13,14 +29,20 @@ export function jahrWahl(titel) {
   return { jahrzehnte: [...new Set(jahre.map(zehnt))], jahre: jahre.map(String), ohne: j.includes(null) };
 }
 
-export function passtZuFilter(t, { jahr = "", wertung = "", favorit = false } = {}) {
+export function passtZuFilter(t, { jahr = "", wertung = "", favorit = false, kategorien = [], katModus = "alle" } = {}) {
   if (favorit && t.favorit !== true) return false;
   if (jahr) {
     const j = jahrVon(t);
     if (jahr === "ohne" ? j !== null : j === null || (String(j) !== jahr && zehnt(j) !== jahr)) return false;
   }
+  // Mit gewaehlten Kategorien gilt die Wertung fuer sie: "Story" + "ab 8" = Story mindestens 8, "Nicht bewertet" = noch ohne Story-Note.
+  if (kategorien.length) {
+    const hat = kategorien.map((id) => kategorieNote(t, id) !== null), da = katModus === "eines" ? hat.some(Boolean) : hat.every(Boolean);
+    if (wertung === "ohne") return !da;
+    if (!da) return false;
+  }
   if (wertung) {
-    const w = gesamtWertung(t);
+    const w = kategorien.length ? auswahlNote(t, kategorien) : gesamtWertung(t);
     if (wertung === "ohne") return w === null;
     if (w === null) return false;
     return wertung === "unter5" ? w < 5 : w >= Number(wertung);

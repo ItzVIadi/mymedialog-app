@@ -7,7 +7,7 @@ let leiste = null, uhr = null;
 const weg = () => { clearTimeout(uhr); if (leiste) leiste.remove(); leiste = null; };
 function zeigeLeiste(text, knopfText, tun, dauer = 10000) {
   weg();
-  leiste = h("div", { class: "update-leiste rueckgaengig-leiste", role: "status" }, h("span", null, text), knopfText ? h("button", { type: "button", class: "haupt", onclick: () => { weg(); tun(); } }, knopfText) : null);
+  leiste = h("div", { class: "update-leiste rueckgaengig-leiste", role: "status" }, h("span", null, kurz(text)), knopfText ? h("button", { type: "button", class: "haupt", onclick: () => { weg(); tun(); } }, knopfText) : null);
   document.body.append(leiste);
   uhr = setTimeout(weg, dauer);
 }
@@ -55,6 +55,8 @@ export function starteVerlauf(ctx) {
   document.body.append(h("div", { class: "verlauf-knoepfe" }, knopf, vor));
 }
 
+// Lange Namen kuerzen, damit die Leiste schmal bleibt
+const kurz = (text) => text.replace(/„([^“]{31,})“/g, (_, n) => "„" + n.slice(0, 28).trimEnd() + "…“");
 // Nach dem Loeschen: gut sichtbar, 10 Sekunden, auch ueber einen Seitenwechsel. Nimmt denselben Schritt zurueck wie der Pfeil.
 export function zeigeRueckgaengig(ctx, text) {
   const e = ctx.verlauf.naechster();

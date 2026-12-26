@@ -9,7 +9,7 @@ export function kategorienWahl({ ctx, art, hat, fest, umschalten, beiNamen = () 
   const { bib } = ctx, zahl = haeufigkeit(bib.zustand.titel); // einmal beim Oeffnen, damit beim Antippen nichts springt
   const liste = wahlListe({ was: "Kategorie", klasse: "kategorie-wahl", hat, fest, festText: "Schon in dieser Bewertung gewählt",
     gruppen: () => angebot(bib.zustand.kategorien, art, zahl),
-    suche: (q) => { const s = sucheKategorien(bib.zustand.kategorien, q); return { ...s, hinweis: s.genre ? "„" + s.genre + "“ ist ein Genre. Du wählst es oben unter „Genres“ und benotest es im Bereich „Genres“ deiner Bewertung." : null }; },
+    suche: (q) => { const s = sucheKategorien(bib.zustand.kategorien, q); return { ...s, hinweis: s.genre ? "„" + s.genre + "“ ist ein Genre. Du wählst und benotest es weiter oben im Bereich „Genres“." : null }; },
     umschalten: async (e, an) => {
       let id = e.id;
       if (!id) {

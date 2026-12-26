@@ -5,7 +5,8 @@ import { alleGenres, filtereNachGenres } from "../genres.js";
 import { ansichtSteuerung } from "./ansicht.js";
 import { statusVon, setzeStatus, standText } from "../status.js";
 import { standZeile, fertigBewerten } from "./fortschritt.js";
-import { passtZuFilter, jahrWahl, suchTreffer, WERTUNGEN } from "../filter.js";
+import { passtZuFilter, jahrWahl, suchTreffer, WERTUNGEN, auswahlNote, kategorieAuswahl } from "../filter.js";
+import { kategorieName } from "../categories.js";
 import { titelBild } from "./titelbild.js";
 import { symbol } from "./symbole.js";
 import { sicherungsLeiste, verlustLeiste } from "./sicherungsleiste.js";
@@ -62,7 +63,8 @@ export function zeigeBibliothek(root, ctx) {
   let genres = alt.genres || [];
   let ordnerFremd = alt.ordnerFremd || null; // fremde Ansicht: geoeffneter Ordner
   let genreModus = alt.genreModus || "alle";
-  let genreOffen = false;
+  let kats = alt.kats || [], katModus = alt.katModus || "alle"; // Kategorien wie „Story“, nach deren Noten gefiltert wird
+  let listeOffen = null; // "genres" | "kategorien"
   let jahr = alt.jahr || "", wertungAb = alt.wertungAb || "", favorit = !!alt.favorit;
   let inNotiz = new Set(); // Titel, die die Suche nur ueber eine Notiz gefunden hat
   let plusOffen = false;
@@ -82,24 +84,24 @@ export function zeigeBibliothek(root, ctx) {
   const waechter = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) fuelle(scrollY); }, { rootMargin: "0px 0px 300% 0px" }); // weniger als die fuenf Bildschirme oben
   waechter.observe(ende);
   const mehrfach = mehrfachAuswahl(ctx, raster, { neu: () => zeichne(), vorher: schliesse });
-  const kachelAnsicht = ansichtSteuerung(raster, () => { offen = false; genreOffen = false; zeichne(); });
-  listenZu = () => { if (offen || genreOffen || kachelAnsicht.offen) { offen = false; genreOffen = false; kachelAnsicht.schliesse(); zeichne(); } };
+  const kachelAnsicht = ansichtSteuerung(raster, () => { offen = false; listeOffen = null; zeichne(); });
+  listenZu = () => { if (offen || listeOffen || kachelAnsicht.offen) { offen = false; listeOffen = null; kachelAnsicht.schliesse(); zeichne(); } };
   const suchfeld = h("input", { type: "search", value: text, placeholder: "Titel oder Notiz suchen…", "aria-label": "Suche in der Bibliothek", oninput: (e) => { text = e.target.value; zeichne(); } });
   const chips = h("div", { class: "chips" });
   const genreLeiste = h("div", { class: "chips genre-leiste" });
   // Handy: Arten, Sortierung, Genres und Ansicht liegen hinter dem Knopf "Filter"; was gewaehlt ist, bleibt als Chip sichtbar. Am PC steht alles offen da.
   let filterOffen = false;
   const filterFeld = h("div", { class: "filter-feld", id: "filter-feld" });
-  const filterKnopf = h("button", { type: "button", class: "chip filter-knopf", "aria-controls": "filter-feld", onclick: () => { filterOffen = !filterOffen; if (!filterOffen) { offen = false; genreOffen = false; plusOffen = false; kachelAnsicht.schliesse(); } zeichne(); } });
+  const filterKnopf = h("button", { type: "button", class: "chip filter-knopf", "aria-controls": "filter-feld", onclick: () => { filterOffen = !filterOffen; if (!filterOffen) { offen = false; listeOffen = null; plusOffen = false; kachelAnsicht.schliesse(); } zeichne(); } });
   const gewaehlt = h("div", { class: "chips filter-gewaehlt" });
   function zeichneFilter() {
-    const n = (art === "alle" ? 0 : 1) + genres.length + (jahr ? 1 : 0) + (wertungAb ? 1 : 0) + (favorit ? 1 : 0), a = bib.zustand.arten.find((x) => x.id === art);
+    const n = (art === "alle" ? 0 : 1) + genres.length + kats.length + (jahr ? 1 : 0) + (wertungAb ? 1 : 0) + (favorit ? 1 : 0), a = bib.zustand.arten.find((x) => x.id === art);
     filterKnopf.textContent = "Filter" + (n ? " (" + n + ")" : "") + (filterOffen ? " ▴" : " ▾");
     filterKnopf.classList.toggle("aktiv", n > 0);
     filterKnopf.setAttribute("aria-expanded", String(filterOffen));
     filterFeld.classList.toggle("offen", filterOffen);
     const weg = (name, fn) => h("button", { type: "button", class: "chip aktiv klein", "aria-label": "Filter entfernen: " + name, onclick: () => { fn(); zeichne(); } }, name + " ×");
-    leeren(gewaehlt).append(...(art === "alle" ? [] : [weg(a ? a.plural : art, () => { art = "alle"; })]), ...genres.map((g) => weg(g, () => { genres = genres.filter((x) => x !== g); })),
+    leeren(gewaehlt).append(...(art === "alle" ? [] : [weg(a ? a.plural : art, () => { art = "alle"; })]), ...genres.map((g) => weg(g, () => { genres = genres.filter((x) => x !== g); })), ...kats.map((k) => weg(katName(k), () => { kats = kats.filter((x) => x !== k); })),
       ...(favorit ? [weg("Favoriten", () => { favorit = false; })] : []), ...(jahr ? [weg(jahrName(jahr), () => { jahr = ""; })] : []), ...(wertungAb ? [weg("★ " + WERTUNGEN.find(([k]) => k === wertungAb)[1], () => { wertungAb = ""; })] : []));
     gewaehlt.hidden = filterOffen || !n;
   }
@@ -128,13 +130,21 @@ export function zeigeBibliothek(root, ctx) {
   let zeilen = new Map(); // fremde Ansicht: Titel-Kennung -> Abgleich-Zeile
   const fremdesProfil = () => { if (von === "ich") return null; try { return bib.fremdesProfil(von); } catch (_) { return null; } };
 
+  const katListe = () => { const fp = fremdesProfil(); return (fp ? fp.kategorien || [] : []).concat(bib.zustand.kategorien); };
+  const katName = (id) => kategorieName(katListe(), id);
+  // Mit Kategorien-Filter zeigen die Kacheln deren Note, sonst passte die Reihenfolge nicht zu dem, was man sieht.
+  const katWertung = (titel) => {
+    const w = titel.map((t) => auswahlNote(t, kats)).filter((x) => x !== null);
+    return !kats.length || !w.length ? null : h("span", { class: "wertung", title: kats.map(katName).join(", ") }, "★ " + formatWertung(w.reduce((a, b) => a + b, 0) / w.length), h("small", { class: "aus" }, " · " + (kats.length === 1 ? katName(kats[0]) : kats.length + " Kategorien")));
+  };
+
   function fremdKachel(r) {
     const { t, status, mein } = r;
     const w = gesamtWertung(t);
     const dif = unterschied(r);
     const merk = mein && istGeplant(mein);
     const meinW = mein ? gesamtWertung(mein) : null;
-    const wertung = w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w), h("small", { class: "aus", title: woraus(t) }, katKurz(kategorienSpanne(t)))) : h("span", { class: "unbewertet" }, "nicht bewertet");
+    const wertung = katWertung([t]) || (w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w), h("small", { class: "aus", title: woraus(t) }, katKurz(kategorienSpanne(t)))) : h("span", { class: "unbewertet" }, "nicht bewertet"));
     const unten = mein
       ? h("span", { class: "abgleich " + status }, (status === "vielleicht" ? "Vielleicht: " : "") + (merk ? "auf deiner Merkliste" : meinW === null && statusVon(mein) === "schaut" ? "schaust du gerade" : meinW === null && statusVon(mein) === "abgebrochen" ? "hast du abgebrochen" : "Du: " + (meinW !== null ? "★ " + formatWertung(meinW) : "unbewertet") + (dif !== null && dif >= 3 ? " · Unterschied " + formatWertung(dif) : "")))
       : h("button", { class: "sekundaer", onclick: async () => { try { uebernehmeGeplant(bib, t); await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ } zeichne(); } }, "Noch anschauen");
@@ -150,7 +160,7 @@ export function zeigeBibliothek(root, ctx) {
     const w = gesamtWertung(t);
     const profil = "#/titel/" + encodeURIComponent(t.id), status = statusVon(t);
     const wechsel = (neu) => async () => { setzeStatus(bib.zustand, t, neu); try { await ctx.speichern(); } catch (_) {} zeichne(); };
-    const wertung = w !== null ? h("span", { class: "wertung", title: woraus(t) }, "★ " + formatWertung(w), h("small", { class: "aus", title: woraus(t) }, katKurz(kategorienSpanne(t)))) : h("span", { class: "unbewertet" }, "noch nicht bewertet");
+    const wertung = katWertung([t]) || (w !== null ? h("span", { class: "wertung", title: woraus(t) }, "★ " + formatWertung(w), h("small", { class: "aus", title: woraus(t) }, katKurz(kategorienSpanne(t)))) : h("span", { class: "unbewertet" }, "noch nicht bewertet"));
     const punkt = (text, fn, extra = "") => h("button", { type: "button", role: "menuitem", class: "menue-punkt " + extra, onclick: (e) => { e.stopPropagation(); schliesse(); fn(); } }, text);
     const menue = h("div", { class: "schnellmenue", role: "menu", "aria-label": "Schnellmenü für " + t.titel, hidden: true },
       punkt("Profil öffnen", () => ctx.gehe(profil)),
@@ -192,7 +202,7 @@ export function zeigeBibliothek(root, ctx) {
     return mehrfach.merke(h("a", { class: "kachel ordner", href: ziel, "aria-label": "Ordner " + e.name + " öffnen" },
       h("div", { class: "kachel-bild" }, titelBild({ titel: e.name, art: e.erster.art, bild }), h("span", { class: "ordner-zeichen", title: "Ordner mit mehreren Teilen", "aria-hidden": "true" }, symbol("ordner"))),
       h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, anzahlText(bib.zustand.gruppen[e.id], e.anzahl, e.gesehen)),
-        w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet"))), e.titel.map((t) => t.id));
+        katWertung(e.titel) || (w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet")))), e.titel.map((t) => t.id));
   }
 
   function zeichne() {
@@ -219,7 +229,7 @@ export function zeigeBibliothek(root, ctx) {
     chips.append(chip("alle", "Alle"), ...oben.map((a) => chip(a.id, a.plural)));
     if (mehr.length) {
       const aktivInMehr = mehr.find((a) => a.id === art);
-      const knopf = h("button", { class: "chip" + (aktivInMehr ? " aktiv" : ""), "aria-expanded": String(offen), "aria-haspopup": "listbox", onclick: () => { offen = !offen; if (offen) { genreOffen = false; kachelAnsicht.schliesse(); } zeichne(); } }, (aktivInMehr ? aktivInMehr.plural : "mehr") + " ▾");
+      const knopf = h("button", { class: "chip" + (aktivInMehr ? " aktiv" : ""), "aria-expanded": String(offen), "aria-haspopup": "listbox", onclick: () => { offen = !offen; if (offen) { listeOffen = null; kachelAnsicht.schliesse(); } zeichne(); } }, (aktivInMehr ? aktivInMehr.plural : "mehr") + " ▾");
       const wrap = h("div", { class: "mehr-wrap" }, knopf);
       if (offen) wrap.append(h("div", { class: "mehr-liste", role: "listbox" }, mehr.map((a) => h("button", { role: "option", class: "mehr-eintrag" + (art === a.id ? " aktiv" : ""), onclick: () => { art = a.id; offen = false; zeichne(); } }, a.plural, h("span", { class: "zahl" }, String(alleTitel.filter((x) => x.art === a.id).length))))));
       chips.append(wrap);
@@ -242,20 +252,27 @@ export function zeigeBibliothek(root, ctx) {
     leeren(genreLeiste);
     const verfuegbar = alleGenres(alleTitel);
     genres = genres.filter((g) => verfuegbar.some((v) => v.name === g)); // entfernte Genres nicht mehr filtern
-    const gKnopf = h("button", { class: "chip" + (genres.length ? " aktiv" : ""), "aria-expanded": String(genreOffen), onclick: () => { genreOffen = !genreOffen; if (genreOffen) { offen = false; kachelAnsicht.schliesse(); } zeichne(); } }, "Genres" + (genres.length ? " (" + genres.length + ")" : "") + " ▾");
-    const gWrap = h("div", { class: "mehr-wrap" }, gKnopf);
-    if (genreOffen) {
-      const modus = h("div", { class: "modus" },
-        h("button", { class: "chip" + (genreModus === "alle" ? " aktiv" : ""), onclick: () => { genreModus = "alle"; zeichne(); } }, "Alle gewählten"),
-        h("button", { class: "chip" + (genreModus === "eines" ? " aktiv" : ""), onclick: () => { genreModus = "eines"; zeichne(); } }, "Eines davon"));
-      const liste = verfuegbar.length
-        ? verfuegbar.map((g) => h("label", { class: "mehr-eintrag" }, h("input", { type: "checkbox", value: g.name, checked: genres.includes(g.name), onchange: (e) => { genres = e.target.checked ? genres.concat([g.name]) : genres.filter((x) => x !== g.name); zeichne(); } }), h("span", { class: "gname" }, g.name), h("span", { class: "zahl" }, String(g.anzahl))))
-        : [h("p", { class: "leer" }, "Noch keine Genres. Sie kommen mit den Titeln, oder du fügst eigene im Profil hinzu.")];
-      gWrap.append(h("div", { class: "mehr-liste genre-liste" }, modus, h("div", { class: "genre-scroll" }, liste), genres.length ? h("button", { class: "link", onclick: () => { genres = []; zeichne(); } }, "Auswahl zurücksetzen") : null));
-    }
-    genreLeiste.append(gWrap, weitereFilter, ...genres.map((g) => h("button", { class: "chip aktiv klein", title: "Entfernen", onclick: () => { genres = genres.filter((x) => x !== g); zeichne(); } }, g + " ×")));
-    if (genres.length > 1) genreLeiste.append(h("span", { class: "hinweis" }, genreModus === "alle" ? "Titel mit allen gewählten Genres" : "Titel mit mindestens einem der Genres"));
-    genreLeiste.append(kachelAnsicht.menue);
+    const katVerfuegbar = kategorieAuswahl(alleTitel, katListe());
+    kats = kats.filter((k) => katVerfuegbar.some((v) => v.id === k));
+    // Aufklappliste zum Anhaken, gleich fuer Genres und Kategorien
+    const filterListe = (art, name, eintraege, gewaehlt, setze, modus, setzeModus, leerText) => {
+      const auf = listeOffen === art;
+      const wrap = h("div", { class: "mehr-wrap" }, h("button", { class: "chip" + (gewaehlt.length ? " aktiv" : ""), "data-liste": art, "aria-expanded": String(auf), onclick: () => { listeOffen = auf ? null : art; if (!auf) { offen = false; kachelAnsicht.schliesse(); } zeichne(); } }, name + (gewaehlt.length ? " (" + gewaehlt.length + ")" : "") + " ▾"));
+      if (auf) wrap.append(h("div", { class: "mehr-liste genre-liste" },
+        eintraege.length ? h("div", { class: "modus" }, [["alle", "Alle gewählten"], ["eines", "Eines davon"]].map(([k, n]) => h("button", { class: "chip" + (modus === k ? " aktiv" : ""), "aria-pressed": String(modus === k), onclick: () => { setzeModus(k); zeichne(); } }, n))) : null,
+        h("div", { class: "genre-scroll" }, eintraege.length ? eintraege.map((e) => h("label", { class: "mehr-eintrag" }, h("input", { type: "checkbox", value: e.id, checked: gewaehlt.includes(e.id), onchange: (x) => { setze(x.target.checked ? gewaehlt.concat([e.id]) : gewaehlt.filter((y) => y !== e.id)); zeichne(); } }), h("span", { class: "gname" }, e.name), h("span", { class: "zahl" }, String(e.anzahl)))) : h("p", { class: "leer" }, leerText)),
+        gewaehlt.length ? h("button", { class: "link", onclick: () => { setze([]); zeichne(); } }, "Auswahl zurücksetzen") : null));
+      return wrap;
+    };
+    const weg = (name, fn) => h("button", { class: "chip aktiv klein", title: "Entfernen", onclick: () => { fn(); zeichne(); } }, name + " ×");
+    genreLeiste.append(...[
+      filterListe("genres", "Genres", verfuegbar.map((g) => ({ id: g.name, name: g.name, anzahl: g.anzahl })), genres, (l) => { genres = l; }, genreModus, (m) => { genreModus = m; }, "Noch keine Genres. Sie kommen mit den Titeln, oder du wählst eigene auf der Seite eines Titels."),
+      filterListe("kategorien", "Kategorien", katVerfuegbar, kats, (l) => { kats = l; }, katModus, (m) => { katModus = m; }, "Noch keine Kategorie benotet. Sobald du zum Beispiel „Story“ benotest, filterst du hier danach."),
+      weitereFilter, kachelAnsicht.menue,
+      ...genres.map((g) => weg(g, () => { genres = genres.filter((x) => x !== g); })), ...kats.map((k) => weg(katName(k), () => { kats = kats.filter((x) => x !== k); })),
+      genres.length > 1 ? h("span", { class: "hinweis" }, genreModus === "alle" ? "Titel mit allen gewählten Genres" : "Titel mit mindestens einem der Genres") : null,
+      kats.length > 1 ? h("span", { class: "hinweis" }, katModus === "alle" ? "Titel mit Noten in allen gewählten Kategorien" : "Titel mit einer Note in mindestens einer der Kategorien") : null,
+    ].filter(Boolean));
     const neueListe = genreLeiste.querySelector(".genre-scroll");
     if (neueListe) { neueListe.scrollTop = stelle; const f = fokus !== null && [...neueListe.querySelectorAll("input")].find((x) => x.value === fokus); if (f) f.focus({ preventScroll: true }); }
     zeichneWeitere(alleTitel, !!fp);
@@ -264,10 +281,12 @@ export function zeigeBibliothek(root, ctx) {
     const q = text.trim();
     inNotiz = new Set();
     const gefunden = (t) => { if (!q) return true; const r = suchTreffer(t, q, ((bib.zustand.gruppen || {})[t.gruppe] || {}).name || ""); if (r === "notiz") inNotiz.add(t.id); return !!r; };
-    const gefiltert = alleTitel.filter((t) => (art === "alle" || t.art === art) && passtZuFilter(t, { jahr, wertung: wertungAb, favorit }) && gefunden(t));
+    const gefiltert = alleTitel.filter((t) => (art === "alle" || t.art === art) && passtZuFilter(t, { jahr, wertung: wertungAb, favorit, kategorien: kats, katModus }) && gefunden(t));
     let liste = filtereNachGenres(gefiltert, genres, genreModus);
+    const wertT = kats.length ? (t) => auswahlNote(t, kats) : undefined;
+    const wertE = kats.length ? (e) => { const w = (e.typ === "ordner" ? e.titel : [e.t]).map(wertT).filter((x) => x !== null); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null; } : undefined;
     if (fp && sortFremd === "unterschied") liste = liste.slice().sort((a, b) => (unterschied(zeilen.get(b.id)) ?? -1) - (unterschied(zeilen.get(a.id)) ?? -1) || a.titel.localeCompare(b.titel, "de"));
-    else liste = sortiereTitel(liste, fp ? sortFremd : sortierung);
+    else liste = sortiereTitel(liste, fp ? sortFremd : sortierung, wertT);
     const gesamt = alleTitel.length;
     if (!liste.length) {
       raster.append(h("p", { class: "leer" }, fp ? "Hier ist nichts, was zu deiner Auswahl passt." : ansicht === "geplant" && !gesamt ? "Hier landen Titel, die du noch anschauen willst. Beim Hinzufügen oder im Profil eines anderen wählst du „Noch anschauen“." : ansicht === "schaut" && !gesamt ? "Hier landet, was du gerade schaust, mit deinem Stand („Folge 7 von 12“). Wähle beim Hinzufügen „Schaue gerade“ oder ändere den Status auf der Seite eines Titels." : gesamt ? "Nichts gefunden." : "Noch leer. Tippe auf „Hinzufügen“ und suche deinen ersten Titel."));
@@ -275,16 +294,16 @@ export function zeigeBibliothek(root, ctx) {
       if (knoepfe.length) raster.append(h("div", { class: "leer-knoepfe" }, knoepfe));
       return;
     }
-    if (fp) { zeichneFremde(fp, liste); return; }
+    if (fp) { zeichneFremde(fp, liste, wertE); return; }
     // Was gerade laeuft, steht einzeln da (nicht im Ordner), damit "+1 Folge" direkt erreichbar ist.
     if (ansicht === "schaut") { inPortionen(liste, kachel, (t) => [t.id]); return; }
     const eintraege = gruppiere(liste, bib.zustand.gruppen);
     // Anzahl und Wertung eines Ordners zaehlen alle seine Titel, nicht nur die in diesem Reiter
     for (const e of eintraege) if (e.typ === "ordner") zaehleGanz(e, bib.zustand);
-    inPortionen(sortiereEintraege(eintraege, sortierung), (e) => (e.typ === "ordner" ? ordnerKachel(e) : kachel(e.t)), (e) => (e.typ === "ordner" ? e.titel.map((t) => t.id) : [e.t.id]));
+    inPortionen(sortiereEintraege(eintraege, sortierung, wertE), (e) => (e.typ === "ordner" ? ordnerKachel(e) : kachel(e.t)), (e) => (e.typ === "ordner" ? e.titel.map((t) => t.id) : [e.t.id]));
   }
   // Fremde Bibliothek: Ordner des anderen als eine Kachel, Antippen zeigt ihren Inhalt.
-  function zeichneFremde(fp, liste) {
+  function zeichneFremde(fp, liste, wertE) {
     const ordner = fp.gruppen || {};
     if (ordnerFremd && ordner[ordnerFremd]) {
       raster.append(h("div", { class: "ordner-kopf" }, h("button", { type: "button", class: "link", onclick: () => { ordnerFremd = null; zeichne(); } }, "← Alle Titel"), h("strong", null, ordner[ordnerFremd].name)));
@@ -292,12 +311,12 @@ export function zeigeBibliothek(root, ctx) {
       return;
     }
     // Gleich einsortiert wie in der eigenen Bibliothek (Ordner nach Schnitt bzw. Name); "Unterschied" behaelt seine Reihenfolge.
-    inPortionen(sortiereEintraege(gruppiere(liste, ordner), sortFremd), (e) => {
+    inPortionen(sortiereEintraege(gruppiere(liste, ordner), sortFremd, wertE), (e) => {
       if (e.typ !== "ordner") return fremdKachel(zeilen.get(e.t.id));
       const gid = e.id, drin = e.titel, w = e.gesamt;
       return h("button", { type: "button", class: "kachel ordner", "aria-label": "Ordner " + ordner[gid].name + " öffnen", onclick: () => { ordnerFremd = gid; zeichne(); } },
         h("div", { class: "kachel-bild" }, (() => { const b = drin.map((x) => (zeilen.get(x.id).mein || {}).bild).find(Boolean); return titelBild({ titel: ordner[gid].name, art: drin[0].art, bild: b }); })(), h("span", { class: "ordner-zeichen", "aria-hidden": "true" }, symbol("ordner"))),
-        h("div", { class: "kachel-text" }, h("strong", null, ordner[gid].name), h("span", null, drin.length + " Titel"), w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "nicht bewertet")));
+        h("div", { class: "kachel-text" }, h("strong", null, ordner[gid].name), h("span", null, drin.length + " Titel"), katWertung(drin) || (w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "nicht bewertet"))));
     }, () => []);
   }
   // Zum Hinzufuegen, ohne den Umweg ueber das Menue. Was hier schon in der Suche steht, wird dort gleich gesucht.
@@ -313,7 +332,7 @@ export function zeigeBibliothek(root, ctx) {
     if (!q) return [];
     const passt = alle.filter((t) => suchTreffer(t, q, ((bib.zustand.gruppen || {})[t.gruppe] || {}).name || ""));
     const da = REITER.map(([k, name]) => [k, name, passt.filter((t) => reiterVon(t) === k).length]).filter(([, , n]) => n);
-    return [...da.map(([k, name, n]) => h("button", { type: "button", class: "sekundaer", onclick: () => { ansicht = k; art = "alle"; genres = []; jahr = ""; wertungAb = ""; favorit = false; zeichne(); } }, (k === ansicht ? "Ohne Filter" : "In „" + name + "“") + ": " + n + " Treffer")),
+    return [...da.map(([k, name, n]) => h("button", { type: "button", class: "sekundaer", onclick: () => { ansicht = k; art = "alle"; genres = []; kats = []; jahr = ""; wertungAb = ""; favorit = false; zeichne(); } }, (k === ansicht ? "Ohne Filter" : "In „" + name + "“") + ": " + n + " Treffer")),
       h("a", { class: "knopf-link", href: "#/neu", onclick: zumHinzufuegen }, "„" + (q.length > 30 ? q.slice(0, 29) + "…" : q) + "“ hinzufügen")];
   }
   const umschalter = h("div", { class: "umschalter", role: "tablist" });
@@ -323,7 +342,7 @@ export function zeigeBibliothek(root, ctx) {
     const fremde = bib.fremdeProfile();
     if (fremde.length) {
       umschalter.append(h("label", { class: "profilwahl" }, "Bibliothek von ",
-        h("select", { "aria-label": "Bibliothek von", onchange: (e) => { von = e.target.value; ordnerFremd = null; art = "alle"; genres = []; beziehung = "alle"; zeichne(); } },
+        h("select", { "aria-label": "Bibliothek von", onchange: (e) => { von = e.target.value; ordnerFremd = null; art = "alle"; genres = []; kats = []; beziehung = "alle"; zeichne(); } },
           h("option", { value: "ich", selected: von === "ich" }, "mir"), ...fremde.map((f) => h("option", { value: f.profilId, selected: von === f.profilId }, f.name))),
         info("Hier siehst du die Titel eines anderen Profils so, wie du deine eigene Bibliothek siehst: mit Suche, Filtern und Sortierung. Dazu zeigt die App bei jedem Titel, ob du ihn hast und wie du ihn bewertet hast. „Beide gesehen“ zeigt, was ihr beide schon geschaut habt, „Größter Unterschied zu mir“ sortiert nach dem größten Abstand der Wertungen. Was dir fehlt, legst du mit „Noch anschauen“ auf deine Merkliste.")));
     }
@@ -337,7 +356,7 @@ export function zeigeBibliothek(root, ctx) {
     const alle = Object.values(bib.zustand.titel);
     const zahlVon = (k) => alle.filter((t) => reiterVon(t) === k).length;
     for (const [k, name, zahl] of REITER.map(([k, name]) => [k, name, zahlVon(k)]))
-      umschalter.append(h("button", { type: "button", role: "tab", class: "chip" + (ansicht === k ? " aktiv" : ""), "aria-selected": String(ansicht === k), onclick: () => { ansicht = k; art = "alle"; genres = []; zeichne(); } }, name + " ", h("span", { class: "zahl" }, "(" + zahl + ")")));
+      umschalter.append(h("button", { type: "button", role: "tab", class: "chip" + (ansicht === k ? " aktiv" : ""), "aria-selected": String(ansicht === k), onclick: () => { ansicht = k; art = "alle"; genres = []; kats = []; zeichne(); } }, name + " ", h("span", { class: "zahl" }, "(" + zahl + ")")));
     umschalter.append(info("„Angeschaut“ sind Titel, die du schon gesehen hast und bewertest; dort steht auch Abgebrochenes. „Schaue gerade“ merkt sich, bei welcher Folge du bist. „Noch anschauen“ ist deine Merkliste: Dort stehen Titel ohne Bewertung, sie zählen in keinem Mittelwert und werden nicht geteilt. Im Schnellmenü eines Titels (Text antippen) oder auf seiner Seite änderst du den Status. Mehrere auf einmal: Halte einen Titel lange gedrückt, tippe weitere an und wähle unten, was damit passieren soll."));
   }
   root.append(verlustLeiste(ctx.bib.zustand) || "", sicherungsLeiste(ctx) || "", h("div", { class: "bib-kopf" }, h("h2", null, "Bibliothek"), neuKnopf), umschalter,
@@ -346,5 +365,5 @@ export function zeigeBibliothek(root, ctx) {
   zeichne();
   if (alt.y) { fuelle(alt.y); scrollTo(0, alt.y); }
   ctx.beimSchliessen.add(() => waechter.disconnect());
-  ctx.beimSchliessen.add(() => { ctx.bibliothekAnsicht = { von, beziehung, sortFremd, ansicht, art, text, genres, ordnerFremd, genreModus, jahr, wertungAb, favorit, y: scrollY }; });
+  ctx.beimSchliessen.add(() => { ctx.bibliothekAnsicht = { von, beziehung, sortFremd, ansicht, art, text, genres, ordnerFremd, genreModus, kats, katModus, jahr, wertungAb, favorit, y: scrollY }; });
 }

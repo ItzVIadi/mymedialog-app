@@ -1,8 +1,12 @@
 import { FORMATE } from "./exportimport.js";
 // Reine Logik der automatischen Sicherung (Ordner auf dem Geraet und Verlauf in der App).
 
-// Ein Dateiplatz je Wochentag (1 = Montag): sieben Tage Rueckblick, und ein abgebrochener Schreibvorgang trifft nur den heutigen.
-export const autoName = (datum) => "mymedialog-auto-" + (datum.getDay() || 7) + ".json";
+// Hoechstens zwei Dateien (Nutzerwunsch): der neueste Stand und einer, der etwa eine Woche alt ist. Beide werden immer ersetzt.
+export const DATEI = "MyMedialog-Sicherung.json", VORHER = "MyMedialog-Sicherung-vorher.json";
+export const istTagesdatei = (name) => /^mymedialog-auto-[1-7]\.json$/.test(name); // so hiessen sie bis 0.15.10
+export const VORHER_TAGE = 7;
+// Ist die aeltere Datei wieder dran? `zuletzt` = ISO-Zeit, wann sie geschrieben wurde
+export const vorherFaellig = (zuletzt, jetzt = Date.now()) => !(jetzt - Date.parse(zuletzt || "") < VORHER_TAGE * 864e5);
 
 export const lohntSich = (zustand) => Object.keys((zustand && zustand.titel) || {}).length > 0;
 
@@ -12,7 +16,7 @@ export function neuesteSicherung(dateien) {
   for (const d of dateien || []) {
     try {
       const o = JSON.parse(d.data);
-      if (o && FORMATE.includes(o.format) && o.zustand && String(o.exportiertAm) > zeit) { beste = d; zeit = String(o.exportiertAm); }
+      if (o && FORMATE.includes(o.format) && (o.zustand || o.daten) && String(o.exportiertAm) > zeit) { beste = d; zeit = String(o.exportiertAm); }
     } catch (_) { /* beschaedigte Datei: ueberspringen */ }
   }
   return beste;
