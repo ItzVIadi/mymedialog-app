@@ -18,18 +18,6 @@ export function h(tag, attrs, ...kinder) {
 export function beiEnter(feld, fn) { feld.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!e.repeat) fn(); } }); return feld; }
 export function leeren(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
 
-// Ein unberuehrter Regler steht schon auf 5: ein Klick darauf aendert nichts und loest kein input/change aus, soll aber zaehlen.
-export function klickZaehlt(regler) {
-  const zaehle = () => {
-    if (!regler.classList.contains("ungesetzt")) return;
-    regler.dispatchEvent(new Event("input", { bubbles: true }));
-    regler.dispatchEvent(new Event("change", { bubbles: true }));
-  };
-  regler.addEventListener("click", zaehle);
-  // Finger: Android meldet beim Tipp auf die 5 keinen Klick. Beim Scrollen kommt pointercancel statt pointerup.
-  regler.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") setTimeout(zaehle, 0); });
-}
-
 // Wohin der Erklaerungstext kommt: als eigener Block unter die Zeile mit dem Knopf. Stuende er in der Zeile (oder in einer
 // Flex-Reihe), wuerde er den Knopf beim Oeffnen verschieben. Liefert [Elternelement, davor einfuegen].
 function platzDarunter(el) {

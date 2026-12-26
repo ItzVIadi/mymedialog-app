@@ -11,5 +11,7 @@ export function ohneBild(art, name, klasse = "") {
   el.style.setProperty("--ton", farbton(art));
   return el;
 }
+// data-titel: hier setzt bildsuche.js ein nachgeladenes Bild ein.
+const mitKennung = (el, id) => { if (id) el.dataset.titel = id; return el; };
 // data-art: laedt das Bild nicht, setzt app.js damit die passende Flaeche ein.
-export const titelBild = (t, { bild = t.bild, klein = false } = {}) => (bild ? h("img", { src: bild, alt: "", loading: "lazy", "data-art": t.art }) : ohneBild(t.art, t.titel, klein ? "klein" : ""));
+export const titelBild = (t, { bild = t.bild, klein = false } = {}) => (bild ? h("img", { src: bild, alt: "", loading: "lazy", "data-art": t.art }) : mitKennung(ohneBild(t.art, t.titel, klein ? "klein" : ""), t.id));

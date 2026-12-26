@@ -200,7 +200,7 @@ export function zeigeBibliothek(root, ctx) {
     const w = e.gesamt;
     const bild = e.bild || e.erster.bild;
     return mehrfach.merke(h("a", { class: "kachel ordner", href: ziel, "aria-label": "Ordner " + e.name + " öffnen" },
-      h("div", { class: "kachel-bild" }, titelBild({ titel: e.name, art: e.erster.art, bild }), h("span", { class: "ordner-zeichen", title: "Ordner mit mehreren Teilen", "aria-hidden": "true" }, symbol("ordner"))),
+      h("div", { class: "kachel-bild" }, titelBild({ id: e.erster.id, titel: e.name, art: e.erster.art, bild }), h("span", { class: "ordner-zeichen", title: "Ordner mit mehreren Teilen", "aria-hidden": "true" }, symbol("ordner"))),
       h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, anzahlText(bib.zustand.gruppen[e.id], e.anzahl, e.gesehen)),
         katWertung(e.titel) || (w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet")))), e.titel.map((t) => t.id));
   }
@@ -315,7 +315,7 @@ export function zeigeBibliothek(root, ctx) {
       if (e.typ !== "ordner") return fremdKachel(zeilen.get(e.t.id));
       const gid = e.id, drin = e.titel, w = e.gesamt;
       return h("button", { type: "button", class: "kachel ordner", "aria-label": "Ordner " + ordner[gid].name + " öffnen", onclick: () => { ordnerFremd = gid; zeichne(); } },
-        h("div", { class: "kachel-bild" }, (() => { const b = drin.map((x) => (zeilen.get(x.id).mein || {}).bild).find(Boolean); return titelBild({ titel: ordner[gid].name, art: drin[0].art, bild: b }); })(), h("span", { class: "ordner-zeichen", "aria-hidden": "true" }, symbol("ordner"))),
+        h("div", { class: "kachel-bild" }, (() => { const b = drin.map((x) => (zeilen.get(x.id).mein || {}).bild).find(Boolean); return titelBild({ id: drin[0].id, titel: ordner[gid].name, art: drin[0].art, bild: b }); })(), h("span", { class: "ordner-zeichen", "aria-hidden": "true" }, symbol("ordner"))),
         h("div", { class: "kachel-text" }, h("strong", null, ordner[gid].name), h("span", null, drin.length + " Titel"), katWertung(drin) || (w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "nicht bewertet"))));
     }, () => []);
   }

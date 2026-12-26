@@ -2,14 +2,16 @@
 import { h } from "./dom.js";
 
 // hat(): gewaehlte Kennungen, fest(): davon nicht abwaehlbare, festText: warum nicht.
-// gruppen(): {oben, rest} mit je {name, eintraege: [{id, name}]}; suche(text): {treffer, neu, hinweis} (neu = als eigener Eintrag anlegbar).
+// gruppen(): {oben, rest} (rest = Gruppen anderer Arten, stehen darunter) mit je {name, eintraege: [{id, name}]}; suche(text): {treffer, neu, hinweis} (neu = als eigener Eintrag anlegbar).
 // umschalten(eintrag, an) speichert (id fehlt bei einer eigenen Eingabe); danach zeichnet sich die Liste selbst neu.
+// Kopf der aufklappbaren Auswahl: ein deutlicher Knopf ueber den Noten (Nutzerwunsch 2026-12-26). Der Text wechselt per CSS.
+export const auswahlKopf = (was) => h("summary", null, h("span", { class: "wenn-zu" }, "Weitere " + was + " anzeigen"), h("span", { class: "wenn-auf" }, was + " ausblenden"));
+
 export function wahlListe({ was, klasse = "", hat, fest = () => [], festText = "", gruppen, suche, umschalten }) {
   const klein = (l) => new Set(l.map((x) => x.toLowerCase()));
   const platzhalter = was + " suchen oder " + (was === "Genre" ? "eigenes" : "eigene") + " eingeben";
   const feld = h("input", { type: "search", maxlength: 30, placeholder: was === "Genre" ? "Suchen oder eigenes eingeben" : "Suchen oder eigene eingeben", "aria-label": platzhalter, oninput: () => zeichne() });
   const platz = h("div", { class: "genre-gruppen" }), fehler = h("p", { class: "hinweis fehler", role: "alert" });
-  let restOffen = false;
   const finde = (id) => [...platz.querySelectorAll(".chip")].find((x) => x.dataset.wahl === id), oben = (b) => b.getBoundingClientRect().top;
   // Zeichnet neu und haelt das Angetippte unter dem Finger, auch wenn darueber etwas dazukam. aendere() laeuft bis zu seinem ersten await.
   const haltend = (id, aendere) => {
@@ -44,8 +46,7 @@ export function wahlListe({ was, klasse = "", hat, fest = () => [], festText = "
       return;
     }
     const { oben, rest } = gruppen();
-    platz.replaceChildren(...[...oben.map(gruppe),
-      rest.length ? h("details", { open: restOffen, ontoggle: (e) => { restOffen = e.target.open; } }, h("summary", null, "Weitere: " + rest.map((g) => g.name).join(", ")), rest.map(gruppe)) : null].filter(Boolean));
+    platz.replaceChildren(...oben.concat(rest).map(gruppe).filter(Boolean));
   }
   feld.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); const b = platz.querySelector(".eigener-eintrag"); if (b) b.click(); } });
   zeichne();

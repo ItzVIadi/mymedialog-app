@@ -1,5 +1,6 @@
 // Design und eigener Hintergrund anwenden und einstellen. Gilt nur fuer dieses Geraet: Wahl in localStorage, Bild in IndexedDB ("hintergrundbild").
 import { h, info } from "./dom.js";
+import { gleiter } from "./regler.js";
 import { bildAusDatei } from "../bild.js";
 import { DESIGNS, GRUND, lesbareFarbe, schleierFuer, pruefeAussehen, helligkeit } from "../aussehen.js";
 
@@ -74,7 +75,7 @@ export function aussehenAbschnitt(ctx) {
       const hinweis = h("p", { class: "hinweis" }), warne = () => { hinweis.textContent = schleier() < auto - 0.02 ? "So kann Text auf dem Bild schwer lesbar sein." : ""; };
       const regler = h("input", { type: "range", min: 0, max: 95, step: 1, value: Math.round(schleier() * 100), "aria-label": d === "hell" ? "Bild aufhellen" : "Bild abdunkeln", oninput: () => { a.schleier = Number(regler.value) / 100; wendeAn(); warne(); }, onchange: () => setze({ schleier: Number(regler.value) / 100 }) });
       warne();
-      teile.push(h("label", { class: "bild-regler" }, d === "hell" ? "Bild aufhellen" : "Bild abdunkeln", regler), hinweis,
+      teile.push(h("label", { class: "bild-regler" }, d === "hell" ? "Bild aufhellen" : "Bild abdunkeln", gleiter(regler)), hinweis,
         h("div", { class: "zeile" }, h("button", { type: "button", class: "sekundaer", onclick: () => datei.click() }, "Anderes Bild"), a.schleier !== null ? h("button", { type: "button", class: "sekundaer", onclick: () => setze({ schleier: null }) }, "Automatisch") : null,
           h("button", { type: "button", class: "link", onclick: async () => { try { await ctx.adapter.delete(BILD); } catch (_) {} bild = null; setze({ hintergrund: "standard" }); } }, "Bild entfernen")));
     }

@@ -37,7 +37,7 @@ input::placeholder{text-overflow:ellipsis}input:placeholder-shown{text-overflow:
 .alt,.genres{color:var(--leise)}
 .sicherung{margin-top:32px;color:var(--leise);font-size:14px}
 button.link{background:var(--card);border:1px solid var(--rand);border-radius:10px;color:var(--text);text-decoration:none;padding:7px 13px}
-button.link:hover{border-color:var(--akzent)}
+@media (hover:hover) and (pointer:fine){button.link:hover{border-color:var(--akzent)}}
 .leiste{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 select{padding:8px 10px;border-radius:10px;border:1px solid var(--rand);background:var(--card);color:var(--text);font:inherit}
 
@@ -70,13 +70,13 @@ input[type=range].ungesetzt{opacity:.45}
 .zurueck{display:inline-block;margin-bottom:8px}
 
 .chips{align-items:center}
-.chip:hover{border-color:var(--akzent)}
+@media (hover:hover) and (pointer:fine){.chip:hover{border-color:var(--akzent)}}
 .plus-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%}
 .plus-form input{flex:1;min-width:180px;padding:8px 12px;border-radius:10px;border:1px solid var(--rand);background:var(--card);color:var(--text);font:inherit}
 .mehr-wrap{position:relative}
 .mehr-liste{position:absolute;top:110%;left:0;z-index:10;min-width:200px;max-height:240px;overflow-y:auto;background:var(--card);border:1px solid var(--rand);border-radius:12px;box-shadow:0 8px 24px #0008;display:flex;flex-direction:column;padding:4px}
 .mehr-eintrag{display:flex;justify-content:space-between;gap:12px;text-align:left;padding:8px 10px;border:0;border-radius:8px;background:none}
-.mehr-eintrag:hover,.mehr-eintrag.aktiv{background:var(--wahl)}
+.mehr-eintrag.aktiv{background:var(--wahl)}@media (hover:hover) and (pointer:fine){.mehr-eintrag:hover{background:var(--wahl)}}
 .zahl{color:var(--leise)}
 
 .status{font-size:13px;color:var(--leise);white-space:nowrap}
@@ -116,11 +116,11 @@ label.mehr-eintrag .gname{flex:1}
 .kachel-bild{display:block}
 .kachel-unten{position:relative}
 .kachel-text{width:100%;text-align:left;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer}
-.kachel-text:hover,.kachel-text:focus-visible{background:var(--hauch)}
+.kachel-text:focus-visible{background:var(--hauch)}@media (hover:hover) and (pointer:fine){.kachel-text:hover{background:var(--hauch)}}
 .schnellmenue{position:fixed;z-index:55;overflow-y:auto;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--rand);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5);padding:4px}
 .schnellmenue[hidden]{display:none}
 .menue-punkt{background:transparent;border:0;color:var(--text);text-align:left;padding:10px;border-radius:8px;font:inherit;cursor:pointer;min-height:40px}
-.menue-punkt:hover,.menue-punkt:focus-visible{background:var(--hauch)}
+.menue-punkt:focus-visible{background:var(--hauch)}@media (hover:hover) and (pointer:fine){.menue-punkt:hover{background:var(--hauch)}}
 .menue-punkt.gefahr{color:var(--rot)}
 .kachel img{display:block}
 .auto-sicherungen,.von-hand{margin-top:20px}
@@ -160,7 +160,7 @@ label.mehr-eintrag .gname{flex:1}
 .seitenleiste{position:fixed;left:0;top:var(--kopf-h);bottom:0;width:56px;padding:6px 0 calc(6px + env(safe-area-inset-bottom));background:var(--card);border-right:1px solid var(--rand);z-index:7;overflow:hidden auto;scrollbar-width:none;transition:width .18s ease;display:flex;flex-direction:column;gap:2px}
 .seitenleiste.offen{width:220px;box-shadow:4px 0 18px rgba(0,0,0,.35)}
 .seitenleiste a{display:flex;align-items:center;gap:14px;padding:11px 16px 11px 13px;color:var(--text);white-space:nowrap;border-left:3px solid transparent}
-.seitenleiste a:hover{background:rgba(106,167,255,.1)}
+@media (hover:hover) and (pointer:fine){.seitenleiste a:hover{background:rgba(106,167,255,.1)}}
 .seitenleiste a.aktiv{border-left-color:var(--akzent);background:rgba(106,167,255,.15)}
 .seitenleiste .symbol{width:24px;text-align:center;font-size:18px;flex:none}
 .seitenleiste .text{opacity:0;transition:opacity .12s}.seitenleiste.offen .text{opacity:1}
@@ -179,7 +179,7 @@ html:has(.scanner){overflow:hidden}
 
 button.link.gefahr{color:var(--rot);border-color:rgba(255,138,138,.4)}
 .menue-hinweis{display:inline-block;margin-top:6px;padding:3px 10px;font-size:12px;background:var(--rand);border:1px solid var(--rand);border-radius:8px;box-shadow:0 1px 0 rgba(255,255,255,.06)}
-.kachel-text .menue-hinweis{color:var(--text)}.kachel-text:hover .menue-hinweis,.kachel-text[aria-expanded=true] .menue-hinweis{border-color:var(--akzent)}
+.kachel-text .menue-hinweis{color:var(--text)}.kachel-text[aria-expanded=true] .menue-hinweis{border-color:var(--akzent)}@media (hover:hover) and (pointer:fine){.kachel-text:hover .menue-hinweis{border-color:var(--akzent)}}
 .treffer-zeile .schon{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:rgba(127,217,154,.15);color:var(--gruen);font-size:12px;width:fit-content}
 .treffer-zeile.vorhanden{opacity:.85}
 
@@ -208,7 +208,7 @@ a.knopf-link{display:inline-block;padding:8px 14px;border-radius:10px;border:1px
 
 .aktion-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0}
 .aktion-zeile .hinweis{margin:0;flex:1;min-width:200px}
-a.knopf-link{color:var(--text)}a.knopf-link:hover{border-color:var(--akzent)}
+a.knopf-link{color:var(--text)}@media (hover:hover) and (pointer:fine){a.knopf-link:hover{border-color:var(--akzent)}}
 a.knopf-link.haupt-knopf{background:var(--akzent);color:var(--auf-akzent);border-color:var(--akzent);font-weight:600}
 a.knopf-link.klein{padding:3px 10px;font-size:13px}
 .auto-liste li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
@@ -401,7 +401,7 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 .st-saeulen{display:flex;gap:2px}.st-saeulen li{flex:1 1 0;min-width:0;text-align:center}
 .st-feld{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:134px;border-bottom:1px solid var(--rand)}
 .st-saeule{width:100%;max-width:24px;background:#4a8cf0;border-radius:4px 4px 0 0}.st-achse{display:block;color:var(--leise);font-size:13px;padding-top:4px}
-.st-balken li:hover .st-fuell,.st-saeulen li:hover .st-saeule{filter:brightness(1.2)}
+@media (hover:hover) and (pointer:fine){.st-balken li:hover .st-fuell,.st-saeulen li:hover .st-saeule{filter:brightness(1.2)}}
 .st-kopf{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.st-kopf h3{margin:0}
 .st-beste a{display:flex;align-items:center;gap:10px;padding:5px 0;color:var(--text)}.st-beste img,.st-ohnebild{width:34px;height:50px;object-fit:cover;border-radius:5px;background:var(--leer);flex:none}
 .st-ohnebild{display:flex;align-items:center;justify-content:center;color:var(--leise)}.st-titel{flex:1;min-width:0;overflow-wrap:anywhere}.st-titel .st-zusatz{display:block}.st-beste strong{white-space:nowrap}
@@ -438,7 +438,7 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 .weitere-filter{display:contents}.weitere-filter select{min-height:40px;max-width:100%}select.gesetzt{border-color:var(--akzent);outline:1px solid var(--akzent)}
 .genre-auswahl{margin:12px 0}.genre-auswahl>summary{cursor:pointer;color:var(--akzent);min-height:44px;display:flex;align-items:center;flex-wrap:wrap}.genre-auswahl>summary::before{content:"▸";margin-right:8px}.genre-auswahl[open]>summary::before{content:"▾"}
 .genre-wahl{padding:12px;border:1px solid var(--rand);border-radius:12px;background:var(--card)}.genre-wahl input[type=search]{background:var(--bg)}
-.genre-gruppen{max-height:min(60vh,520px);overflow:hidden auto;overscroll-behavior:contain auto;margin-top:10px}.genre-gruppen h4{margin:10px 0 0}.genre-gruppen .chips{margin:8px 0 14px}.genre-gruppen summary{cursor:pointer;color:var(--akzent);padding:10px 0}
+.genre-gruppen{max-height:min(60vh,520px);overflow:hidden auto;overscroll-behavior:contain auto;margin-top:10px}.genre-gruppen h4{margin:10px 0 0}.genre-gruppen .chips{margin:8px 0 14px}
 .genre-wahl .chip{position:relative;padding-left:18px;padding-right:18px}.genre-wahl .chip.aktiv::before{content:"✓";position:absolute;left:5px;top:50%;transform:translateY(-50%);font-size:12px;line-height:1} /* der Haken braucht keinen Platz, sonst rutschen die Nachbarn */
 .genre-wahl .chip:not(.aktiv){background:var(--bg)}.genre-wahl .chip:disabled{opacity:.7;cursor:default}
 
@@ -539,3 +539,16 @@ html{overscroll-behavior-y:contain}
 .einf-gross{width:84px;height:84px;display:grid;place-items:center;border-radius:50%;background:var(--wahl);color:var(--akzent)}.einf-gross .sym{width:44px;height:44px}
 .einf-punkte{display:flex;justify-content:center;gap:8px;margin:14px 0}.einf-punkt{width:8px;height:8px;border-radius:50%;background:var(--rand)}.einf-punkt.da{background:var(--akzent)}
 .einf-knoepfe{display:grid;grid-template-columns:1fr 2fr;gap:10px}.einf-knoepfe button{margin:0;min-height:48px;text-align:center}.einf-knoepfe button:disabled{opacity:.45;cursor:default}
+
+/* 0.17.2: Regler (src/ui/regler.js) verstellen sich beim Scrollen nicht: der Finger trifft die Huelle, nicht den Regler */
+.sichtung-form>.punkte:empty{display:none}
+.regler{display:grid;align-items:center;min-width:0;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (pointer:coarse){.regler>input{pointer-events:none}}
+@media (max-width:699px){.punktzeile>.regler{margin-right:12px}}
+/* Auswahl von Genres und Kategorien: Knopf ueber den Noten */
+.genre-auswahl>summary:has(.wenn-zu){justify-content:center;list-style:none;padding:8px 14px;border:1px solid var(--akzent);border-radius:12px;background:var(--card);font-weight:600;text-align:center}
+.genre-auswahl>summary::-webkit-details-marker{display:none}
+.genre-auswahl[open]>summary .wenn-zu,.genre-auswahl:not([open])>summary .wenn-auf{display:none}
+.genre-auswahl[open]>summary:has(.wenn-zu){margin-bottom:10px}
+/* Handy: rechts neben der Liste bleibt ein Streifen frei, dort scrollt der Finger die Seite statt der Liste */
+@media (max-width:699px){.genre-auswahl .genre-gruppen{max-height:44vh;margin-right:36px;padding-right:0;border-right:1px solid var(--rand)}}

@@ -1,6 +1,8 @@
 import { statusVon } from "../status.js";
 import { statusBox, statusWahl } from "./fortschritt.js";
-import { h, info, klickZaehlt, beiEnter } from "./dom.js";
+import { h, info, beiEnter } from "./dom.js";
+import { gleiter } from "./regler.js";
+import { auswahlKopf } from "./wahlliste.js";
 import { artName } from "../arten.js";
 import { GESAMT, hatGesamt, woraus, newSichtung, setPunkt, durchschnitt, gesamtWertung, aendereTitel, datumText, heuteLokal, punkteMittel } from "../model.js";
 import { nutzen, sichere, sichereGenre, genreEintraege, istGenreId, kategorieName as nameVon } from "../categories.js";
@@ -16,6 +18,7 @@ import { reiheHinweis, ordnerWahl } from "./reihe.js";
 import { loescheTitel, loescheSichtung } from "../rueckgaengig.js";
 import { zeigeRueckgaengig } from "./rueckgaengig.js";
 import { titelBild } from "./titelbild.js";
+import { merkeEigeneWahl } from "./bildsuche.js";
 import { symbol } from "./symbole.js";
 import { genreWahl } from "./genrewahl.js";
 import { kategorienWahl } from "./kategorienwahl.js";
@@ -85,15 +88,14 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
     const setze = () => { punkte[id] = Number(regler.value); regler.classList.remove("ungesetzt"); wert.textContent = regler.value; if (genre) weg.style.visibility = ""; aktualisiere(); };
     regler.addEventListener("input", setze);
     regler.addEventListener("change", setze);
-    klickZaehlt(regler);
     // Kategorie: × nimmt sie aus der Bewertung. Genre: × entfernt nur die Note, das Genre gehoert ja zum Titel.
     const weg = h("button", { type: "button", class: "link", "aria-label": (genre ? "Note entfernen: " : "Kategorie entfernen: ") + katName, style: genre && !(id in punkte) ? "visibility:hidden" : false,
       onclick: () => { if (genre) { delete punkte[id]; zeichneGenres(); aktualisiere(); geaendert(); } else { waehle(id, false); wahl.zeichne(); } } }, "×");
-    return h("div", { class: "punktzeile", "data-kategorie": id }, h("span", { class: "kat" }, katName + zusatz), regler, wert, weg);
+    return h("div", { class: "punktzeile", "data-kategorie": id }, h("span", { class: "kat" }, katName + zusatz), gleiter(regler), wert, weg);
   };
   const zeichneGenres = () => {
     const ids = [...new Set(genres.map((g) => g.id).concat(Object.keys(punkte).filter((id) => id !== GESAMT && istGenre(id))))];
-    genrePlatz.replaceChildren(...(ids.length ? ids.map(punktReihe) : [h("p", { class: "hinweis" }, "Dieser Titel hat noch keine Genres. Wähle unten aus, was passt.")]));
+    genrePlatz.replaceChildren(...(ids.length ? ids.map(punktReihe) : [h("p", { class: "hinweis" }, "Dieser Titel hat noch keine Genres. Wähle oben aus, was passt.")]));
   };
   // Waehlt eine Kategorie aus oder ab; die Note verschwindet beim Abwaehlen mit.
   const waehle = (id, an) => {
@@ -107,11 +109,11 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
     h("button", { type: "button", class: "link", "aria-label": "Frühere Gesamtnote entfernen", onclick: () => { delete punkte[GESAMT]; zeichneGesamt(); aktualisiere(); geaendert(); } }, "×"))] : []));
   const zeichnePunkte = () => { reihenPlatz.replaceChildren(...gewaehlt.map(punktReihe)); zeichneGenres(); zeichneGesamt(); aktualisiere(); };
   const wahl = kategorienWahl({ ctx, art: t.art, hat: () => gewaehlt, umschalten: waehle, beiNamen: () => zeichnePunkte() });
-  const wahlAuf = h("details", { class: "genre-auswahl kategorie-auswahl" }, h("summary", null, "Kategorien wählen"), wahl);
+  const wahlAuf = h("details", { class: "genre-auswahl kategorie-auswahl", open: true }, auswahlKopf("Kategorien"), wahl);
 
   // Aendert die Genres des Titels, genau wie die Genre-Zeile oben beim Namen.
   const genreListe = genreWahl({ art: t.art, titel: bib.zustand.titel, hat: () => genresVon(t), fest: () => normalisiereGenres(t.genres), umschalten: (g, an) => genreAendern((x) => (an ? eigenesGenreHinzufuegen(x, g) : eigenesGenreEntfernen(x, g))) });
-  const genreAuf = h("details", { class: "genre-auswahl form-genres" }, h("summary", null, "Genres wählen"), genreListe);
+  const genreAuf = h("details", { class: "genre-auswahl form-genres", open: true }, auswahlKopf("Genres"), genreListe);
 
   async function speichern(e) {
     e.preventDefault();
@@ -151,7 +153,7 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
     const w = durchschnitt({ punkte, staffeln: arbeit.staffeln }), staffeln = durchschnitt({ punkte: {}, staffeln: arbeit.staffeln }) !== null;
     zaehler.textContent = [GESAMT in punkte ? "Es gilt noch deine frühere Gesamtnote: ★ " + punkte[GESAMT] + "."
       : w !== null ? "★ " + formatWertung(w) + " – Mittelwert aus " + [n ? noten(n) : null, staffeln ? "deinen Staffeln und Folgen" : null].filter(Boolean).join(" und ") + "."
-      : gewaehlt.length || genres.length ? "Bewege einen Regler, um eine Note zu geben." : "Noch nichts benotet. Tippe auf „Kategorien wählen“ und such dir aus, was du benoten möchtest, zum Beispiel „Story“.",
+      : gewaehlt.length || genres.length ? "Bewege einen Regler, um eine Note zu geben." : "Noch nichts benotet. Such dir oben bei den Kategorien aus, was du benoten möchtest, zum Beispiel „Story“.",
     offen && (w !== null) ? (offen === 1 ? "Eine gewählte Kategorie hat" : offen + " gewählte Kategorien haben") + " noch keine Note und " + (offen === 1 ? "zählt" : "zählen") + " nicht mit." : null].filter(Boolean).join(" ");
   };
   zeichnePunkte();
@@ -164,8 +166,8 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
     h("label", null, h("span", { class: "labelkopf" }, "Name der Bewertung ", info("Damit unterscheidest du mehrere Bewertungen desselben Titels, zum Beispiel „Erste Bewertung“ und „Nochmal geschaut“. Der Name steht über der Bewertung. Du kannst das Feld auch leer lassen.")), name), vorschlaege(name, namenVorschlaege(bib, t, alt)),
     h("label", null, "Ton-Sprache", ton), vorschlaege(ton, sprachVorschlaege(bib, t)), h("label", null, "Untertitel", untertitel), vorschlaege(untertitel, sprachVorschlaege(bib, t)),
     gesamtPlatz,
-    h("h4", { class: "bereich" }, "Genres – was ist es? ", info("Genres sagen, was ein Titel ist, zum Beispiel „Drama“ oder „Isekai“. Wenn du magst, benotest du auch, wie gut er darin ist. Was keine Note hat, zählt nicht mit."), genreSchnitt), genrePlatz, genreAuf,
-    h("h4", { class: "bereich" }, "Kategorien – wie gut ist es? ", info("Wie gut ist zum Beispiel die „Story“ oder die „Musik“? Benote nur, was du möchtest. Alle Noten aus Genres und Kategorien zählen zusammen und gleich viel."), kategorieSchnitt), reihenPlatz, wahlAuf, zaehler,
+    h("h4", { class: "bereich" }, "Genres – was ist es? ", info("Genres sagen, was ein Titel ist, zum Beispiel „Drama“ oder „Isekai“. Wenn du magst, benotest du auch, wie gut er darin ist. Was keine Note hat, zählt nicht mit."), genreSchnitt), genreAuf, genrePlatz,
+    h("h4", { class: "bereich" }, "Kategorien – wie gut ist es? ", info("Wie gut ist zum Beispiel die „Story“ oder die „Musik“? Benote nur, was du möchtest. Alle Noten aus Genres und Kategorien zählen zusammen und gleich viel."), kategorieSchnitt), wahlAuf, reihenPlatz, zaehler,
     h("label", null, "Notiz", notiz), mikro,
     serie ? staffelPlatz : null,
     fehler,
@@ -232,7 +234,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   if (aktion === "bild") { st.bildOffen = true; setTimeout(() => { const b = root.querySelector(".bild-aendern"); if (b) b.scrollIntoView({ block: "start" }); }, 0); }
   if (aktion) history.replaceState(null, "", "#/titel/" + encodeURIComponent(id));
 
-  async function bildAendern(neu) { t.bild = neu; await ctx.speichern(); }
+  async function bildAendern(neu) { await merkeEigeneWahl(ctx, t.id, neu); t.bild = neu; await ctx.speichern(); }
   const gesamt = gesamtWertung(t);
   const herz = h("button", { type: "button", class: "chip herz-knopf" + (t.favorit ? " aktiv" : ""), "aria-pressed": String(!!t.favorit), onclick: async () => { if (t.favorit) delete t.favorit; else t.favorit = true; try { await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ } herz.classList.toggle("aktiv", !!t.favorit); herz.setAttribute("aria-pressed", String(!!t.favorit)); } }, symbol("herz"), "Favorit");
   // Genres stehen als Zeile beim Namen; ein Tipp oeffnet darunter die Auswahl (auch ohne Bewertung, z. B. auf der Merkliste).

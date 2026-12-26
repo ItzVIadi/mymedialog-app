@@ -5,6 +5,7 @@ import { starteAussehen } from "./aussehen.js";
 import { starteZiehen } from "./ziehen.js";
 import { ueberwacheUpdates, pruefeAppUpdate, updateKnopf, versionText } from "./update.js";
 import { Bibliothek, speicherIndexedDB } from "../store.js";
+import { planeBildsuche } from "./bildsuche.js";
 import { uebernehmeNotiz } from "../entwurf.js";
 import { uebernehmeFolge, vergissFolge, gleicheFolgeAb } from "../folgennotiz.js";
 import { importiere } from "../exportimport.js";
@@ -76,7 +77,7 @@ async function start() {
   const versionAnzeige = h("span", { class: "kopf-version" });
   versionText().then((t) => { versionAnzeige.textContent = t; });
   let statusText = "";
-  bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); planeOffen(); if (kanal) kanal.postMessage("gespeichert"); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓" : "Nicht gespeichert!"; status.replaceChildren(statusText, s === "gespeichert" ? h("span", { class: "status-zeit" }, " " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })) : ""); status.className = "status " + s; };
+  bib.beiStatus = (s) => { if (s === "gespeichert") { merkeDaten(bib.zustand); planeSicherung(bib); planeOffen(); planeBildsuche(ctx); if (kanal) kanal.postMessage("gespeichert"); } statusText = s === "speichert" ? "Speichert …" : s === "gespeichert" ? "Gespeichert ✓" : "Nicht gespeichert!"; status.replaceChildren(statusText, s === "gespeichert" ? h("span", { class: "status-zeit" }, " " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })) : ""); status.className = "status " + s; };
 
   // iPhone: Punkt am Menue und Zahl am App-Symbol, solange Aenderungen in keiner Sicherungsdatei stecken
   let offenUhr = null;
@@ -211,7 +212,8 @@ async function start() {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
   try { if (navigator.storage && navigator.storage.persist) ctx.dauerhaft = await navigator.storage.persist(); } catch (_) {}
   window.addEventListener("hashchange", route);
-  route(); holeSicherungNach(bib);
+  window.addEventListener("online", () => planeBildsuche(ctx));
+  route(); holeSicherungNach(bib); planeBildsuche(ctx);
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) ueberwacheUpdates(vorUpdate);
   pruefeAppUpdate(navigation); starteZiehen();
 }
