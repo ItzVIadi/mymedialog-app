@@ -2,6 +2,7 @@ import { h, leeren, beiEnter } from "./dom.js";
 import { symbol } from "./symbole.js";
 import { ohneBild } from "./titelbild.js";
 import { starteAussehen } from "./aussehen.js";
+import { starteHand } from "./hand.js";
 import { starteZiehen } from "./ziehen.js";
 import { ueberwacheUpdates, pruefeAppUpdate, updateKnopf, versionText } from "./update.js";
 import { Bibliothek, speicherIndexedDB } from "../store.js";
@@ -48,6 +49,7 @@ document.addEventListener("error", (e) => {
 
 async function start() {
   const adapter = speicherIndexedDB();
+  starteHand();
   await starteAussehen(adapter);
   await uebernehmeNotiz(adapter).catch(() => {});
   const bib = await Bibliothek.laden(adapter);

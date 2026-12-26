@@ -1,4 +1,4 @@
-import { GESAMT } from "./model.js";
+import { GESAMT, geltend, hatGesamt } from "./model.js";
 import { teilbar } from "./status.js";
 // Teilen-Paket: kompaktes Binaerformat (Version 1) -> deflate-raw -> Base64url.
 // Nutzt nur Browser-/Node-Bordmittel (TextEncoder, CompressionStream), keine Bibliothek.
@@ -83,7 +83,9 @@ export function kodiere(zustand, opts = {}) {
   const notizen = opts.notizen !== false;
   const profilId = opts.profilId || zustand.profilId;
   const nurIds = opts.ids ? new Set(opts.ids) : null;
-  const titel = Object.values(zustand.titel).filter((t) => teilbar(t) && (!nurIds || nurIds.has(t.id))); // Merkliste und Angefangenes bleiben privat
+  // Nur was zaehlt, reist mit: unter einer allgemeinen Note bleiben die einzelnen Noten privat, und aeltere Apps rechnen denselben Wert aus
+  const nurGeltend = (s) => ({ ...s, punkte: geltend(s.punkte), staffeln: hatGesamt(s) ? [] : (s.staffeln || []).map((st) => ({ ...st, punkte: geltend(st.punkte), folgen: hatGesamt(st) ? [] : (st.folgen || []).map((f) => ({ ...f, punkte: geltend(f.punkte) })) })) });
+  const titel = Object.values(zustand.titel).filter((t) => teilbar(t) && (!nurIds || nurIds.has(t.id))).map((t) => ({ ...t, sichtungen: t.sichtungen.map(nurGeltend) })); // Merkliste und Angefangenes bleiben privat
   const katNamen = new Map((zustand.kategorien || []).map((c) => [c.id, c.name + (c.id.startsWith("genre-") ? " (Genre)" : "")]));
   katNamen.set(GESAMT, "Gesamtnote");
   const kats = [];

@@ -1,13 +1,13 @@
 // Die Bibliothek als lesbares PDF (zum Ansehen und Ausdrucken, nicht zum Einspielen).
 import { neuesPdf } from "./pdf.js";
-import { gesamtWertung, durchschnitt, staffelWert, punkteMittel, datumText, heuteLokal } from "./model.js";
+import { gesamtWertung, durchschnitt, staffelWert, punkteMittel, geltend, hatGesamt, datumText, heuteLokal } from "./model.js";
 import { statusVon, statusName, standText } from "./status.js";
 import { genresVon } from "./genres.js";
 import { kategorieName } from "./categories.js";
 import { sortiereTitel, formatWertung } from "./sortierung.js";
 
 const RAND = 48, UNTEN = 790;
-const noten = (zustand, punkte) => Object.entries(punkte || {}).map(([id, w]) => kategorieName(zustand.kategorien || [], id) + " " + w).join(" · ");
+const noten = (zustand, punkte) => Object.entries(geltend(punkte)).map(([id, w]) => kategorieName(zustand.kategorien || [], id) + " " + w).join(" · ");
 const viele = (n) => n + " Titel";
 
 export async function listePdf(zustand, { male = null, heute = heuteLokal() } = {}) {
@@ -38,11 +38,11 @@ export async function listePdf(zustand, { male = null, heute = heuteLokal() } = 
       if (noten(zustand, s.punkte)) zeilen(noten(zustand, s.punkte), { x: 12 });
       if (s.notiz) zeilen("Notiz: " + s.notiz, { x: 12 });
       for (const st of s.staffeln || []) {
-        const sw = staffelWert(st), n = noten(zustand, st.punkte);
+        const zaehlt = !hatGesamt(s), sw = zaehlt ? staffelWert(st) : null, n = zaehlt ? noten(zustand, st.punkte) : ""; // unter einer allgemeinen Note nur noch die Notizen
         if (sw !== null || st.notiz) zeilen("Staffel " + st.nr + (st.name ? " " + st.name : "") + (sw === null ? "" : " · " + formatWertung(sw) + " / 10") + (n ? " · " + n : ""), { x: 24 });
         if (st.notiz) zeilen("Notiz: " + st.notiz, { x: 24 });
         for (const f of st.folgen || []) {
-          const fw = punkteMittel(f.punkte); if (fw === null && !f.notiz) continue;
+          const fw = zaehlt && !hatGesamt(st) ? punkteMittel(f.punkte) : null; if (fw === null && !f.notiz) continue;
           zeilen("Staffel " + st.nr + ", Folge " + f.nr + (f.name ? " " + f.name : "") + (fw === null ? "" : " · " + formatWertung(fw) + " / 10 · " + noten(zustand, f.punkte)) + (f.notiz ? " · Notiz: " + f.notiz : ""), { x: 36 });
         }
       }

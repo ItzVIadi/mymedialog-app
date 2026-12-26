@@ -2,9 +2,10 @@ import { statusVon } from "../status.js";
 import { statusBox, statusWahl } from "./fortschritt.js";
 import { h, info, beiEnter } from "./dom.js";
 import { gleiter } from "./regler.js";
+import { artWahl, artInfo, artHinweis, allgemeinZeile, zuletztAllgemein } from "./bewertungsart.js";
 import { auswahlKopf } from "./wahlliste.js";
 import { artName } from "../arten.js";
-import { GESAMT, hatGesamt, woraus, newSichtung, setPunkt, durchschnitt, gesamtWertung, aendereTitel, datumText, heuteLokal, punkteMittel } from "../model.js";
+import { GESAMT, hatGesamt, stelleUm, woraus, newSichtung, setPunkt, durchschnitt, gesamtWertung, aendereTitel, datumText, heuteLokal, punkteMittel } from "../model.js";
 import { nutzen, sichere, sichereGenre, genreEintraege, istGenreId, kategorieName as nameVon } from "../categories.js";
 import { formatWertung } from "../sortierung.js";
 import { bildWahl } from "./bildwahl.js";
@@ -26,7 +27,7 @@ import { normalisiereGenres, genresVon, eigenesGenreHinzufuegen, eigenesGenreEnt
 
 const kategorieName = (bib, id) => nameVon(bib.zustand.kategorien, id);
 const noten = (n) => n + (n === 1 ? " Note" : " Noten");
-// Noten einer Bewertung nach Bereich getrennt (ohne fruehere Gesamtnote): {genres, kategorien}, je {id: Note}
+// Noten einer Bewertung nach Bereich getrennt (ohne allgemeine Note): {genres, kategorien}, je {id: Note}
 function bereiche(bib, punkte) {
   const aus = { genres: {}, kategorien: {} };
   for (const [id, w] of Object.entries(punkte)) if (id !== GESAMT) aus[istGenreId(bib.zustand.kategorien, id) ? "genres" : "kategorien"][id] = w;
@@ -51,6 +52,9 @@ function sprachVorschlaege(bib, t) {
 function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
   const { bib } = ctx;
   const punkte = Object.assign({}, alt ? alt.punkte : {});
+  // Allgemein (eine Note) oder einzelne Punkte: gemerkt wird beides, es zaehlt nur eine Seite. art.ruht = gemerkte allgemeine Note.
+  const startArt = () => ({ ruht: alt ? alt.ruht : undefined, allgemein: alt ? hatGesamt(alt) : zuletztAllgemein() });
+  let art = startArt();
   const fehler = h("p", { class: "hinweis fehler", role: "alert" });
   const name = h("input", { type: "text", maxlength: 40, value: alt ? (alt.name || "") : "", "aria-label": "Name der Bewertung", placeholder: "z. B. Erste Bewertung" });
   // Vorschlaege als eigene Knoepfe statt <datalist>: das Browser-Auswahlfenster hielt das Feld "fest" und holte den Fokus zurueck.
@@ -74,11 +78,11 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
   const arbeit = { id: "form:" + t.id + ":" + (alt ? alt.id : "neu"), staffeln: altStaffeln() };
   const staffelPlatz = h("div", { class: "form-staffeln" });
   let geaendert = () => {};
-  const zeichneStaffeln = () => { if (serie) staffelPlatz.replaceChildren(...[staffelBlock(ctx, t, arbeit, { gewaehlt: () => gewaehlt, neuZeichnen: () => { zeichneStaffeln(); aktualisiere(); geaendert(); } })].filter(Boolean)); };
+  const zeichneStaffeln = () => { if (serie) staffelPlatz.replaceChildren(...[staffelBlock(ctx, t, arbeit, { gewaehlt: () => gewaehlt, ueberstimmt: () => GESAMT in punkte, neuZeichnen: () => { zeichneStaffeln(); aktualisiere(); geaendert(); } })].filter(Boolean)); };
   if (arbeit.staffeln.length) oeffneBlock(arbeit.id); // sonst zugeklappt, das haelt das Formular kurz
   zeichneStaffeln();
 
-  const reihenPlatz = h("div", { class: "punkte" }), genrePlatz = h("div", { class: "punkte" }), gesamtPlatz = h("div");
+  const reihenPlatz = h("div", { class: "punkte" }), genrePlatz = h("div", { class: "punkte" }), gesamtPlatz = h("div", { class: "punkte" }), artText = h("p", { class: "hinweis art-hinweis", role: "status" });
   const genreSchnitt = h("span", { class: "bereich-schnitt" }), kategorieSchnitt = h("span", { class: "bereich-schnitt" });
   const punktReihe = (id) => {
     const eintrag = bib.zustand.kategorien.find((c) => c.id === id), genre = istGenre(id), katName = ((genre && genres.find((g) => g.id === id)) || {}).name || kategorieName(bib, id);
@@ -103,10 +107,21 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
     if (!an) { gewaehlt = gewaehlt.filter((x) => x !== id); delete punkte[id]; const r = [...reihenPlatz.children].find((x) => x.dataset.kategorie === id); if (r) r.remove(); }
     zeichneStaffeln(); aktualisiere(); geaendert();
   };
-  // Eine Gesamtnote laesst sich nicht mehr vergeben; eine vorhandene gilt weiter, bis sie entfernt wird.
-  const zeichneGesamt = () => gesamtPlatz.replaceChildren(...(GESAMT in punkte ? [h("div", { class: "gesamtnote" },
-    h("span", { class: "kat" }, "Frühere Gesamtnote ", info("Früher konnte man eine Gesamtnote vergeben. Sie gilt für diese Bewertung weiter. Entfernst du sie mit „×“, zählt der Mittelwert deiner Noten.")), h("output", { class: "punktwert" }, String(punkte[GESAMT])),
-    h("button", { type: "button", class: "link", "aria-label": "Frühere Gesamtnote entfernen", onclick: () => { delete punkte[GESAMT]; zeichneGesamt(); aktualisiere(); geaendert(); } }, "×"))] : []));
+  // Zeigt nur die gewaehlte Seite.
+  const einzeln = []; // Ueberschriften, Auswahllisten und Regler fuer Genres und Kategorien
+  const zeichneGesamt = () => {
+    artKnoepfe.zeige(art.allgemein);
+    for (const e of einzeln) e.hidden = art.allgemein;
+    gesamtPlatz.replaceChildren(...(art.allgemein ? [allgemeinZeile({ wert: punkte[GESAMT],
+      beiEingabe: (w) => { const neu = !(GESAMT in punkte); punkte[GESAMT] = w; if (neu) zeichneStaffeln(); aktualisiere(); },
+      weg: () => { delete punkte[GESAMT]; zeichneGesamt(); zeichneStaffeln(); aktualisiere(); geaendert(); } })] : []));
+  };
+  const artKnoepfe = artWahl((an) => {
+    if (an === art.allgemein) return;
+    const o = { punkte, ruht: art.ruht }; stelleUm(o, an);
+    art = { ruht: o.ruht, allgemein: an };
+    zeichneGesamt(); zeichneStaffeln(); aktualisiere(); geaendert();
+  });
   const zeichnePunkte = () => { reihenPlatz.replaceChildren(...gewaehlt.map(punktReihe)); zeichneGenres(); zeichneGesamt(); aktualisiere(); };
   const wahl = kategorienWahl({ ctx, art: t.art, hat: () => gewaehlt, umschalten: waehle, beiNamen: () => zeichnePunkte() });
   const wahlAuf = h("details", { class: "genre-auswahl kategorie-auswahl", open: true }, auswahlKopf("Kategorien"), wahl);
@@ -130,6 +145,7 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
       const vorher = Object.assign({}, alt ? alt.punkte : {});
       for (const st of s.staffeln || []) for (const x of [st, ...st.folgen]) for (const id of Object.keys(x.punkte)) bib.zustand.kategorien = sichere(bib.zustand.kategorien, id);
       s.punkte = {};
+      if (art.ruht === undefined) delete s.ruht; else s.ruht = art.ruht;
       for (const [id, w] of Object.entries(punkte)) {
         setPunkt(s, id, w);
         const genre = genres.find((g) => g.id === id);
@@ -151,11 +167,15 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
     genreSchnitt.textContent = schnittText(b.genres); kategorieSchnitt.textContent = schnittText(b.kategorien);
     const n = Object.keys(b.genres).length + Object.keys(b.kategorien).length, offen = gewaehlt.filter((id) => !(id in punkte)).length;
     const w = durchschnitt({ punkte, staffeln: arbeit.staffeln }), staffeln = durchschnitt({ punkte: {}, staffeln: arbeit.staffeln }) !== null;
-    zaehler.textContent = [GESAMT in punkte ? "Es gilt noch deine frühere Gesamtnote: ★ " + punkte[GESAMT] + "."
+    artText.textContent = artHinweis({ punkte, ruht: art.ruht }, art.allgemein, staffeln);
+    zaehler.textContent = [GESAMT in punkte ? "★ " + punkte[GESAMT] + " – deine allgemeine Note."
+      : art.allgemein && w === null ? "Bewege den Regler, um eine Note zu geben."
       : w !== null ? "★ " + formatWertung(w) + " – Mittelwert aus " + [n ? noten(n) : null, staffeln ? "deinen Staffeln und Folgen" : null].filter(Boolean).join(" und ") + "."
       : gewaehlt.length || genres.length ? "Bewege einen Regler, um eine Note zu geben." : "Noch nichts benotet. Such dir oben bei den Kategorien aus, was du benoten möchtest, zum Beispiel „Story“.",
-    offen && (w !== null) ? (offen === 1 ? "Eine gewählte Kategorie hat" : offen + " gewählte Kategorien haben") + " noch keine Note und " + (offen === 1 ? "zählt" : "zählen") + " nicht mit." : null].filter(Boolean).join(" ");
+    offen && w !== null && !art.allgemein ? (offen === 1 ? "Eine gewählte Kategorie hat" : offen + " gewählte Kategorien haben") + " noch keine Note und " + (offen === 1 ? "zählt" : "zählen") + " nicht mit." : null].filter(Boolean).join(" ");
   };
+  einzeln.push(h("h4", { class: "bereich" }, "Genres – was ist es? ", info("Genres sagen, was ein Titel ist, zum Beispiel „Drama“ oder „Isekai“. Wenn du magst, benotest du auch, wie gut er darin ist. Was keine Note hat, zählt nicht mit."), genreSchnitt), genreAuf, genrePlatz,
+    h("h4", { class: "bereich" }, "Kategorien – wie gut ist es? ", info("Wie gut ist zum Beispiel die „Story“ oder die „Musik“? Benote nur, was du möchtest. Alle Noten aus Genres und Kategorien zählen zusammen und gleich viel."), kategorieSchnitt), wahlAuf, reihenPlatz);
   zeichnePunkte();
   const mikro = diktierKnopf(ctx, notiz, fehler);
   const banner = h("p", { class: "hinweis", "aria-live": "polite" });
@@ -165,14 +185,12 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
     h("label", null, "Gesehen am", datum),
     h("label", null, h("span", { class: "labelkopf" }, "Name der Bewertung ", info("Damit unterscheidest du mehrere Bewertungen desselben Titels, zum Beispiel „Erste Bewertung“ und „Nochmal geschaut“. Der Name steht über der Bewertung. Du kannst das Feld auch leer lassen.")), name), vorschlaege(name, namenVorschlaege(bib, t, alt)),
     h("label", null, "Ton-Sprache", ton), vorschlaege(ton, sprachVorschlaege(bib, t)), h("label", null, "Untertitel", untertitel), vorschlaege(untertitel, sprachVorschlaege(bib, t)),
-    gesamtPlatz,
-    h("h4", { class: "bereich" }, "Genres – was ist es? ", info("Genres sagen, was ein Titel ist, zum Beispiel „Drama“ oder „Isekai“. Wenn du magst, benotest du auch, wie gut er darin ist. Was keine Note hat, zählt nicht mit."), genreSchnitt), genreAuf, genrePlatz,
-    h("h4", { class: "bereich" }, "Kategorien – wie gut ist es? ", info("Wie gut ist zum Beispiel die „Story“ oder die „Musik“? Benote nur, was du möchtest. Alle Noten aus Genres und Kategorien zählen zusammen und gleich viel."), kategorieSchnitt), wahlAuf, reihenPlatz, zaehler,
+    h("h4", { class: "bereich" }, "Wie bewerten? ", artInfo()), artKnoepfe, artText, gesamtPlatz, einzeln, zaehler,
     h("label", null, "Notiz", notiz), mikro,
     serie ? staffelPlatz : null,
     fehler,
     h("div", { class: "zeile form-knoepfe" }, h("button", { class: "haupt", type: "submit" }, "Speichern"), h("button", { type: "button", class: "sekundaer", onclick: async () => {
-      const wert = { ...hole(), gewaehlt: gewaehlt.slice() }, neu = inhalt() !== anfang;
+      const wert = { ...hole(), allgemein: art.allgemein, gewaehlt: gewaehlt.slice() }, neu = inhalt() !== anfang;
       if (neu && !confirm(VERWERFEN)) return;
       await entwurf.fertig(); vergissAuswahl(arbeit.id);
       if (neu) ctx.verlauf.tat("Eingaben bei „" + t.titel + "“ verworfen", async () => { // zurueck: Entwurf wieder ablegen und das Formular oeffnen
@@ -186,7 +204,7 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
   geaendert = () => formular.dispatchEvent(new Event("change"));
   // Enter in den Nummernfeldern soll nicht das ganze Formular abschicken.
   formular.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.closest(".form-staffeln") && e.target.tagName === "INPUT") e.preventDefault(); });
-  const hole = () => ({ name: name.value, ton: ton.value, untertitel: untertitel.value, datum: datum.value, notiz: notiz.value, punkte: Object.assign({}, punkte), staffeln: structuredClone(arbeit.staffeln || []) });
+  const hole = () => ({ name: name.value, ton: ton.value, untertitel: untertitel.value, datum: datum.value, notiz: notiz.value, punkte: Object.assign({}, punkte), ruht: art.ruht, staffeln: structuredClone(arbeit.staffeln || []) });
   // Nur nachfragen, wenn wirklich etwas anders ist (Reihenfolge der Noten und Kategorien ohne Note zaehlen nicht).
   const inhalt = () => { const w = hole(); return JSON.stringify({ ...w, punkte: Object.entries(w.punkte).sort(([a], [b]) => (a < b ? -1 : 1)) }); }, anfang = inhalt();
   // Entwuerfe bis 0.12.3 kennen "gewaehlt" nicht: dort sind es die benoteten Kategorien.
@@ -203,18 +221,19 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
   const entwurfKey = "sichtung:" + t.id + ":" + (alt ? alt.id : "neu");
   entwurf = entwurfAnbinden({ ctx, key: entwurfKey, form: formular, banner,
     beschreibe: (a, b) => {
+      if (a.allgemein !== b.allgemein) return b.allgemein ? "Auf „Allgemein“ umgeschaltet" : "Auf „Einzelne Punkte“ umgeschaltet";
       const weg = a.gewaehlt.find((id) => !b.gewaehlt.includes(id)), dazu = b.gewaehlt.find((id) => !a.gewaehlt.includes(id));
       const name_ = (id) => "„" + ((genres.find((g) => g.id === id) || {}).name || kategorieName(bib, id)) + "“";
       if (weg) return name_(weg) + " abgewählt";
       if (dazu) return name_(dazu) + " ausgewählt";
       const note = [...new Set([...Object.keys(a.punkte), ...Object.keys(b.punkte)])].find((id) => a.punkte[id] !== b.punkte[id]);
-      if (note) return note === GESAMT ? "Frühere Gesamtnote entfernt" : "Note für " + name_(note);
+      if (note) return note === GESAMT ? "Allgemeine Note" : "Note für " + name_(note);
       const feld = [["notiz", "Notiz"], ["datum", "Datum"], ["ton", "Ton-Sprache"], ["untertitel", "Untertitel"], ["name", "Name der Bewertung"]].find(([k]) => a[k] !== b[k]);
       return feld ? feld[1] : "Folgen";
     },
-    hole: () => ({ ...hole(), gewaehlt: gewaehlt.slice(), genreNamen: genreNamen() }),
-    setze: (w, zurueck) => { for (const g of Array.isArray(w.genreNamen) ? w.genreNamen : []) bib.zustand.kategorien = sichereGenre(bib.zustand.kategorien, g); if (w.staffeln) { arbeit.staffeln = structuredClone(w.staffeln); if (arbeit.staffeln.length) oeffneBlock(arbeit.id); zeichneStaffeln(); } name.value = w.name || ""; ton.value = w.ton || ""; untertitel.value = w.untertitel || ""; if (w.datum) datum.value = w.datum; notiz.value = w.notiz || ""; uebernimm(w.punkte, w.gewaehlt, zurueck); },
-    leer: () => { arbeit.staffeln = altStaffeln(); zeichneStaffeln(); name.value = alt ? (alt.name || "") : ""; ton.value = alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""); untertitel.value = alt ? alt.untertitel : ""; notiz.value = alt ? alt.notiz : ""; uebernimm(alt && alt.punkte); } });
+    hole: () => ({ ...hole(), allgemein: art.allgemein, gewaehlt: gewaehlt.slice(), genreNamen: genreNamen() }),
+    setze: (w, zurueck) => { art = { ruht: Number.isInteger(w.ruht) ? w.ruht : undefined, allgemein: typeof w.allgemein === "boolean" ? w.allgemein : hatGesamt(w) }; for (const g of Array.isArray(w.genreNamen) ? w.genreNamen : []) bib.zustand.kategorien = sichereGenre(bib.zustand.kategorien, g); if (w.staffeln) { arbeit.staffeln = structuredClone(w.staffeln); if (arbeit.staffeln.length) oeffneBlock(arbeit.id); zeichneStaffeln(); } name.value = w.name || ""; ton.value = w.ton || ""; untertitel.value = w.untertitel || ""; if (w.datum) datum.value = w.datum; notiz.value = w.notiz || ""; uebernimm(w.punkte, w.gewaehlt, zurueck); },
+    leer: () => { art = startArt(); arbeit.staffeln = altStaffeln(); zeichneStaffeln(); name.value = alt ? (alt.name || "") : ""; ton.value = alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""); untertitel.value = alt ? alt.untertitel : ""; notiz.value = alt ? alt.notiz : ""; uebernimm(alt && alt.punkte); } });
   return formular;
 }
 
@@ -245,14 +264,6 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
       genreZeile, t.titelAlt.length ? h("p", { class: "alt" }, t.titelAlt.join(" · ")) : null,
       h("p", { class: "gesamt" }, gesamt !== null ? "★ " + formatWertung(gesamt) + " (" + woraus(t) + ")" : "noch nicht bewertet"), herz));
 
-  async function ohneGesamtnote(s) {
-    const alt = s.punkte[GESAMT], { [GESAMT]: _, ...rest } = s.punkte, w = durchschnitt({ ...s, punkte: rest });
-    if (!confirm("Frühere Gesamtnote " + alt + " entfernen?\n\n" + (w !== null ? "Danach gilt der Mittelwert: ★ " + formatWertung(w) + "." : "Danach hat diese Bewertung keine Wertung, bis du wieder Noten gibst."))) return;
-    s.punkte = rest;
-    await ctx.speichern(); ctx.neu();
-    zeigeRueckgaengig(ctx, "Gesamtnote entfernt.");
-  }
-
   const notenListe = (name, punkte) => (Object.keys(punkte).length ? h("div", { class: "noten-bereich" }, h("strong", null, name, h("span", { class: "bereich-schnitt" }, schnittText(punkte))),
     h("ul", { class: "punkte-liste" }, Object.entries(punkte).map(([k, w]) => h("li", null, kategorieName(bib, k) + ": " + w + "/10")))) : null);
   function zeichneSichtungen() {
@@ -261,9 +272,9 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
       if (st.was === s.id) { liste.append(sichtungsFormular(ctx, t, s, (gespeichert) => { st.was = null; st.scrolleZu = gespeichert || null; ctx.neu(); }, (fn) => genreAendern(fn))); continue; }
       const d = durchschnitt(s);
       liste.append(h("article", { class: "sichtung", "data-sichtung": s.id },
-        h("header", null, h("strong", null, [s.name || null, s.ton || "Sprache offen", s.untertitel ? "Untertitel: " + s.untertitel : null].filter(Boolean).join(" · ")), h("span", { class: "wertung", title: hatGesamt(s) ? "frühere Gesamtnote" : "Mittelwert aus " + noten(Object.keys(s.punkte).length) + ((s.staffeln || []).length ? (folgenArt(bib.zustand, t, s.staffeln) ? " und deinen Folgen" : " und " + s.staffeln.length + (s.staffeln.length === 1 ? " Staffel" : " Staffeln")) : "") }, d !== null ? "★ " + formatWertung(d) + (Object.keys(s.punkte).length && !hatGesamt(s) ? " (" + Object.keys(s.punkte).length + ")" : "") : "unbewertet"), h("span", { class: "alt" }, datumText(s.datum))),
-        hatGesamt(s) ? h("ul", { class: "punkte-liste" }, h("li", null, "Frühere Gesamtnote: " + s.punkte[GESAMT] + "/10", h("button", { type: "button", class: "link", "aria-label": "Frühere Gesamtnote entfernen", onclick: () => ohneGesamtnote(s) }, "×"))) : null,
-        notenListe("Genres", bereiche(bib, s.punkte).genres), notenListe("Kategorien", bereiche(bib, s.punkte).kategorien),
+        h("header", null, h("strong", null, [s.name || null, s.ton || "Sprache offen", s.untertitel ? "Untertitel: " + s.untertitel : null].filter(Boolean).join(" · ")), h("span", { class: "wertung", title: hatGesamt(s) ? "allgemein bewertet" : "Mittelwert aus " + noten(Object.keys(s.punkte).length) + ((s.staffeln || []).length ? (folgenArt(bib.zustand, t, s.staffeln) ? " und deinen Folgen" : " und " + s.staffeln.length + (s.staffeln.length === 1 ? " Staffel" : " Staffeln")) : "") }, d !== null ? "★ " + formatWertung(d) + (Object.keys(s.punkte).length && !hatGesamt(s) ? " (" + Object.keys(s.punkte).length + ")" : "") : "unbewertet"), h("span", { class: "alt" }, datumText(s.datum))),
+        hatGesamt(s) ? h("p", { class: "allgemein-note" }, "Allgemein bewertet: " + s.punkte[GESAMT] + "/10")
+          : [notenListe("Genres", bereiche(bib, s.punkte).genres), notenListe("Kategorien", bereiche(bib, s.punkte).kategorien)],
         s.notiz ? h("p", { class: "notiz" }, s.notiz) : null,
         t.art === "serie" || t.art === "anime" ? staffelBlock(ctx, t, s) : null,
         h("div", { class: "zeile" },

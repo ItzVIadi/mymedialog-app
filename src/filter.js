@@ -2,19 +2,19 @@
 import { gesamtWertung } from "./model.js";
 import { passtZuSuche } from "./suchtext.js";
 import { haeufigkeit, istGenreId, kategorieName } from "./categories.js";
-import { GESAMT } from "./model.js";
+import { GESAMT, geltend, hatGesamt } from "./model.js";
 
 // Note je Kategorie eines Titels: Mittelwert seiner Bewertungen; wo sie nur in Staffeln oder Folgen steht, deren Mittelwert.
 export function kategorieNote(t, id) {
   const mittel = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
-  const aus = (x) => (x.punkte && id in x.punkte ? [x.punkte[id]] : []);
-  return mittel((t.sichtungen || []).map((s) => mittel(aus(s)) ?? mittel((s.staffeln || []).flatMap((st) => [st, ...(st.folgen || [])]).flatMap(aus))).filter((w) => w !== null));
+  const aus = (x) => { const p = geltend(x.punkte); return id in p ? [p[id]] : []; };
+  return mittel((t.sichtungen || []).map((s) => mittel(aus(s)) ?? (hatGesamt(s) ? null : mittel((s.staffeln || []).flatMap((st) => [st, ...(hatGesamt(st) ? [] : st.folgen || [])]).flatMap(aus)))).filter((w) => w !== null));
 }
 // Mittelwert der gewaehlten Kategorien, null ohne eine davon.
 export function auswahlNote(t, ids) { const w = ids.map((id) => kategorieNote(t, id)).filter((x) => x !== null); return w.length ? w.reduce((a, b) => a + b, 0) / w.length : null; }
 // Was in dieser Liste benotet ist (ohne Genres), meistbenutzte zuerst.
 export function kategorieAuswahl(titel, liste) {
-  return [...haeufigkeit(titel)].filter(([id]) => id !== GESAMT && !istGenreId(liste, id)).map(([id, anzahl]) => ({ id, name: kategorieName(liste, id), anzahl }))
+  return [...haeufigkeit(titel, true)].filter(([id]) => id !== GESAMT && !istGenreId(liste, id)).map(([id, anzahl]) => ({ id, name: kategorieName(liste, id), anzahl }))
     .sort((a, b) => b.anzahl - a.anzahl || a.name.localeCompare(b.name, "de"));
 }
 

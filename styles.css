@@ -343,8 +343,7 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 /* Bewertungsformular: Knoepfe bleiben beim Scrollen sichtbar */
 .sichtung-form{scroll-margin-top:calc(var(--kopf-h) + env(safe-area-inset-top) + 8px)}
 .sichtung-form h3,.sichtung-form h4{margin:4px 0 0}
-.gesamtnote{display:flex;align-items:center;gap:10px;padding:6px 12px;border:1px solid var(--rand);border-radius:12px;background:var(--card)}
-.gesamtnote .kat{flex:1}.gesamtnote .punktwert{font-weight:700;font-size:18px}.gesamtnote button.link,.punkte-liste button.link{margin:0;padding:4px 10px}
+
 .genres-block{scroll-margin-top:calc(var(--kopf-h) + env(safe-area-inset-top) + 8px)}
 .sichtung-form{overflow-anchor:none} /* die Kategorien-Liste haelt ihre Stelle selbst (wahlliste.js) */
 .punkte-liste li{display:flex;align-items:center;gap:6px}.genre-gruppen{padding-right:10px}
@@ -552,3 +551,22 @@ html{overscroll-behavior-y:contain}
 .genre-auswahl[open]>summary:has(.wenn-zu){margin-bottom:10px}
 /* Handy: rechts neben der Liste bleibt ein Streifen frei, dort scrollt der Finger die Seite statt der Liste */
 @media (max-width:699px){.genre-auswahl .genre-gruppen{max-height:44vh;margin-right:36px;padding-right:0;border-right:1px solid var(--rand)}}
+
+/* 0.18.0: iPhones zoomen heran, wenn die Schrift in einem Feld kleiner als 16 px ist. Gilt fuer alle Felder, auch in Beschriftungen mit kleinerer Schrift */
+input,select,textarea{font-size:16px!important}
+/* Einzelne Punkte oder Allgemein (src/ui/bewertungsart.js) */
+.bewertungsart{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:6px 0 10px;border:1px solid var(--rand);border-radius:14px;background:var(--card);max-width:520px}
+.bewertungsart button.chip.chip{margin:0;min-height:44px;padding:6px 8px;border-color:transparent;border-radius:10px;background:transparent;text-align:center}.bewertungsart button.chip.aktiv{background:var(--akzent);color:var(--auf-akzent)}
+.sichtung-form [hidden],.eintrag [hidden]{display:none!important}.art-hinweis{margin:0 0 8px}.art-hinweis:empty{display:none}.allgemein-note{margin:8px 0}
+/* Linke Hand (src/ui/hand.js): spiegelt Plus, Pfeile und den freien Streifen neben den Listen */
+[data-hand=links] .verlauf-knoepfe{right:auto;left:calc(68px + env(safe-area-inset-left))}[data-hand=links] body.ohne-menue .verlauf-knoepfe{left:calc(12px + env(safe-area-inset-left))}
+[data-hand=links] body:has(.seitenleiste.offen) .verlauf-knoepfe{display:none}
+[data-hand=links] .mit-pfeil .form-knoepfe{padding-right:0;padding-left:122px}
+@media (max-width:699px){
+  [data-hand=links] .verlauf-knoepfe{left:calc(12px + env(safe-area-inset-left))}
+  [data-hand=links] .mit-pfeil .form-knoepfe{padding-left:100px}
+  [data-hand=links] .bib-kopf a.neu-knopf{right:auto;left:calc(12px + env(safe-area-inset-left))}
+  [data-hand=links] body:has(.neu-knopf:not([hidden])) .verlauf-knoepfe{right:auto;left:calc(76px + env(safe-area-inset-left))}
+  [data-hand=links] .genre-auswahl .genre-gruppen{margin:10px 0 0 36px;padding:0 0 0 10px;border-right:0;border-left:1px solid var(--rand)}
+}
+@media (max-width:357px){[data-hand=links] .mit-pfeil .form-knoepfe{padding-left:0}[data-hand=links] body.mit-pfeil:has(.form-knoepfe) #app{padding-bottom:150px}}

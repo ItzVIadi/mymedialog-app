@@ -1,7 +1,7 @@
 import { statusVon } from "./status.js";
 import { suchSchluessel } from "./suchtext.js";
 // Vergleicht ein fremdes Profil mit der eigenen Bibliothek und uebernimmt Titel auf die Merkliste ("Noch anschauen").
-import { newTitel, setzeGeplant, istGeplant, gesamtWertung, GESAMT } from "./model.js";
+import { newTitel, setzeGeplant, istGeplant, gesamtWertung, GESAMT, geltend } from "./model.js";
 
 const norm = (s) => suchSchluessel(s || "").trim().replace(/\s+/g, " "); // ohne Akzente: "Pokémon" = "Pokemon"
 const jahrGleich = (a, b) => !a || !b || String(a) === String(b);
@@ -30,7 +30,7 @@ export function uebernehmeGeplant(bib, t) {
 // Mittelwert je Kategorie ueber alle Bewertungen, die diese Kategorie bewertet haben ({kategorieId: Mittelwert}).
 export function kategorieMittel(t) {
   const summe = {}, anzahl = {};
-  for (const s of t.sichtungen || []) for (const [k, v] of Object.entries(s.punkte || {})) { summe[k] = (summe[k] || 0) + v; anzahl[k] = (anzahl[k] || 0) + 1; }
+  for (const s of t.sichtungen || []) for (const [k, v] of Object.entries(geltend(s.punkte))) { summe[k] = (summe[k] || 0) + v; anzahl[k] = (anzahl[k] || 0) + 1; }
   return Object.fromEntries(Object.keys(summe).map((k) => [k, summe[k] / anzahl[k]]));
 }
 
@@ -50,7 +50,7 @@ export function vergleiche(bib, t) {
     if (!profil) continue;
     const g = findeIn(profil, t);
     if (!g) continue;
-    const namen = new Map([[GESAMT, "Frühere Gesamtnote"]]);
+    const namen = new Map([[GESAMT, "Allgemeine Note"]]);
     for (const c of bib.zustand.kategorien || []) namen.set(c.id, c.name + (c.id.startsWith("genre-") ? " (Genre)" : ""));
     for (const c of profil.kategorien || []) if (!namen.has(c.id)) namen.set(c.id, c.name);
     const ich = kategorieMittel(t), sie = kategorieMittel(g.fremd);

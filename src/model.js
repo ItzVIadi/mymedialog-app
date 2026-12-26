@@ -33,18 +33,28 @@ export function setPunkt(sichtung, kategorieId, wert) {
   sichtung.punkte[kategorieId] = wert;
 }
 
-// Frühere Gesamtnote (bis 0.12.3 vergebbar, seit 0.13.0 nur noch vorhanden oder entfernbar): liegt wie eine Kategorie in "punkte" (reist so beim Sichern und Teilen mit). Ist sie gesetzt, gilt genau sie;
-// Kategorien, Staffeln und Folgen sind dann nur Einzelheiten. Die Kennung kann keine eigene Kategorie bekommen (slug beginnt nie mit "-").
+// Allgemeine Note (seit 0.18.0 fuer Bewertung, Staffel und Folge): liegt wie eine Kategorie in "punkte" (reist so beim Sichern und Teilen mit). Ist sie gesetzt, gilt genau sie;
+// Kategorien, Staffeln und Folgen darunter zaehlen dann nirgends mit. Die Kennung kann keine eigene Kategorie bekommen (slug beginnt nie mit "-").
+// Wer auf einzelne Punkte umschaltet, behaelt sie als "ruht" (0 bis 10) am selben Objekt; beide Seiten sind nie gleichzeitig gueltig.
 export const GESAMT = "-gesamt";
 export const hatGesamt = (sichtung) => Object.hasOwn((sichtung && sichtung.punkte) || {}, GESAMT);
 
+// Nur was gerade zaehlt: die allgemeine Note allein oder die einzelnen Noten.
+export const geltend = (punkte) => (hatGesamt({ punkte }) ? { [GESAMT]: punkte[GESAMT] } : punkte || {});
+// Schaltet eine Bewertung, Staffel oder Folge um; nichts geht verloren.
+export function stelleUm(o, allgemein) {
+  if (allgemein) { if (o.ruht !== undefined) { o.punkte[GESAMT] = o.ruht; delete o.ruht; } }
+  else if (hatGesamt(o)) { o.ruht = o.punkte[GESAMT]; delete o.punkte[GESAMT]; }
+}
+
 const mittel = (liste) => (liste.length ? liste.reduce((a, b) => a + b, 0) / liste.length : null);
-export const punkteMittel = (punkte) => mittel(Object.values(punkte || {}));
+export const punkteMittel = (punkte) => mittel(Object.values(geltend(punkte)));
 
 export const folgenMittel = (staffel) => mittel((staffel.folgen || []).map((f) => punkteMittel(f.punkte)).filter((x) => x !== null));
 
-// Staffel: ihre eigene Bewertung und das Mittel ihrer Folgen zaehlen gleich viel (null, wenn nichts bewertet ist).
+// Staffel: ihre eigene Bewertung und das Mittel ihrer Folgen zaehlen gleich viel (null, wenn nichts bewertet ist). Allgemein bewertet: nur diese Note.
 export function staffelWert(staffel) {
+  if (hatGesamt(staffel)) return staffel.punkte[GESAMT];
   const teile = [punkteMittel(staffel.punkte), folgenMittel(staffel)].filter((x) => x !== null);
   return mittel(teile);
 }
@@ -100,6 +110,6 @@ export function woraus(titel) {
   const s = (titel.sichtungen || []).filter((x) => durchschnitt(x) !== null), sp = spanneText(kategorienSpanne(titel));
   if (!s.length) return "";
   if (s.length > 1) return "Mittelwert aller Bewertungen" + (sp && !s.some(hatGesamt) ? ", " + sp : "");
-  return hatGesamt(s[0]) ? "frühere Gesamtnote" : sp ? "Mittelwert " + sp : "Mittelwert der Staffeln und Folgen";
+  return hatGesamt(s[0]) ? "allgemein bewertet" : sp ? "Mittelwert " + sp : "Mittelwert der Staffeln und Folgen";
 }
 export const spanneText = (sp) => (sp ? "aus " + (sp.min === sp.max ? sp.min : sp.min + "–" + sp.max) + (sp.max === 1 ? " Note" : " Noten") : "");

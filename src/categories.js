@@ -1,4 +1,4 @@
-import { GESAMT } from "./model.js";
+import { GESAMT, geltend, hatGesamt } from "./model.js";
 import { ALLE_KATEGORIEN, gruppenFuer } from "./kategorienliste.js";
 import { ALLE_GENRES } from "./genreliste.js";
 import { istBekanntesGenre, normalisiereGenres } from "./genres.js";
@@ -58,7 +58,7 @@ export function bereinigeFrueheres(liste, titel) {
 }
 
 export function kategorieName(liste, id) {
-  if (id === GESAMT) return "Frühere Gesamtnote";
+  if (id === GESAMT) return "Allgemeine Note";
   const c = liste.find((x) => x.id === id);
   return c ? c.name : VORSCHLAG.get(id) || GENRE.get(id.replace(/^genre-/, "")) || id;
 }
@@ -71,12 +71,13 @@ export const eigeneKategorien = (liste) => liste.filter((c) => c.aktiv && !istGe
 
 export const OFT = 10; // so viele Meistbenutzte stehen in beiden Auswahllisten oben
 // In wie vielen Titeln jede Kategorie benotet ist (auch in Staffeln und Folgen).
-export function haeufigkeit(titel) {
+// nurGeltende: ohne Noten, die wegen einer allgemeinen Note gerade nicht zaehlen (Filter).
+export function haeufigkeit(titel, nurGeltende = false) {
   const zahl = new Map();
   for (const t of Object.values(titel || {})) {
     const ids = new Set();
-    const merke = (p) => { for (const k of Object.keys(p || {})) ids.add(k); };
-    for (const s of t.sichtungen || []) { merke(s.punkte); for (const st of s.staffeln || []) { merke(st.punkte); for (const f of st.folgen || []) merke(f.punkte); } }
+    const merke = (p) => { for (const k of Object.keys((nurGeltende ? geltend(p) : p) || {})) ids.add(k); }, weiter = (x) => !nurGeltende || !hatGesamt(x);
+    for (const s of t.sichtungen || []) { merke(s.punkte); if (weiter(s)) for (const st of s.staffeln || []) { merke(st.punkte); if (weiter(st)) for (const f of st.folgen || []) merke(f.punkte); } }
     for (const id of ids) zahl.set(id, (zahl.get(id) || 0) + 1);
   }
   return zahl;

@@ -2,6 +2,7 @@ import { versionText } from "./update.js";
 import { sucheJetzt } from "./ziehen.js";
 import { h, info } from "./dom.js";
 import { aussehenAbschnitt } from "./aussehen.js";
+import { handAbschnitt } from "./hand.js";
 import { quellenAbschnitt } from "./quellen.js";
 import { erzeugePaket } from "../paket.js";
 import { auswahlIds, anzahlGeteilt, empfehlung, linkAus, profilDateiName } from "../teilen.js";
@@ -109,7 +110,7 @@ export function zeigeEinstellungen(root, ctx) {
   root.append(h("h2", null, "Einstellungen"), h("p", { class: "hinweis" }, "Jede Änderung wird sofort gespeichert."),
     h("section", { class: "einst" }, h("h3", null, "Profil"),
       h("label", null, "Dein Name ", info("Dieser Name steht in der Kopfzeile und erscheint bei anderen, wenn du dein Profil teilst. Wer ein früher geteiltes Profil schon hat, sieht den neuen Namen erst nach einem neuen Teilen."), name)),
-    aussehenAbschnitt(ctx),
+    aussehenAbschnitt(ctx), matchMedia("(any-pointer: coarse)").matches && handAbschnitt(),
     h("section", { class: "einst" }, h("h3", null, "Bibliothek"),
       h("label", null, "Sortierung beim Öffnen ", info("„Zuletzt benutzte“ merkt sich, was du zuletzt in der Bibliothek gewählt hast. Eine feste Wahl hier gilt jedes Mal beim Öffnen."), sortierung),
       matchMedia("(any-hover: hover)").matches && haken("hoverMenue", "Schnellmenü öffnet beim Darüberfahren mit der Maus", "Am PC öffnet sich das Menü einer Kachel schon, wenn du mit der Maus darüberfährst. Ohne Haken öffnet es sich nur per Klick. Am Handy gilt immer Tippen.")),

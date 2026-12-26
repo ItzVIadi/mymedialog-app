@@ -11,7 +11,7 @@ const karten = () => [
     bild: [h("div", { class: "einf-feld" }, "Name suchen …"), reihe(h("span", { class: "einf-cover" }, symbol("film")), h("span", { class: "einf-name breit" }, "Dein Film"), h("span", { class: "einf-chip an" }, "+"))] },
   { titel: "Drei Listen", text: "„Angeschaut“ ist fertig, „Schaue gerade“ merkt sich deine Folge, „Noch anschauen“ ist deine Merkliste.",
     bild: [h("span", { class: "einf-chip an" }, "Angeschaut"), h("span", { class: "einf-chip" }, "Schaue gerade"), h("span", { class: "einf-chip" }, "Noch anschauen")] },
-  { titel: "Bewerten, wie du magst", text: "Gib Genres und Kategorien Noten von 0 bis 10. Alles ist freiwillig, die Wertung rechnet die App aus.",
+  { titel: "Bewerten, wie du magst", text: "Gib eine allgemeine Note von 0 bis 10 oder einzelne für Genres und Kategorien. Den Durchschnitt rechnet die App aus.",
     bild: [balken("Story", 9), balken("Musik", 7), h("strong", { class: "einf-stern" }, "★ 8")] },
   { titel: "Nichts verlieren", text: "Deine Daten liegen nur auf diesem Gerät. " + (ordnerMoeglich() ? "Schalte unter „Sicherung“ einmal die automatische Sicherung ein, danach läuft sie von selbst." : "Speichere unter „Sicherung“ ab und zu eine Datei, die App erinnert dich daran."),
     bild: [h("span", { class: "einf-gross" }, symbol("sicherung"))] },

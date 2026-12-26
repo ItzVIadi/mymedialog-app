@@ -1,7 +1,8 @@
 import { h, info, beiEnter } from "./dom.js";
 import { gleiter } from "./regler.js";
+import { artWahl, artInfo, artHinweis, allgemeinZeile, zuletztAllgemein } from "./bewertungsart.js";
 import { auswahlKopf } from "./wahlliste.js";
-import { setPunkt, staffelFinden, folgeFinden, staffelEntfernen, staffelWert, durchschnitt, punkteMittel, folgenMittel, GESAMT } from "../model.js";
+import { setPunkt, staffelFinden, folgeFinden, staffelEntfernen, staffelWert, durchschnitt, punkteMittel, folgenMittel, hatGesamt, stelleUm, GESAMT } from "../model.js";
 import { nutzen, sichere, sichereGenre, genreEintraege, istGenreId, kategorieName } from "../categories.js";
 import { genresVon, normalisiereGenres } from "../genres.js";
 import { genreWahl } from "./genrewahl.js";
@@ -15,6 +16,7 @@ import { folgenArt } from "../gruppen.js";
 
 const offen = new Set(); // geoeffnete Bloecke ueber Neuzeichnen hinweg: "sichtungId", "sichtungId:s1", "sichtungId:s1:f2", "sichtungId:s1:b"
 const zu = new Set(); // Genre- und Kategorienlisten starten offen (Nutzerwunsch 2026-12-26); hier stehen die selbst zugeklappten
+const arten = new Map(); // Eintrag -> allgemein (true) oder einzelne Punkte (false), solange die App offen ist; mit allgemeiner Note immer true
 export const oeffneBlock = (schluessel) => offen.add(schluessel);
 const stern = (w) => (w !== null && w !== undefined ? "★ " + formatWertung(w) : "unbewertet");
 
@@ -22,7 +24,7 @@ const stern = (w) => (w !== null && w !== undefined ? "★ " + formatWertung(w) 
 const auswahlen = new Map(), genreAuswahlen = new Map(); // Bewertung -> Kennungen; "Bewertung|Eintrag" -> (Kennung -> Name)
 const holeOderNeu = (karte, k, neu) => { if (!karte.has(k)) karte.set(k, neu()); return karte.get(k); };
 const auswahlVon = (schluessel) => holeOderNeu(auswahlen, schluessel, () => new Set());
-export const vergissAuswahl = (schluessel) => { auswahlen.delete(schluessel); for (const k of genreAuswahlen.keys()) if (k.startsWith(schluessel + "|")) genreAuswahlen.delete(k); };
+export const vergissAuswahl = (schluessel) => { auswahlen.delete(schluessel); for (const k of genreAuswahlen.keys()) if (k.startsWith(schluessel + "|")) genreAuswahlen.delete(k); for (const k of arten.keys()) if (k.startsWith(schluessel + ":")) arten.delete(k); };
 
 // Kategorien, die in dieser Bewertung schon vorkommen: Sie stehen in jeder Staffel und Folge bereit. Fruehere Genres und Ausgeblendetes nur dort, wo sie benotet sind.
 function gemeinsame(bib, s, gewaehlt) {
@@ -51,7 +53,7 @@ function eintragEditor(ctx, t, hole, { speichere, sichern, stelle, beiNotiz = ()
     for (const [id, name] of [...eigeneGenres, ...Object.keys(punkte()).filter(istGenre).map((id) => [id, kategorieName(bib.zustand.kategorien, id)])]) if (!da.has(id)) { da.add(id); l.push({ id, name }); }
     return l;
   };
-  const kategorien = () => { const g = new Set(genres().map((x) => x.id)); return [...new Set(bereit().concat([...auswahl], Object.keys(punkte())))].filter((id) => !g.has(id)); };
+  const kategorien = () => { const g = new Set(genres().map((x) => x.id)); return [...new Set(bereit().concat([...auswahl], Object.keys(punkte())))].filter((id) => id !== GESAMT && !g.has(id)); };
   const nimmWeg = async (id) => { const o = hole(false); if (o && id in o.punkte) { delete o.punkte[id]; await geaendert(id); } else zeichne(); };
   const waehle = async (id, an) => { if (an) { auswahl.add(id); zeichne(); } else { auswahl.delete(id); await nimmWeg(id); } };
   const waehleGenre = async (name, an) => { const g = genreEintraege(bib.zustand.kategorien, [name])[0]; if (an) { eigeneGenres.set(g.id, name); zeichne(); } else { eigeneGenres.delete(g.id); await nimmWeg(g.id); } };
@@ -80,10 +82,38 @@ function eintragEditor(ctx, t, hole, { speichere, sichern, stelle, beiNotiz = ()
     b.el = h("details", { class: "genre-auswahl " + art, open: auf, ontoggle: (e) => { if (e.target !== b.el) return; if (b.el.open) { zu.delete(mehr); fuelle(); } else zu.add(mehr); } }, auswahlKopf(titel), platz);
     return b;
   };
+  // Allgemein (eine Note) oder einzelne Punkte. Ein leerer Eintrag beginnt so, wie zuletzt bewertet wurde, und bleibt dann dabei.
+  const eintrag = () => hole(false) || { punkte: {} };
+  const istAllgemein = () => {
+    const o = eintrag(); if (hatGesamt(o)) { arten.set(ort, true); return true; }
+    if (o.ruht !== undefined) { arten.set(ort, false); return false; } // eine gemerkte Note gibt es nur auf dieser Seite
+    if (!arten.has(ort)) arten.set(ort, !Object.keys(o.punkte).length && zuletztAllgemein());
+    return arten.get(ort);
+  };
+  const artKnoepfe = artWahl(async (an) => {
+    if (an === istAllgemein()) return;
+    arten.set(ort, an);
+    const o = hole(false);
+    if (!o || (an ? o.ruht === undefined : !hatGesamt(o))) { zeichne(); return; } // nur die Ansicht, es gibt nichts zu speichern
+    const knopf = () => [...document.querySelectorAll(".eintrag")].filter((p) => p.dataset.ort === ort).map((p) => p.querySelector(".bewertungsart .aktiv"))[0], fokus = artKnoepfe.contains(document.activeElement);
+    stelleUm(o, an); await speichere();
+    if (fokus && knopf()) knopf().focus({ preventScroll: true });
+  });
+  const allgemeinPlatz = h("div", { class: "punkte" }), artText = h("p", { class: "hinweis art-hinweis" }), einzeln = h("div");
   const genreReihen = h("div", { class: "punkte" }), reihen = h("div", { class: "punkte" }), genreSchnitt = h("span", { class: "bereich-schnitt" }), schnitt = h("span", { class: "bereich-schnitt" });
-  const genreBlock = auswahlBlock("eintrag-genres", "Genres", () => genreWahl({ art: t.art, titel: bib.zustand.titel, hat: () => genres().map((g) => g.name), fest: () => normalisiereGenres(genresVon(t)), umschalten: waehleGenre }));
-  const katBlock = auswahlBlock("kategorie-auswahl", "Kategorien", () => kategorienWahl({ ctx, art: t.art, hat: kategorien, fest: () => bereit().filter((id) => !(id in punkte()) && !auswahl.has(id)), umschalten: waehle, beiNamen: () => zeichne() }));
+  let genreBlock = null, katBlock = null; // entstehen erst, wenn sie gebraucht werden
+  const baueEinzeln = () => { if (genreBlock) return;
+  genreBlock = auswahlBlock("eintrag-genres", "Genres", () => genreWahl({ art: t.art, titel: bib.zustand.titel, hat: () => genres().map((g) => g.name), fest: () => normalisiereGenres(genresVon(t)), umschalten: waehleGenre }));
+  katBlock = auswahlBlock("kategorie-auswahl", "Kategorien", () => kategorienWahl({ ctx, art: t.art, hat: kategorien, fest: () => bereit().filter((id) => !(id in punkte()) && !auswahl.has(id)), umschalten: waehle, beiNamen: () => zeichne() }));
+  einzeln.append(h("h5", { class: "bereich" }, "Genres", genreSchnitt), genreBlock.el, genreReihen, h("h5", { class: "bereich" }, "Kategorien", schnitt), katBlock.el, reihen); };
   function zeichne() {
+    const o = eintrag(), allgemein = istAllgemein();
+    artKnoepfe.zeige(allgemein); einzeln.hidden = allgemein; artText.textContent = artHinweis(o, allgemein, folgenMittel(o) !== null);
+    allgemeinPlatz.replaceChildren(...(allgemein ? [allgemeinZeile({ wert: o.punkte[GESAMT],
+      beiFertig: async (w) => { const x = hole(true); delete x.ruht; setPunkt(x, GESAMT, w); await geaendert(GESAMT); },
+      weg: async () => { const x = hole(false); if (x) delete x.punkte[GESAMT]; await geaendert(GESAMT); } })] : []));
+    if (allgemein) return;
+    baueEinzeln();
     const g = genres(), k = kategorien(), p = punkte(), nur = (ids) => { const w = punkteMittel(Object.fromEntries(ids.filter((id) => id in p).map((id) => [id, p[id]]))); return w === null ? "" : "★ " + formatWertung(w); };
     genreReihen.replaceChildren(...(g.length ? g.map((x) => reihe(x.id, x)) : [h("p", { class: "hinweis" }, "Noch keine Genres gewählt.")]));
     reihen.replaceChildren(...(k.length ? k.map((id) => reihe(id)) : [h("p", { class: "hinweis" }, "Noch keine Kategorie gewählt. Such dir oben aus, was du benoten möchtest.")]));
@@ -103,8 +133,7 @@ function eintragEditor(ctx, t, hole, { speichere, sichern, stelle, beiNotiz = ()
   notiz.addEventListener("change", sichere_);
   if (sichern) ctx.beimSchliessen.add(sichere_); // Seitenwechsel oder Schliessen, waehrend das Feld noch aktiv ist
   return h("div", { class: "eintrag", "data-ort": ort },
-    h("h5", { class: "bereich" }, "Genres", genreSchnitt), genreBlock.el, genreReihen,
-    h("h5", { class: "bereich" }, "Kategorien", schnitt), katBlock.el, reihen,
+    h("h5", { class: "bereich" }, "Wie bewerten? ", artInfo()), artKnoepfe, artText, allgemeinPlatz, einzeln,
     h("label", { class: "eintrag-notiz" }, "Notiz", notiz), diktierKnopf(ctx, notiz, fehler), fehler);
 }
 
@@ -158,6 +187,7 @@ function baueBlock(ctx, t, s, opts, laden) {
   const fehler = h("p", { class: "hinweis fehler", role: "alert" });
   const stand = laden === "laedt" ? h("p", { class: "hinweis", role: "status" }, "Folgen werden geladen …")
     : laden ? h("p", { class: "hinweis" }, "Die Folgen konnten nicht geladen werden (" + laden.fehler + "). ", h("button", { type: "button", class: "link", onclick: laden.nochmal }, "Nochmal versuchen")) : null;
+  const ruhend = (opts.ueberstimmt ? opts.ueberstimmt() : hatGesamt(s)) ? h("p", { class: "hinweis ruhend" }, "Du hast allgemein bewertet. Noten für Staffeln und Folgen zählen deshalb gerade nicht mit.") : null;
   const bereit = () => gemeinsame(bib, s, opts.gewaehlt ? opts.gewaehlt() : []), auswahl = auswahlVon(schluessel);
   const zeige = opts.neuZeichnen || (() => ctx.neu());
   const speichereUndZeige = opts.neuZeichnen ? async () => zeige() : async () => { fehler.textContent = ""; try { await ctx.speichern(); zeige(); } catch (e) { fehler.textContent = e.message; } };
@@ -187,7 +217,7 @@ function baueBlock(ctx, t, s, opts, laden) {
       if (offen.has(fid)) baue();
       return h("details", { class: "folge", open: offen.has(fid), ontoggle: (e) => { if (e.target.open) { offen.add(fid); baue(); } else offen.delete(fid); } },
         h("summary", null, h("span", null, "Folge " + fnr + (fname ? " · " + fname : "")), kopf),
-        h("p", { class: "hinweis" }, sf && Object.keys(sf.punkte).length ? "Mittelwert aus " + Object.keys(sf.punkte).length + (Object.keys(sf.punkte).length === 1 ? " Note" : " Noten") : "Noch nichts bewertet."),
+        h("p", { class: "hinweis" }, sf && hatGesamt(sf) ? "Allgemein bewertet." : sf && Object.keys(sf.punkte).length ? "Mittelwert aus " + Object.keys(sf.punkte).length + (Object.keys(sf.punkte).length === 1 ? " Note" : " Noten") : "Noch nichts bewertet."),
         inhalt);
     };
     // Sehr lange Serien in Paketen zu 50, die erst beim Aufklappen entstehen.
@@ -222,9 +252,9 @@ function baueBlock(ctx, t, s, opts, laden) {
     const folgen = folgenTeil(nr);
     return h("details", { class: "staffel", open: offen.has(sid), ontoggle: (e) => { if (e.target.dataset.sid !== sid) return; if (e.target.open) { offen.add(sid); baue(); } else offen.delete(sid); }, "data-sid": sid },
       h("summary", null, h("span", null, titel), h("span", { class: "wertung" }, stern(wert))),
-      h("p", { class: "staffel-summe" },
-        "Eigene Bewertung: ", h("strong", null, stern(st ? punkteMittel(st.punkte) : null)), " · Mittel der Folgen: ", h("strong", null, stern(st ? folgenMittel(st) : null)) , st && folgenMittel(st) !== null ? " (" + st.folgen.filter((f) => durchschnitt({ punkte: f.punkte }) !== null).length + " bewertet)" : "", " · Staffelwert: ", h("strong", null, stern(wert))),
-      h("h4", null, "Ganze Staffel bewerten ", info("Die Bewertung der Staffel und das Mittel ihrer Folgen zählen für die Staffel gleich viel. Jede Staffel zählt dann gleich viel für die Serie, egal wie viele Folgen sie hat.")),
+      h("p", { class: "staffel-summe" }, st && hatGesamt(st) ? ["Allgemein bewertet: ", h("strong", null, stern(wert)), folgenMittel(st) !== null ? ". Die Noten der Folgen zählen nicht mit." : ""] : [
+        "Eigene Bewertung: ", h("strong", null, stern(st ? punkteMittel(st.punkte) : null)), " · Mittel der Folgen: ", h("strong", null, stern(st ? folgenMittel(st) : null)) , st && folgenMittel(st) !== null ? " (" + st.folgen.filter((f) => durchschnitt({ punkte: f.punkte }) !== null).length + " bewertet)" : "", " · Staffelwert: ", h("strong", null, stern(wert))]),
+      h("h4", null, "Ganze Staffel bewerten ", info("Die Bewertung der Staffel und das Mittel ihrer Folgen zählen für die Staffel gleich viel. Bewertest du die Staffel allgemein, gilt nur diese eine Note. Jede Staffel zählt dann gleich viel für die Serie, egal wie viele Folgen sie hat.")),
       inhalt,
       h("h4", null, "Folgen (" + folgen.anzahl + ")"), folgen.kinder,
       st ? h("p", null, h("button", { type: "button", class: "link gefahr", onclick: async () => { if (confirm("Staffel " + nr + " mit allen Folgenbewertungen aus dieser Bewertung löschen?")) { staffelEntfernen(s, st); await speichereUndZeige(); } } }, "Staffel löschen")) : null);
@@ -235,8 +265,8 @@ function baueBlock(ctx, t, s, opts, laden) {
     const st = staffelFinden(s, art.nr, false);
     const zahl = st ? st.folgen.filter((f) => durchschnitt({ punkte: f.punkte }) !== null).length : 0;
     return h("details", { class: "staffeln-block", open: offen.has(schluessel), ontoggle: (e) => { if (e.target.classList.contains("staffeln-block")) e.target.open ? offen.add(schluessel) : offen.delete(schluessel); } },
-      h("summary", null, "Folgen" + (zahl ? " (" + zahl + " bewertet, " + stern(folgenMittel(st)) + ")" : ""), " ", info("Klappe eine Folge auf, um ihr Noten für Genres und Kategorien und eine Notiz zu geben. Der Durchschnitt der bewerteten Folgen und deine Noten oben zählen gleich viel. Hat die Bewertung noch eine frühere Gesamtnote, gilt nur sie.")),
-      stand, fehler, folgen.kinder);
+      h("summary", null, "Folgen" + (zahl ? " (" + zahl + " bewertet, " + stern(folgenMittel(st)) + ")" : ""), " ", info("Klappe eine Folge auf, um ihr Noten für Genres und Kategorien und eine Notiz zu geben. Der Durchschnitt der bewerteten Folgen und deine Noten oben zählen gleich viel. Hast du oben „Allgemein“ gewählt, gilt nur diese eine Note.")),
+      ruhend, stand, fehler, folgen.kinder);
   }
   const nrStaffel = zahlFeld("Nummer der Staffel", "Staffel Nr.");
   const neueStaffel = async () => {
@@ -247,6 +277,6 @@ function baueBlock(ctx, t, s, opts, laden) {
   const staffelNeu = h("div", { class: "zeile" }, nrStaffel, h("button", { type: "button", class: "sekundaer", onclick: neueStaffel }, "+ Staffel hinzufügen"));
   const anzahl = (s.staffeln || []).length;
   return h("details", { class: "staffeln-block", open: offen.has(schluessel), ontoggle: (e) => { if (e.target.classList.contains("staffeln-block")) e.target.open ? offen.add(schluessel) : offen.delete(schluessel); } },
-    h("summary", null, "Staffeln & Folgen" + (anzahl ? " (" + anzahl + ")" : ""), " ", info("Klappe eine Staffel oder Folge auf, um ihr Noten für Genres und Kategorien und eine Notiz zu geben. Sie fließen in die Gesamtbewertung dieser Bewertung ein: Deine Noten oben und jede bewertete Staffel zählen gleich viel. Hat die Bewertung noch eine frühere Gesamtnote, gilt nur sie.")),
-    stand, fehler, zeilen.length ? h("div", { class: "staffel-liste" }, zeilen) : laden ? null : h("p", { class: "hinweis" }, "Noch keine Staffeln bekannt. Du kannst sie von Hand hinzufügen."), staffelNeu);
+    h("summary", null, "Staffeln & Folgen" + (anzahl ? " (" + anzahl + ")" : ""), " ", info("Klappe eine Staffel oder Folge auf, um ihr Noten für Genres und Kategorien und eine Notiz zu geben. Sie fließen in die Gesamtbewertung dieser Bewertung ein: Deine Noten oben und jede bewertete Staffel zählen gleich viel. Hast du oben „Allgemein“ gewählt, gilt nur diese eine Note.")),
+    ruhend, stand, fehler, zeilen.length ? h("div", { class: "staffel-liste" }, zeilen) : laden ? null : h("p", { class: "hinweis" }, "Noch keine Staffeln bekannt. Du kannst sie von Hand hinzufügen."), staffelNeu);
 }

@@ -83,7 +83,7 @@ export function mitglieder(zustand, gid) {
   return Object.values(zustand.titel).filter((t) => t.gruppe === gid).sort((a, b) => platz.indexOf(teilId(a)) - platz.indexOf(teilId(b)));
 }
 
-const bewertet = (st) => Object.keys(st.punkte || {}).length > 0 || (st.folgen || []).length > 0 || !!st.notiz;
+const bewertet = (st) => Object.keys(st.punkte || {}).length > 0 || st.ruht !== undefined || (st.folgen || []).length > 0 || !!st.notiz;
 export const staffelnMitDaten = (t) => new Set((t.sichtungen || []).flatMap((s) => (s.staffeln || []).filter(bewertet).map((st) => st.nr)));
 
 // Eine frueher als Ganzes gespeicherte Serie auf die Staffel-Titel ihres Ordners verteilen. Werte bleiben gleich;
@@ -101,13 +101,13 @@ export function uebernehmeSerie(bib, altId, bundle) {
       const ziel = z.titel[id];
       ziel.gruppe = bundle.id; setzeGeplant(ziel, false);
       const kopie = id + ":" + s.id;
-      if (!ziel.sichtungen.some((x) => x.id === kopie)) ziel.sichtungen.push({ id: kopie, name: s.name, ton: s.ton, untertitel: s.untertitel, notiz: st.notiz || "", datum: s.datum, punkte: { ...st.punkte },
+      if (!ziel.sichtungen.some((x) => x.id === kopie)) ziel.sichtungen.push({ id: kopie, name: s.name, ton: s.ton, untertitel: s.untertitel, notiz: st.notiz || "", datum: s.datum, punkte: { ...st.punkte }, ...(st.ruht !== undefined ? { ruht: st.ruht } : {}),
         ...(st.folgen.length ? { staffeln: [{ id: st.id, nr: st.nr, name: st.name, punkte: {}, folgen: st.folgen }] } : {}) });
       return false;
     });
     if (!s.staffeln.length) delete s.staffeln;
   }
-  alt.sichtungen = alt.sichtungen.filter((s) => Object.keys(s.punkte).length || s.notiz || s.staffeln);
+  alt.sichtungen = alt.sichtungen.filter((s) => Object.keys(s.punkte).length || s.ruht !== undefined || s.notiz || s.staffeln);
   if (alt.sichtungen.length) alt.gruppe = bundle.id;
   else bib.titelEntfernen(altId);
 }

@@ -9,6 +9,8 @@ const textListe = (x) => { if (!Array.isArray(x) || !x.every(istText)) throw KAP
 const bildOk = (b) => (istText(b) && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b) || /^https:\/\//.test(b)) ? b : null);
 
 const notizOk = (x) => { if (x.notiz !== undefined && !istText(x.notiz)) throw KAPUTT(); return x.notiz ? { notiz: x.notiz } : {}; };
+// "ruht": gemerkte allgemeine Note, solange einzelne Punkte gelten
+const ruhtOk = (x) => { if (x.ruht === undefined) return {}; if (!Number.isInteger(x.ruht) || x.ruht < 0 || x.ruht > 10) throw KAPUTT(); return { ruht: x.ruht }; };
 // Staffeln und Folgen einer Bewertung (optional): Nummern und Punkte werden streng geprueft.
 const nrOk = (n) => Number.isInteger(n) && n >= 0 && n <= 10000;
 function punkteOk(p) {
@@ -26,9 +28,9 @@ function pruefeStaffeln(liste) {
     const folgen = s.folgen.map((f) => {
       if (!f || typeof f !== "object" || !istText(f.id) || !nrOk(f.nr)) throw KAPUTT();
       if (f.name !== undefined && (!istText(f.name) || f.name.length > 200)) throw KAPUTT();
-      return { id: f.id, nr: f.nr, name: f.name || "", punkte: punkteOk(f.punkte), ...notizOk(f) };
+      return { id: f.id, nr: f.nr, name: f.name || "", punkte: punkteOk(f.punkte), ...ruhtOk(f), ...notizOk(f) };
     });
-    return { id: s.id, nr: s.nr, name: s.name || "", punkte: punkteOk(s.punkte), folgen, ...notizOk(s) };
+    return { id: s.id, nr: s.nr, name: s.name || "", punkte: punkteOk(s.punkte), folgen, ...ruhtOk(s), ...notizOk(s) };
   });
 }
 
@@ -56,7 +58,7 @@ function pruefeTitel(schluessel, t) {
     for (const [k, v] of Object.entries(x.punkte)) { if (!Number.isInteger(v) || v < 0 || v > 10) throw KAPUTT(); punkte[k] = v; }
     for (const f of ["name", "ton", "untertitel", "notiz", "datum"]) if (x[f] !== undefined && !istText(x[f])) throw KAPUTT();
     const staffeln = pruefeStaffeln(x.staffeln);
-    return { id: x.id, name: x.name || "", ton: x.ton || "", untertitel: x.untertitel || "", punkte, notiz: x.notiz || "", datum: x.datum || "", ...(staffeln.length ? { staffeln } : {}) };
+    return { id: x.id, name: x.name || "", ton: x.ton || "", untertitel: x.untertitel || "", punkte, notiz: x.notiz || "", datum: x.datum || "", ...ruhtOk(x), ...(staffeln.length ? { staffeln } : {}) };
   });
   return {
     id: t.id, quelle: istText(t.quelle) ? t.quelle : "eigen", quelleId: t.quelleId === undefined ? t.id : String(t.quelleId),
