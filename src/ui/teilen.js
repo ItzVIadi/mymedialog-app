@@ -1,4 +1,5 @@
 import { versionText } from "./update.js";
+import { sucheJetzt } from "./ziehen.js";
 import { h, info } from "./dom.js";
 import { aussehenAbschnitt } from "./aussehen.js";
 import { quellenAbschnitt } from "./quellen.js";
@@ -118,6 +119,8 @@ export function zeigeEinstellungen(root, ctx) {
       haken("notizenTeilen", "Beim Teilen standardmäßig meine Notizen mitschicken", "Beim Erstellen eines Pakets kannst du das für dieses eine Paket trotzdem ändern. Titel auf „Noch anschauen“ werden nie geteilt.")),
     h("section", { class: "einst" }, h("h3", null, "Daten"),
       h("p", { class: "hinweis" }, (istNativ() ? "Deine Daten liegen nur auf diesem Gerät" : "Deine Daten liegen nur in diesem Browser auf diesem Gerät") + (ctx.dauerhaft ? " (das Gerät hat sie als dauerhaft markiert)." : ".") + " Sichere sie regelmäßig als Datei."),
-      h("div", { class: "zeile" }, h("a", { class: "knopf-link", href: "#/sicherung" }, "Zur Sicherung"))), quellenAbschnitt(ctx.rawgKey), meld, version);
+      h("div", { class: "zeile" }, h("a", { class: "knopf-link", href: "#/sicherung" }, "Zur Sicherung"))), quellenAbschnitt(ctx.rawgKey), meld,
+    h("section", { class: "einst" }, h("h3", null, "Update"), version, matchMedia("(pointer: coarse)").matches ? h("p", { class: "hinweis" }, "Geht auch schneller: Zieh auf einer Seite ganz oben nach unten.") : null,
+      h("div", { class: "zeile" }, h("button", { type: "button", class: "sekundaer", onclick: () => sucheJetzt() }, "Nach Update suchen"))));
   if (/zu=quellen/.test(location.hash)) setTimeout(() => root.querySelector("#quellen").scrollIntoView(), 0);
 }

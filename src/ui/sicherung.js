@@ -1,13 +1,12 @@
 import { h } from "./dom.js";
 import { importiere } from "../exportimport.js";
-import { alsDatei, ausDatei } from "../sicherungsdatei.js";
-import { DATEI, VORHER } from "../autosicherung.js";
+import { alsDatei, ausDatei, frageBeiFremder } from "../sicherungsdatei.js";
 import { speicherePdf } from "./pdf-ausgabe.js";
-import { ordnerMoeglich, ordnerStatus, ordnerZuletzt, ordnerFehler, ordnerAktuell, ordnerVorher, wartet, sichereInOrdner, waehleOrdner, schalteEin, schalteAus } from "./autosicherung.js";
+import { ordnerNamen, eigeneDatei, ordnerMoeglich, ordnerStatus, ordnerZuletzt, ordnerFehler, ordnerAktuell, ordnerVorher, wartet, sichereInOrdner, waehleOrdner, schalteEin, schalteAus } from "./autosicherung.js";
 import { zahlAbschnitt } from "./erinnerung.js";
 import { zaehleStand, stempel, istIosGeraet, sicherungsWeg, gueltigerVermerk, dateiName, wieErsetzen } from "../sicherungshinweis.js";
 
-export const sicherungsName = () => dateiName({ ios: istIos(), nativ: istNativ(), datum: new Date() });
+export const sicherungsName = (zustand) => dateiName({ ios: istIos(), nativ: istNativ(), datum: new Date(), name: zustand.name });
 
 // In der Android-App (Capacitor) gibt es keinen Download im Browser-Sinn: Datei in den Zwischenspeicher schreiben und das Teilen-Menue oeffnen.
 export const istNativ = () => !!(typeof window !== "undefined" && window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
@@ -58,7 +57,7 @@ export async function gemerkteDatei() { try { return (istNativ() && (await windo
 // Speichert die Sicherungsdatei: Android-App = beim ersten Mal "Speichern unter", danach wird dieselbe Datei ersetzt (`neu` = andere waehlen), iPhone/iPad = Menue mit "In Dateien sichern",
 // sonst Download. Gibt true zurueck, wenn die Sicherung ausgegeben wurde (false: abgebrochen oder fehlgeschlagen).
 export async function speichereSicherung(zustand, { neu = false } = {}) {
-  const name = sicherungsName(), weniger = (l) => confirm("Achtung: In deiner Sicherungsdatei sind " + l.titel + " Titel, in der App sind gerade nur " + zaehleStand(zustand).titel + ". Willst du die Datei trotzdem ersetzen?");
+  const name = sicherungsName(zustand), weniger = (l) => confirm("Achtung: In deiner Sicherungsdatei sind " + l.titel + " Titel, in der App sind gerade nur " + zaehleStand(zustand).titel + ". Willst du die Datei trotzdem ersetzen?");
   // Automatik an und keine eigene Datei gewaehlt: dieselbe Datei nehmen, statt eine weitere anzulegen
   if (istNativ() && !neu && ordnerMoeglich() && (await ordnerStatus()).gewaehlt && !(await gemerkteDatei())) {
     if (wartet(zustand) && !weniger(letzteSicherung())) return false;
@@ -71,11 +70,12 @@ export async function speichereSicherung(zustand, { neu = false } = {}) {
   const weg = sicherungsWeg({ nativ: istNativ(), ios: istIos(), kannTeilen });
   if (weg === "dialog") {
     try {
-      const alte = neu ? "" : await gemerkteDatei(), vorher = letzteSicherung(), jetzt = zaehleStand(zustand).titel;
+      const alte = neu ? "" : await eigeneDatei(zustand), vorher = letzteSicherung(), jetzt = zaehleStand(zustand).titel;
       const wie = alte ? wieErsetzen(vorher, jetzt) : "dialog";
       if (wie === "frage" && !weniger(vorher)) return false;
       const r = await window.Capacitor.Plugins.Speichern.speichern({ name, data: text, mime: "application/json", ersetzen: wie !== "dialog" });
       if (!r || !r.gespeichert) return false;
+      await eigeneDatei(zustand); // merkt sich, dass der Name von der App kommt
     } catch (e) { alert("Die Sicherung konnte nicht gespeichert werden: " + ((e && e.message) || e)); return false; }
     merkeSicherung(zustand); return true;
   }
@@ -102,7 +102,8 @@ export function zeigeSicherung(root, ctx) {
     if (!f) return;
     try {
       if (f.size > 100 * 1024 * 1024) throw new Error("Datei ist zu groß.");
-      const r = importiere(await ausDatei(await f.text()), bib.zustand);
+      const inhalt = await ausDatei(await f.text()), r = importiere(inhalt, bib.zustand), frage = await frageBeiFremder(inhalt, bib.zustand);
+      if (frage && !confirm(frage)) { meldung.textContent = "Nicht eingespielt. Deine Bibliothek ist unverändert."; datei.value = ""; return; }
       const vorher = bib.zustand;
       bib.zustand = r.zustand;
       try { await ctx.speichern(); } catch (e) { bib.zustand = vorher; throw e; }
@@ -157,7 +158,7 @@ export function zeigeSicherung(root, ctx) {
     if (!ordnerMoeglich()) return;
     const st = await ordnerStatus(), zuletzt = ordnerZuletzt(), schief = ordnerFehler();
     const name = st.gewaehlt ? await gemerkteDatei() : "", l = letzteSicherung(), n = anzahl(), dateiSchief = dateiFehler();
-    const fertig = n > 0 && !schief && !dateiSchief && !!zuletzt && ordnerAktuell(bib.zustand), haelt = st.gewaehlt && n > 0 && wartet(bib.zustand), datei = name || DATEI, vorher = ordnerVorher();
+    const fertig = n > 0 && !schief && !dateiSchief && !!zuletzt && ordnerAktuell(bib.zustand), haelt = st.gewaehlt && n > 0 && wartet(bib.zustand), namen = ordnerNamen(bib.zustand), datei = name || namen.datei, vorher = ordnerVorher();
     letzte.hidden = st.gewaehlt; rat.textContent = st.gewaehlt ? "Geht das Gerät kaputt oder verloren, hilft nur eine Kopie woanders: Schick dir ab und zu eine mit „Sicherung senden …“, z. B. in dein Cloud-Laufwerk." : RAT;
     ordner.replaceChildren(...[h("h3", null, "Automatische Sicherung"),
       !st.gewaehlt ? null : h("p", { class: "sicherungs-stand" + (schief || dateiSchief || haelt ? " schief" : fertig ? " fertig" : ""), role: "status" }, !n ? "An. Noch keine Titel zum Sichern."
@@ -166,7 +167,7 @@ export function zeigeSicherung(root, ctx) {
       st.gewaehlt ? h("p", { class: "hinweis" }, "Ein paar Sekunden nach jeder Änderung schreibt die App von selbst. Es sind nie mehr als zwei Dateien, und sie bleiben auch erhalten, wenn du die App löschst:") : null,
       st.gewaehlt ? h("ul", { class: "sicherungs-ziele" },
         h("li", null, h("strong", null, datei), (name ? " (deine ausgewählte Datei): " : " in " + (st.name || "deinem Ordner") + ": ") + (haelt ? "bleibt auf dem Stand mit " + l.titel + " Titeln." : "immer der neueste Stand.")),
-        h("li", null, h("strong", null, VORHER), " in " + (st.name || "deinem Ordner") + ": " + (vorher ? "ein älterer Stand, aufgehoben am " + zeit(vorher) + ". Er wird etwa einmal in der Woche erneuert." : "kommt bald dazu, ein etwa eine Woche alter Stand, falls du etwas aus Versehen löschst."))) : null,
+        h("li", null, h("strong", null, namen.vorher), " in " + (st.name || "deinem Ordner") + ": " + (vorher ? "ein älterer Stand, aufgehoben am " + zeit(vorher) + ". Er wird etwa einmal in der Woche erneuert." : "kommt bald dazu, ein etwa eine Woche alter Stand, falls du etwas aus Versehen löschst."))) : null,
       haelt ? h("p", { class: "hinweis fehler", role: "alert" }, "In " + datei + " stehen " + l.titel + " Titel, in der App sind nur noch " + n + ". Zur Sicherheit wird diese Datei deshalb nicht ersetzt.") : null,
       haelt ? h("div", { class: "zeile breit" }, h("button", { class: "sekundaer", onclick: () => sichern() }, "Trotzdem ersetzen")) : null,
       dateiSchief ? h("p", { class: "hinweis fehler", role: "alert" }, datei + " konnte nicht geschrieben werden: " + dateiSchief) : null,
@@ -201,7 +202,7 @@ export function zeigeSicherung(root, ctx) {
       knopf,
       h("button", { class: "sekundaer", onclick: () => datei.click() }, "Sicherung einspielen …"), datei,
       // In der App zusaetzlich verschicken (Cloud, Mail, anderes Handy); zum Speichern ist der Knopf links da.
-      istNativ() ? h("button", { class: "sekundaer", onclick: async () => download(sicherungsName(), await alsDatei(bib.zustand)) }, "Sicherung senden …") : null),
+      istNativ() ? h("button", { class: "sekundaer", onclick: async () => download(sicherungsName(bib.zustand), await alsDatei(bib.zustand)) }, "Sicherung senden …") : null),
     meldung, fehler, letzte, ziel,
     istIos() ? h("div", { class: "hinweis ios-hinweis" },
       h("p", null, "So speicherst du auf iPhone/iPad:"),

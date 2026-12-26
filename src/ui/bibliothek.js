@@ -324,7 +324,8 @@ export function zeigeBibliothek(root, ctx) {
     const q = text.trim();
     if (q && !(ctx.suche && ctx.suche.letzte && ctx.suche.text.trim() === q)) { ctx.suche = { text: q, letzte: null, filterArt: "alle" }; ctx.scroll = null; }
   };
-  const neuKnopf = h("a", { class: "knopf-link haupt-knopf", href: "#/neu", onclick: zumHinzufuegen }, "+ Hinzufügen");
+  // Am PC oben neben der Ueberschrift, am Handy als rundes Plus unten rechts, wo der Daumen hinkommt (Nutzerwunsch 2026-12-26)
+  const neuKnopf = h("a", { class: "knopf-link haupt-knopf neu-knopf", href: "#/neu", "aria-label": "Titel hinzufügen", onclick: zumHinzufuegen }, symbol("neu"), h("span", null, "+ Hinzufügen"));
   // Leere Liste: erst sagen, wo der Titel schon steht (anderer Reiter oder von einem Filter versteckt), dann das Hinzufuegen anbieten.
   function leerKnoepfe(q) {
     const alle = Object.values(bib.zustand.titel);

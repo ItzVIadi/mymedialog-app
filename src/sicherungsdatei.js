@@ -21,7 +21,28 @@ export async function ausDatei(text) {
   catch (_) { throw new Error("Sicherung ist beschädigt"); }
 }
 
-// Wie viele Titel stecken in der Datei? null = nicht lesbar
-export async function titelInDatei(text) {
-  try { const z = JSON.parse(await ausDatei(text)).zustand; return Object.keys(z.titel).length; } catch (_) { return null; }
+// Wem gehoert die Datei, und wie viele Titel stecken darin? null = nicht lesbar
+export async function werInDatei(text) {
+  try { const o = JSON.parse(await ausDatei(text)); return { name: typeof o.zustand.name === "string" ? o.zustand.name.trim() : "", titel: Object.keys(o.zustand.titel).length, zeit: String(o.exportiertAm || "") }; } catch (_) { return null; }
+}
+export const titelInDatei = async (text) => { const w = await werInDatei(text); return w && w.titel; };
+
+export const gleicherName = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+// Einspielen mischt die Titel in die eigene Bibliothek: bei der Sicherung eines anderen erst fragen. null = keine Frage noetig
+export async function frageBeiFremder(text, zustand) {
+  const w = await werInDatei(text);
+  if (!w || !w.name || !zustand.name || gleicherName(w.name, zustand.name) || !Object.keys(zustand.titel || {}).length) return null;
+  return "Diese Sicherung gehört „" + w.name + "“ (" + w.titel + " Titel), dein Name ist „" + zustand.name + "“.\n\nBeim Einspielen kommen alle diese Titel in deine Bibliothek. Willst du nur sehen, was der andere geschaut hat, lass dir stattdessen über „Teilen“ sein Profil schicken.\n\nTrotzdem einspielen?";
+}
+
+// Alle Sicherungen eines Ordners nach Person: je Name nur die juengste, die neueste zuerst.
+export async function jePerson(dateien) {
+  const m = new Map();
+  for (const d of dateien || []) {
+    const w = await werInDatei(d.data);
+    if (!w) continue;
+    const k = w.name.toLowerCase(), da = m.get(k);
+    if (!da || w.zeit > da.zeit) m.set(k, { ...w, data: d.data });
+  }
+  return [...m.values()].sort((a, b) => (a.zeit < b.zeit ? 1 : -1));
 }

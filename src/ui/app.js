@@ -2,6 +2,7 @@ import { h, leeren, beiEnter } from "./dom.js";
 import { symbol } from "./symbole.js";
 import { ohneBild } from "./titelbild.js";
 import { starteAussehen } from "./aussehen.js";
+import { starteZiehen } from "./ziehen.js";
 import { ueberwacheUpdates, pruefeAppUpdate, updateKnopf, versionText } from "./update.js";
 import { Bibliothek, speicherIndexedDB } from "../store.js";
 import { uebernehmeNotiz } from "../entwurf.js";
@@ -17,7 +18,7 @@ import { zeigeProfil } from "./profil.js";
 import { zeigeEigenenTitel } from "./eigener-titel.js";
 import { zeigeEinfuehrung } from "./einfuehrung.js";
 import { zeigeStatistik } from "./statistik.js";
-import { zeigeSicherung, download, sicherungsName, merkeDaten, istIos } from "./sicherung.js";
+import { zeigeSicherung, download, merkeDaten, istIos } from "./sicherung.js";
 import { planeSicherung, holeSicherungNach, sichereVorUpdate, ordnerMoeglich, waehleOrdner } from "./autosicherung.js";
 import { verlustLeiste } from "./sicherungsleiste.js";
 import { offen, setzeZahl } from "./erinnerung.js";
@@ -212,6 +213,6 @@ async function start() {
   window.addEventListener("hashchange", route);
   route(); holeSicherungNach(bib);
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) ueberwacheUpdates(vorUpdate);
-  pruefeAppUpdate(navigation);
+  pruefeAppUpdate(navigation); starteZiehen();
 }
 start().catch((e) => { root.textContent = "Fehler beim Start: " + e.message; console.error(e); });

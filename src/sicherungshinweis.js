@@ -1,4 +1,5 @@
 import { heuteLokal } from "./model.js";
+import { basisName } from "./autosicherung.js";
 // Erinnerung an die Sicherungsdatei: Die Bibliothek liegt nur auf dem Geraet. Fragt nach, wenn viel Neues dazugekommen ist.
 // letzte = { zeit: ISO, titel, sichtungen, stempel } (Stand bei der letzten Sicherung) oder null; spaeterBis = ISO-Zeit oder null.
 export function zaehleStand(zustand) {
@@ -82,6 +83,6 @@ export function darfVonSelbst(letzte, titel) {
 }
 
 // Dateiname der Sicherung. Android-App und iPhone/iPad: immer derselbe, damit "In Dateien sichern" die alte Datei ersetzt, statt immer neue zu sammeln.
-export function dateiName({ ios, nativ, datum }) {
-  return ios || nativ ? "MyMedialog-Sicherung.json" : "mymedialog-" + heuteLokal(datum) + ".json";
+export function dateiName({ ios, nativ, datum, name }) {
+  return basisName(name) + (ios || nativ ? "" : "-" + heuteLokal(datum)) + ".json";
 }

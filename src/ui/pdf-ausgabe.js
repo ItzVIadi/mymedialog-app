@@ -1,8 +1,9 @@
 // PDF erzeugen und ausgeben: Android = "Speichern unter", iPhone/iPad = Teilen-Menue, sonst Download.
 import { listePdf } from "../liste-pdf.js";
+import { ALT_BASIS, basisName } from "../autosicherung.js";
 import { istNativ, istIos, download, alsBase64 } from "./sicherung.js";
 
-const NAME = "MyMedialog-Bibliothek.pdf", FEIN = 3;
+const FEIN = 3;
 // Japanische, kyrillische usw. Zeichen malt der Browser, das PDF bekommt sie als kleines Bild.
 function male(text, fett, g) {
   const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }), schrift = (fett ? "bold " : "") + g * FEIN + "px sans-serif";
@@ -16,6 +17,7 @@ function male(text, fett, g) {
 }
 
 export async function speicherePdf(zustand) {
+  const basis = basisName(zustand.name), NAME = (basis === ALT_BASIS ? "MyMedialog-Bibliothek" : basis) + ".pdf";
   const bytes = await listePdf(zustand, { male });
   if (istNativ()) { await window.Capacitor.Plugins.Speichern.speichern({ name: NAME, data: alsBase64(bytes), base64: true, merken: false, mime: "application/pdf" }); return; }
   const datei = typeof File === "function" ? new File([bytes], NAME, { type: "application/pdf" }) : null;

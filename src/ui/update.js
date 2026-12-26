@@ -9,6 +9,14 @@ export async function versionText() {
   try { return "Version " + (await import("../appversion.js")).APP_VERSION; } catch (_) { return "Version unbekannt"; }
 }
 
+// Sofort nachsehen (nach unten ziehen, Knopf in den Einstellungen). Ergebnis: { art: "neu" (Knopf in der Kopfzeile) | "leiste" (Web: Leiste „Aktualisieren“) | "aktuell" | "fehler", version }
+let sucher = null;
+export async function sucheUpdate() {
+  if (!navigator.onLine) return { art: "fehler" };
+  const r = sucher ? await sucher() : "fehler";
+  return { art: r, version: (await versionText()).replace(/^Version /, "") };
+}
+
 // Meldet "Neue Version verfügbar": Der neue Service Worker wartet, bis der Nutzer auf "Aktualisieren" klickt.
 export function ueberwacheUpdates(vorher = async () => true) {
   if (!("serviceWorker" in navigator)) return;
@@ -22,7 +30,7 @@ export function ueberwacheUpdates(vorher = async () => true) {
     leiste = h("div", { class: "update-leiste", role: "status" },
       h("span", null, "Neue Version verfügbar."),
       h("button", { type: "button", class: "haupt kein-abstand", onclick: async () => { try { if (!(await vorher())) return; } catch (_) {} neuLaden = true; worker.postMessage("aktualisieren"); } }, "Aktualisieren"),
-      h("button", { type: "button", class: "sekundaer kein-abstand", "aria-label": "Später", onclick: () => leiste.remove() }, "Später"));
+      h("button", { type: "button", class: "sekundaer kein-abstand", "aria-label": "Später", onclick: () => { leiste.remove(); leiste = null; } }, "Später"));
     document.body.append(leiste);
   };
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (neuLaden) location.reload(); });
@@ -34,6 +42,13 @@ export function ueberwacheUpdates(vorher = async () => true) {
       if (w) w.addEventListener("statechange", () => { if (w.state === "installed") pruefe(); });
     });
     const suche = () => reg.update().catch(() => {});
+    sucher = async () => {
+      try { await reg.update(); } catch (_) { return "fehler"; }
+      const w = reg.installing; // die neue Fassung wird noch geladen
+      if (w) await new Promise((fertig) => { const zu = setTimeout(fertig, 20000); w.addEventListener("statechange", () => { if (w.state !== "installing") { clearTimeout(zu); fertig(); } }); });
+      if (!reg.waiting) return reg.installing || (w && w.state === "redundant") ? "fehler" : "aktuell";
+      pruefe(); return "leiste";
+    };
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") suche(); });
     setInterval(suche, 30 * 60 * 1000);
   }).catch(() => {});
@@ -64,18 +79,22 @@ export async function pruefeAppUpdate(beiFund) {
   const setze = (r) => { offen = r ? { ...r, aktuell } : null; if (beiFund) beiFund(); };
   try { const g = gemerktesUpdate(aktuell, JSON.parse(localStorage.getItem(GEFUNDEN))); if (g) setze(g); } catch (_) {}
   let zuletzt = 0; // nur im Speicher: jeder App-Start sieht sofort nach
-  const pruefe = async () => {
+  let ergebnis = "fehler";
+  const pruefe = async (sofort) => {
     try {
       const jetzt = Date.now();
-      if (!pruefungFaellig(jetzt, zuletzt)) return;
-      zuletzt = jetzt;
-      const antwort = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
-      if (!antwort.ok) return;
+      if (sofort ? jetzt - zuletzt < 1e4 && jetzt >= zuletzt && ergebnis !== "fehler" : !pruefungFaellig(jetzt, zuletzt)) return ergebnis; // auch beim Ziehen hoechstens alle 10 s fragen
+      zuletzt = jetzt; ergebnis = "fehler";
+      const antwort = await fetch(RELEASES_API, { cache: "no-store", headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
+      if (!antwort.ok) return ergebnis;
       const r = neuereVersion(aktuell, await antwort.json());
       if (r) localStorage.setItem(GEFUNDEN, JSON.stringify(r)); else localStorage.removeItem(GEFUNDEN);
-      setze(r);
+      setze(r); ergebnis = r ? "neu" : "aktuell";
     } catch (_) { /* offline: spaeter nochmal */ }
+    return ergebnis;
   };
+  sucher = () => pruefe(true);
   pruefe();
+  setInterval(() => { if (document.visibilityState === "visible") pruefe(); }, 30 * 60 * 1000); // App bleibt lange offen
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pruefe(); });
 }

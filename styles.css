@@ -231,7 +231,7 @@ a.knopf-link.klein{padding:3px 10px;font-size:13px}
 .staffel>summary,.folge>summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer}
 .folge{margin-left:10px;background:var(--card)}
 .staffel h4{margin:10px 0 4px;font-size:14px;color:var(--leise)}
-input.nr-feld{width:140px;flex:none}
+input.nr-feld{width:140px;flex:none}input.nr-feld,input.nr-feld~button{min-height:44px}
 .folge-neu input[type=text]{flex:1;min-width:120px}
 .vergleich-zeile{flex-basis:100%}
 .vergleich-eintrag{display:block!important}.vergleich-zeile>summary{cursor:pointer;padding:4px 0}
@@ -262,7 +262,7 @@ body{padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset
 
 /* Update-Knopf oben rechts (nur Android-App, wenn eine neuere Version bereitsteht) */
 .update-knopf{border:2px solid var(--gruen);color:var(--gruen);background:transparent;border-radius:10px;padding:6px 12px;font-weight:700;font-size:15px;line-height:1.2;cursor:pointer;margin:0}
-.kopf.mit-update .kopf-rechts .name,.kopf.mit-update .kopf-rechts .status.gespeichert{display:none}
+.kopf.mit-update .kopf-rechts .name,.kopf.mit-update .kopf-rechts .status:not(.fehler){display:none}
 @media (max-width:420px){.kopf.mit-update .marke h1{font-size:17px}.update-knopf{padding:5px 9px;font-size:14px}}
 
 /* Felder unter einer Beschriftung mit Info-Knopf: Abstand, damit der Kreis nicht anstoesst. */
@@ -362,7 +362,7 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 .such-zeile{display:flex;gap:8px;align-items:center}.such-zeile input{flex:1;min-width:0}
 .filter-knopf,.filter-gewaehlt{display:none}
 @media (max-width:699px){
-  .filter-knopf{display:inline-flex;flex:none;min-height:44px;align-items:center}
+  .filter-knopf{display:inline-flex;flex:none;min-height:44px;margin:0;align-items:center}.such-zeile{align-items:stretch}
   .filter-gewaehlt:not([hidden]){display:flex;margin:8px 0 0}
   .filter-feld:not(.offen){display:none}
   .such-zeile{margin-bottom:12px}.filter-gewaehlt:not([hidden]){margin:0 0 12px}
@@ -492,6 +492,22 @@ html{scrollbar-gutter:stable} /* sonst rueckt der Inhalt, wenn die Scrollleiste 
 @media (max-width:699px){.verlauf-knoepfe{gap:6px}.verlauf-knoepfe .zurueck-pfeil{width:46px;height:46px}.mit-pfeil .form-knoepfe{padding-right:100px}}@media (max-width:357px){.mit-pfeil .form-knoepfe{padding-right:0}}
 /* Bibliothek: Ueberschrift links, "+ Hinzufügen" rechts; ohne Knopf (fremde Bibliothek) bleibt die Zeile gleich hoch */
 .bib-kopf{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:0 0 8px}.bib-kopf h2{margin:0;min-width:0}.bib-kopf a.knopf-link{flex:none;min-height:44px}a.knopf-link[hidden]{display:none}
+/* Nach unten ziehen: Hinweis unter der Kopfzeile. Das eigene Neuladen des Browsers ist aus, sonst ginge eine angefangene Eingabe verloren */
+html{overscroll-behavior-y:contain}
+.zieh-anzeige{position:fixed;left:50%;transform:translateX(-50%);z-index:58;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 24px);padding:9px 16px 9px 12px;border-radius:22px;border:1px solid var(--rand);background:var(--card);color:var(--text);font-size:15px;line-height:1.25;box-shadow:0 4px 16px rgba(0,0,0,.4);pointer-events:none}
+.zieh-anzeige .sym{width:20px;height:20px;flex:none;color:var(--akzent)}.zieh-anzeige.bereit{border-color:var(--akzent)}
+.zieh-anzeige.sucht .sym{animation:zieh-dreh 1s linear infinite}@keyframes zieh-dreh{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.zieh-anzeige.sucht .sym{animation:none}}
+.neu-knopf .sym{display:none}
+/* Handy: rundes Plus unten rechts, die Pfeile links daneben auf gleicher Mitte; Meldungen darueber */
+@media (max-width:699px){
+  .bib-kopf a.neu-knopf{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;width:56px;height:56px;min-height:0;padding:0;justify-content:center;border-radius:50%;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+  .bib-kopf a.neu-knopf[hidden],.waehlt-aus .bib-kopf a.neu-knopf,body:has(.mehr-liste) .bib-kopf a.neu-knopf,body:has(.abdeckung:not([hidden])) .bib-kopf a.neu-knopf{display:none}
+  .neu-knopf span{display:none}.neu-knopf .sym{display:block;width:28px;height:28px}
+  body:has(.neu-knopf:not([hidden])) .verlauf-knoepfe{right:calc(76px + env(safe-area-inset-right));bottom:calc(17px + env(safe-area-inset-bottom))}
+  body:not(.waehlt-aus):has(.neu-knopf:not([hidden])) .update-leiste{bottom:calc(80px + env(safe-area-inset-bottom))}
+  body:not(.waehlt-aus):has(.neu-knopf:not([hidden])) #app{padding-bottom:88px}
+}
 .chip.neue-art{color:var(--akzent)}
 .raster>.leer-knoepfe{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.leer-knoepfe>*{margin:0;min-height:44px;max-width:100%;overflow-wrap:anywhere}.raster>.leer:has(+.leer-knoepfe){margin-bottom:0;padding-bottom:0}
 /* 0.15.9: Zeilen enden gleich weit rechts */
