@@ -1,5 +1,5 @@
 import { importiere } from "../exportimport.js";
-import { alsDatei, ausDatei, titelInDatei, jePerson, gleicherName } from "../sicherungsdatei.js";
+import { alsDatei, ausDatei, titelInDatei, werInDatei, jePerson, gleicherName } from "../sicherungsdatei.js";
 import { ALT_BASIS, DATEI_ENDE, VORHER_ENDE, basisName, heisstNach, vorherFaellig, istTagesdatei, lohntSich, buendler } from "../autosicherung.js";
 import { zaehleStand, darfVonSelbst } from "../sicherungshinweis.js";
 import { istNativ, gemerkteDatei, letzteSicherung, merkeSicherung, merkeDateiFehler, dateiFehler } from "./sicherung.js";
@@ -7,7 +7,7 @@ import { istNativ, gemerkteDatei, letzteSicherung, merkeSicherung, merkeDateiFeh
 // Android-App: Der Nutzer waehlt EINMAL einen Ordner, danach schreibt die App selbst dorthin (Plugin "Ordner").
 const plugin = () => (istNativ() ? window.Capacitor.Plugins.Ordner : null);
 const ZULETZT = "mymedialog.ordner-zuletzt", FEHLER = "mymedialog.ordner-fehler", STAND = "mymedialog.ordner-stand", VORHER_ZEIT = "mymedialog.ordner-vorher", AUFGERAEUMT = "mymedialog.ordner-aufgeraeumt",
-  NAME = "mymedialog.ordner-name", NAME_VORHER = "mymedialog.ordner-name-vorher", NAME_EIGENE = "mymedialog.datei-name"; // so heissen die Dateien gerade (ohne Ende)
+  NAME = "mymedialog.ordner-name", NAME_VORHER = "mymedialog.ordner-name-vorher", NAME_EIGENE = "mymedialog.datei-name", FREMD = "mymedialog.ordner-fremd"; // so heissen die Dateien gerade (ohne Ende)
 const merke = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (_) {} };
 const lies = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
 
@@ -28,13 +28,32 @@ export const ordnerVorher = () => lies(VORHER_ZEIT);
 
 // So heissen die beiden Dateien im Ordner (fuer die Anzeige)
 export const ordnerNamen = (zustand) => ({ datei: (lies(NAME) || basisName(zustand.name)) + DATEI_ENDE, vorher: (lies(NAME_VORHER) || basisName(zustand.name)) + VORHER_ENDE });
+// Gehoert diese Datei zu meinem Profil? Unlesbares, namenloses und vom Nutzer Abgelehntes nicht.
+async function istMeine(d, name) {
+  let fremd = []; try { fremd = JSON.parse(lies(FREMD)) || []; } catch (_) {}
+  if (!d || fremd.includes(d.name)) return false;
+  const w = await werInDatei(d.data);
+  return !!w && !!w.name && gleicherName(w.name, name);
+}
 // Hat sich der Profilname geaendert (oder hiessen sie noch wie bis 0.16.0), werden die vorhandenen Dateien umbenannt, statt neue danebenzulegen.
-// Klappt das nicht (es gibt schon eine Datei mit dem neuen Namen), bleibt der alte Name: nie eine fremde Datei ueberschreiben.
+// Nie eine fremde Datei umbenennen oder ueberschreiben: Als eigene gilt nur, was diese App hier schon schreibt oder was meinen Profilnamen enthaelt. Ist der Name belegt, kommt "-2" dahinter.
+// Fehler beim Lesen des Ordners gehen weiter nach oben: dann wird gar nichts geschrieben.
 async function benenneUm(zustand) {
-  const soll = basisName(zustand.name);
+  const wunsch = basisName(zustand.name);
+  if (lies(NAME) === wunsch && lies(NAME_VORHER) === wunsch) return ordnerNamen(zustand);
+  const dateien = (await plugin().lesen()).dateien, finde = (n) => dateien.find((d) => d.name === n), schonHier = !!lies(ZULETZT);
+  let soll = wunsch;
   for (const [k, ende] of [[NAME, DATEI_ENDE], [NAME_VORHER, VORHER_ENDE]]) {
-    const hat = lies(k) || ALT_BASIS;
-    try { if (hat === soll || (await plugin().umbenennen({ von: hat + ende, nach: soll + ende })).ok) merke(k, soll); else merke(k, hat); } catch (_) { merke(k, hat); }
+    const hat = lies(k) || ALT_BASIS, quelle = finde(hat + ende), ziel = finde(soll + ende);
+    const eigen = !!quelle && (!!lies(k) || schonHier || (await istMeine(quelle, zustand.name)));
+    let neu = soll;
+    if (hat === soll ? !eigen && ziel : ziel) {
+      if (eigen) neu = hat; // meine heisst noch anders, der neue Name ist belegt
+      else if (!(await istMeine(ziel, zustand.name))) { let n = 2; while (finde(soll + "-" + n + DATEI_ENDE) || finde(soll + "-" + n + VORHER_ENDE)) n++; neu = soll + "-" + n; }
+    } else if (hat !== soll && eigen) {
+      try { if (!(await plugin().umbenennen({ von: hat + ende, nach: soll + ende })).ok) neu = hat; } catch (_) { neu = hat; }
+    }
+    merke(k, neu); soll = neu; // die aeltere Datei heisst wie die aktuelle
   }
   return ordnerNamen(zustand);
 }
@@ -86,13 +105,15 @@ async function hebeAelterenAuf(eigene, sofort, namen) {
 }
 
 // Bis 0.15.10 gab es eine Datei je Wochentag. Weg damit, sobald der neue Stand geschrieben ist und nicht viel weniger enthaelt.
+// Nur die mit meinem Profilnamen: lieber bleibt eine alte Datei liegen, als dass die eines anderen verschwindet.
 async function raeumeTagesdateienAuf(zustand, eigene) {
   if (lies(AUFGERAEUMT)) return;
   try {
-    const alte = (await plugin().lesen()).dateien.filter((d) => istTagesdatei(d.name) && d.name !== eigene);
+    const alte = [];
+    for (const d of (await plugin().lesen()).dateien) if (istTagesdatei(d.name) && d.name !== eigene && (await istMeine(d, zustand.name))) alte.push(d);
     const zahlen = await Promise.all(alte.map((d) => titelInDatei(d.data)));
     if (alte.length && !darfVonSelbst({ titel: Math.max(0, ...zahlen.map((n) => n || 0)) }, zaehleStand(zustand).titel)) return;
-    if (alte.length) await plugin().aufraeumen({ ausser: eigene });
+    if (alte.length) await plugin().aufraeumen({ ausser: eigene, nur: alte.map((d) => d.name) });
     merke(AUFGERAEUMT, "1");
   } catch (_) { /* stoert nicht, naechstes Mal wieder */ }
 }
@@ -110,10 +131,11 @@ export async function waehleOrdner(ctx) {
   if (!r || !r.gewaehlt) return { gewaehlt: false, wiederhergestellt: 0 };
   const { bib } = ctx;
   let wiederhergestellt = 0;
-  for (const k of [AUFGERAEUMT, VORHER_ZEIT, NAME, NAME_VORHER]) merke(k, null);
+  for (const k of [AUFGERAEUMT, VORHER_ZEIT, NAME, NAME_VORHER, FREMD, ZULETZT]) merke(k, null); // neuer Ordner: nichts darin gilt von selbst als eigene Datei
   const dateien = (await plugin().lesen()).dateien;
   if (!lohntSich(bib.zustand)) {
     const beste = await waehlePerson(await jePerson(dateien), bib.zustand.name);
+    if (!beste && dateien.length) merke(FREMD, JSON.stringify(dateien.map((d) => d.name))); // „Nein“ heisst: nicht meine, also nie anfassen
     if (beste) {
       const vorher = bib.zustand;
       bib.zustand = importiere(await ausDatei(beste.data), vorher).zustand;
@@ -122,7 +144,9 @@ export async function waehleOrdner(ctx) {
     }
   } else if (!(await gemerkteDatei())) {
     // Liegt dort schon eine vollere Sicherung (z. B. nach einer Neuinstallation), wird sie nicht von selbst ersetzt.
-    const da = [ALT_BASIS, basisName(bib.zustand.name)].map((b) => dateien.find((d) => d.name === b + DATEI_ENDE)).find(Boolean), n = da ? await titelInDatei(da.data) : null;
+    let da = null;
+    for (const b of [ALT_BASIS, basisName(bib.zustand.name)]) { const d = dateien.find((x) => x.name === b + DATEI_ENDE); if (!da && (await istMeine(d, bib.zustand.name))) da = d; }
+    const n = da ? await titelInDatei(da.data) : null;
     if (n && !darfVonSelbst({ titel: n }, zaehleStand(bib.zustand).titel)) merkeSicherung(JSON.parse(await ausDatei(da.data)).zustand);
   }
   await sichereInOrdner(bib.zustand);
