@@ -37,7 +37,7 @@ export function wahlListe({ was, klasse = "", hat, fest = () => [], festText = "
   };
   function zeichne() {
     const da = klein(hat()), gebunden = klein(fest()), q = feld.value.trim();
-    const chip = (e) => { const an = da.has(e.id.toLowerCase()), f = gebunden.has(e.id.toLowerCase()); return h("button", { type: "button", "data-wahl": e.id, class: "chip" + (an ? " aktiv" : ""), "aria-pressed": String(an), disabled: f, title: f ? festText : false, onclick: () => schalte(e, !an) }, e.name); };
+    const chip = (e) => { const an = da.has(e.id.toLowerCase()), f = gebunden.has(e.id.toLowerCase()); return h("button", { type: "button", "data-wahl": e.id, class: "chip" + (an ? " aktiv" : "") + (/\S{22}/.test(e.name) ? " lang" : ""), "aria-pressed": String(an), disabled: f, title: f ? festText : false, onclick: () => schalte(e, !an) }, e.name); };
     const gruppe = (g) => (g.eintraege.length ? h("section", null, h("h4", null, g.name), h("div", { class: "chips" }, g.eintraege.map(chip))) : null);
     if (q) {
       const s = suche(q);

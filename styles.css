@@ -141,7 +141,7 @@ label.mehr-eintrag .gname{flex:1}
 .info-text { display: block; margin: .4rem 0; padding: .6rem .8rem; max-width: 34rem; border-radius: .5rem; background: rgba(110,168,255,.12); border: 1px solid rgba(110,168,255,.35); font-size: .9rem; line-height: 1.4; font-weight: 400; }
 .geplant-box { margin: .75rem 0; padding: .75rem 1rem; border-radius: .6rem; border: 1px dashed rgba(110,168,255,.6); }
 .info-text[hidden] { display: none; }
-.abgleich-kopf { flex-wrap: wrap; gap: .75rem; align-items: center; margin: .5rem 0; }
+.abgleich-kopf { margin: .5rem 0; }
 .abgleich-liste li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; align-items: center; }
 .abgleich { display: inline-flex; gap: .5rem; align-items: center; font-size: .9rem; }
 .abgleich.habe { color: var(--gruen); } .abgleich.vielleicht { color: var(--gelb); }
@@ -229,12 +229,29 @@ a.knopf-link.klein{padding:3px 10px;font-size:13px}
 .staffeln-block>summary{cursor:pointer;font-weight:600}
 .staffel,.folge{margin:6px 0;padding:6px 8px;border:1px solid var(--rand);border-radius:8px;background:var(--bg)}
 .staffel>summary,.folge>summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer}
-.folge{margin-left:10px;background:var(--card)}
+.folge{background:var(--card)}
 .staffel h4{margin:10px 0 4px;font-size:14px;color:var(--leise)}
-input.nr-feld{width:140px;flex:none}input.nr-feld,input.nr-feld~button{min-height:44px}
-.folge-neu input[type=text]{flex:1;min-width:120px}
+.staffel-kaesten{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.kasten{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:64px;padding:8px 10px;border:1px solid var(--rand);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;text-align:center;cursor:pointer}
+.kasten>span{font-size:13px;color:var(--leise)}.kasten>strong{font-size:17px}.kasten.aktiv{border-color:var(--akzent);box-shadow:inset 0 0 0 1px var(--akzent)}.kasten.fest,.kasten:disabled{cursor:default}.kasten:not(.fest):active,.staffel-zeile:active{border-color:var(--akzent)}
+.staffel-liste{display:flex;flex-direction:column;gap:8px}
+.staffel-zeile{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;border:1px solid var(--rand);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.staffel-name{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}.staffel-name>span{font-size:13px;color:var(--leise)}.staffel-weg{margin:10px 0 0}.staffel-zeile .wertung{white-space:nowrap}.staffel-zeile .pfeil{color:var(--leise);font-size:20px;line-height:1}
+.anzahl-wahl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:12px 0}.anzahl-knoepfe{display:flex;gap:8px}.anzahl-knoepfe button{width:44px;min-height:44px;padding:0;font-size:20px;margin:0}.anzahl-knoepfe input{width:72px;min-height:44px;text-align:center}
+.anzahl-mehr{margin-top:8px}.anzahl-mehr>summary{cursor:pointer;color:var(--akzent)}
+.unterwegs>button.haupt{width:100%;margin:10px 0 0}.folge{scroll-margin-top:calc(var(--kopf-h) + env(safe-area-inset-top) + 8px)}
 .vergleich-zeile{flex-basis:100%}
-.vergleich-eintrag{display:block!important}.vergleich-zeile>summary{cursor:pointer;padding:4px 0}
+.vergleich-eintrag{display:block!important}.vergleich-zeile>summary{cursor:pointer;padding:10px 0}
+.vergleich-kopf{display:inline-flex;width:calc(100% - 22px);vertical-align:middle;justify-content:space-between;align-items:center;gap:10px}.vergleich-kopf>span:first-child{min-width:0;overflow-wrap:anywhere}
+.plus-zahl{flex:none;display:inline-flex;align-items:center;gap:2px;color:var(--akzent);font-weight:600}.plus-zahl[hidden]{display:none}.plus-zahl .sym{width:16px;height:16px}
+.vergleich-tabelle{table-layout:fixed;max-width:none;margin-top:12px}.vergleich-tabelle th:first-child{width:50%;overflow-wrap:anywhere}.vergleich-tabelle thead th:first-child{font-weight:600}.vergleich-tabelle th,.vergleich-tabelle td{height:44px;box-sizing:border-box;padding:2px 4px;text-align:center;vertical-align:middle}.vergleich-tabelle th:first-child{text-align:left}
+.vergleich-tabelle th{overflow-wrap:anywhere;line-height:1.25}
+.vergleich{margin:0;padding:0;border:0}.vergleich .zeile.breit{margin:12px 0 0}.vergleich .zeile.breit>*{margin:0;text-align:center}@media (max-width:699px){.vergleich .zeile.breit>*{flex:1 1 auto;justify-content:center}}
+.abgleich-liste li>.haken{align-items:center;gap:12px;flex:0 1 auto;min-width:0}.abgleich.fehlt{align-items:stretch}.abgleich.fehlt>button{margin:0}@media (max-width:699px){.abgleich-liste li>.haken,.abgleich.fehlt{flex:1 1 100%}.abgleich.fehlt>button{flex:1 1 0;padding-left:6px;padding-right:6px}}
+.genre-gruppen .chip.lang{max-width:100%;overflow-wrap:anywhere}
+.plus-knopf{width:40px;height:40px;margin:0;padding:0;display:inline-grid;place-items:center;vertical-align:middle;border:1px solid var(--akzent);border-radius:50%;background:none;color:var(--akzent);cursor:pointer}.plus-knopf .sym{width:20px;height:20px}
+.plus-da{display:inline-grid;place-items:center;width:40px;height:40px;vertical-align:middle;color:var(--gruen)}.plus-da .sym{width:22px;height:22px}
+.plus-hinweis{display:flex;align-items:center;gap:8px;margin:4px 0 8px}.plus-muster{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border:1px solid var(--akzent);border-radius:50%;color:var(--akzent)}.plus-muster .sym{width:14px;height:14px}
 .ansicht-wrap{margin-left:auto;position:relative}
 .ansicht-liste{right:0;left:auto;max-height:none;overflow:visible;gap:6px;min-width:190px;z-index:6}
 .raster.dicht{gap:8px}.raster.dicht .kachel-text span{display:none}.raster.dicht .kachel-text{padding:5px 6px;font-size:12px}
@@ -375,9 +392,9 @@ button.kachel { font: inherit; color: inherit; text-align: left; padding: 0; cur
 
 /* Schaue gerade: Stand, Balken und "+1 Folge" */
 .stand{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0}
-.stand-text{flex:1 1 auto;font-weight:600}.stand progress{order:3;flex:1 0 100%;width:100%;height:6px;accent-color:var(--akzent)}
-.kachel>.stand{margin:auto 0 0;padding:0 10px 10px}.kachel>.stand .stand-text{font-size:13px}.kachel>.stand .plus-eins{padding:6px 10px;font-size:14px;min-height:40px}
-.raster.dicht .kachel>.stand{padding:0 6px 6px}.raster.dicht .kachel>.stand .plus-eins{width:100%}
+.stand-knoepfe{display:flex;gap:8px}.stand-knoepfe .minus-eins{min-width:44px;padding-left:10px;padding-right:10px}.stand-text{flex:1 1 auto;font-weight:600}.stand progress{order:3;flex:1 0 100%;width:100%;height:6px;accent-color:var(--akzent)}
+.kachel>.stand{margin:auto 0 0;padding:0 10px 10px}.kachel>.stand .stand-text{font-size:13px}.kachel>.stand .stand-knoepfe{flex:1 1 100%;gap:6px}.kachel>.stand .stand-knoepfe button{padding:6px 8px;font-size:14px;min-height:40px;min-width:40px;white-space:nowrap}.kachel>.stand .plus-eins{flex:1}
+.raster.dicht .kachel>.stand{padding:0 6px 6px}.raster.dicht .kachel>.stand .stand-knoepfe{gap:4px}
 .geplant-box .plus-eins{background:var(--akzent);color:var(--auf-akzent);font-weight:600}
 .raster.sehr-dicht .kachel>.stand{display:none}
 .stand-aendern summary{cursor:pointer;color:var(--akzent);padding:6px 0}
@@ -482,6 +499,7 @@ html{scrollbar-gutter:stable} /* sonst rueckt der Inhalt, wenn die Scrollleiste 
 .raster .kachel{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.raster.waehlt .kachel{cursor:pointer}.raster.waehlt .menue-hinweis{visibility:hidden}
 .kachel.ausgewaehlt{border-color:var(--akzent);box-shadow:0 0 0 2px var(--akzent)}.kachel.ausgewaehlt .kachel-bild{opacity:.75}
 .wahl-zeichen{position:absolute;top:8px;left:8px;z-index:2;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;border:2px solid #fff;background:rgba(10,14,22,.6);color:#fff;font-size:16px;font-weight:700;line-height:1;pointer-events:none}.ausgewaehlt .wahl-zeichen{background:var(--akzent);color:var(--auf-akzent)}
+.teile.waehlbar .teil{position:relative;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.teile.waehlt .teil{cursor:pointer}.teil.ausgewaehlt{border-color:var(--akzent);box-shadow:0 0 0 2px var(--akzent)}.ordner-pflege details{scroll-margin-top:80px}
 .raster.sehr-dicht .wahl-zeichen{top:4px;left:4px;width:22px;height:22px;font-size:13px}
 .auswahl-leiste{position:fixed;left:0;right:0;bottom:0;z-index:55;max-width:560px;margin:0 auto;padding:8px 12px calc(12px + env(safe-area-inset-bottom));background:var(--card);border:1px solid var(--rand);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.35);max-height:85vh;overflow:hidden auto}
 .auswahl-kopf{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;text-align:center;margin-bottom:8px}.auswahl-kopf button{min-height:44px;background:transparent;border:0;color:var(--akzent);font:inherit;font-weight:600;cursor:pointer}.auswahl-kopf .auswahl-zu{font-size:28px;font-weight:400;line-height:1}

@@ -12,7 +12,7 @@ import { zeigeRueckgaengig } from "./rueckgaengig.js";
 const LANGE = 450, WACKELN = 10; // ms bis zur Auswahl; px, die der Finger dabei wandern darf
 const anzahl = (n) => n + " Titel";
 
-export function mehrfachAuswahl(ctx, raster, { neu, vorher = () => {} }) {
+export function mehrfachAuswahl(ctx, raster, { neu, vorher = () => {}, kachel: wahlTeil = ".kachel" }) {
   const { bib } = ctx, z = () => bib.zustand;
   const kacheln = new Map(); // Kachel -> Kennungen ihrer Titel
   let an = false, wahl = new Set(), uhr = null, start = null, schluckeKlick = false, finger = false, feld = null; // feld: "status" | "ordner" | "genres"
@@ -114,7 +114,7 @@ export function mehrfachAuswahl(ctx, raster, { neu, vorher = () => {} }) {
     if (zurueck && history.state && history.state.auswahl) history.back();
     if (raster.isConnected) neu(); // Genres koennen sich geaendert haben
   }
-  const kachelVon = (e) => { const k = e.target.closest && e.target.closest(".kachel"); return k && kacheln.has(k) ? k : null; };
+  const kachelVon = (e) => { const k = e.target.closest && e.target.closest(wahlTeil); return k && kacheln.has(k) ? k : null; };
 
   const stopp = () => { clearTimeout(uhr); uhr = null; };
   raster.addEventListener("pointerdown", (e) => {

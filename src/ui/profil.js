@@ -1,4 +1,5 @@
 import { statusVon } from "../status.js";
+import { laufendeVon, schliesseAb } from "../laufend.js";
 import { statusBox, statusWahl } from "./fortschritt.js";
 import { h, info, beiEnter } from "./dom.js";
 import { gleiter } from "./regler.js";
@@ -13,7 +14,7 @@ import { entwurfAnbinden, VERWERFEN } from "./entwurf-ui.js";
 import { speichereEntwurf } from "../entwurf.js";
 import { diktierKnopf } from "./diktat.js";
 import { findeEntwurf } from "../entwurf.js";
-import { staffelBlock, oeffneBlock, vergissAuswahl } from "./staffeln.js";
+import { staffelBlock, hatFolgen, oeffneFolge, oeffneBlock, vergissAuswahl } from "./staffeln.js";
 import { folgenArt, gleicheTeilAn } from "../gruppen.js";
 import { reiheHinweis, ordnerWahl } from "./reihe.js";
 import { loescheTitel, loescheSichtung } from "../rueckgaengig.js";
@@ -21,6 +22,7 @@ import { zeigeRueckgaengig } from "./rueckgaengig.js";
 import { titelBild } from "./titelbild.js";
 import { merkeEigeneWahl } from "./bildsuche.js";
 import { symbol } from "./symbole.js";
+import { vorgemerkteVon, setzeVorgemerkt } from "../uebernehmen.js";
 import { genreWahl } from "./genrewahl.js";
 import { kategorienWahl } from "./kategorienwahl.js";
 import { normalisiereGenres, genresVon, eigenesGenreHinzufuegen, eigenesGenreEntfernen } from "../genres.js";
@@ -52,8 +54,9 @@ function sprachVorschlaege(bib, t) {
 function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
   const { bib } = ctx;
   const punkte = Object.assign({}, alt ? alt.punkte : {});
+  const abschluss = !!alt && statusVon(t) !== "schaut" && laufendeVon(t) === alt; // waehrend des Schauens angefangen, jetzt kommt das Ganze
   // Allgemein (eine Note) oder einzelne Punkte: gemerkt wird beides, es zaehlt nur eine Seite. art.ruht = gemerkte allgemeine Note.
-  const startArt = () => ({ ruht: alt ? alt.ruht : undefined, allgemein: alt ? hatGesamt(alt) : zuletztAllgemein() });
+  const startArt = () => ({ ruht: alt ? alt.ruht : undefined, allgemein: alt && !(abschluss && !Object.keys(alt.punkte).length) ? hatGesamt(alt) : zuletztAllgemein() });
   let art = startArt();
   const fehler = h("p", { class: "hinweis fehler", role: "alert" });
   const name = h("input", { type: "text", maxlength: 40, value: alt ? (alt.name || "") : "", "aria-label": "Name der Bewertung", placeholder: "z. B. Erste Bewertung" });
@@ -62,15 +65,17 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
     const ein = [...new Set(liste)].filter(Boolean).slice(0, 8);
     return ein.length ? h("div", { class: "chips vorschlaege" }, ein.map((v) => h("button", { type: "button", class: "chip klein", onclick: () => { feld.value = v; feld.dispatchEvent(new Event("input", { bubbles: true })); } }, v))) : null;
   };
-  const ton = h("input", { type: "text", maxlength: 40, value: alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""), "aria-label": "Ton-Sprache", placeholder: "z. B. Deutsch" });
+  const ton = h("input", { type: "text", maxlength: 40, value: alt && (alt.ton || !abschluss) ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""), "aria-label": "Ton-Sprache", placeholder: "z. B. Deutsch" });
   const untertitel = h("input", { type: "text", maxlength: 40, value: alt ? alt.untertitel : "", "aria-label": "Untertitel", placeholder: "keine" });
-  const datum = h("input", { type: "date", value: alt ? alt.datum : heuteLokal(), "aria-label": "Gesehen am" });
+  const datum = h("input", { type: "date", value: alt && !abschluss ? alt.datum : heuteLokal(), "aria-label": "Gesehen am" });
   const notiz = h("textarea", { rows: 4, maxlength: 5000, "aria-label": "Notiz", placeholder: "Deine Notiz…" }, alt ? alt.notiz : "");
   // Kategorien: Regler nur fuer gewaehlte, bei einer vorhandenen Bewertung sind das die benoteten. Genres: ein Regler je Genre des Titels, benoten ist freiwillig.
   let genres = genreEintraege(bib.zustand.kategorien, genresVon(t));
   const istGenre = (id) => genres.some((g) => g.id === id) || istGenreId(bib.zustand.kategorien, id);
   const nurKategorien = (ids) => [...new Set(ids)].filter((id) => id !== GESAMT && !istGenre(id));
-  let gewaehlt = nurKategorien(Object.keys(punkte));
+  // Aus einem fremden Profil uebernommene Kategorien stehen als leerer Regler bereit.
+  const bereit = () => vorgemerkteVon(bib.zustand, t);
+  let gewaehlt = nurKategorien(Object.keys(punkte).concat(bereit()));
   let aktualisiere = () => {};
   // Staffeln und Folgen werden im Formular mitbearbeitet (Kopie: "Abbrechen" verwirft sie, "Speichern" uebernimmt sie).
   const serie = t.art === "serie" || t.art === "anime";
@@ -153,6 +158,8 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
         bib.zustand.kategorien = sichere(bib.zustand.kategorien, id);
         if (!(id in vorher)) bib.zustand.kategorien = nutzen(bib.zustand.kategorien, id);
       }
+      if (da.vorgemerkt) setzeVorgemerkt(da, bereit().filter((id) => gewaehlt.includes(id) && !(id in punkte)));
+      if (statusVon(da) !== "schaut") schliesseAb(s); else if (!alt && !laufendeVon(da)) s.laufend = true;
       if (!alt) bib.sichtungHinzufuegen(t.id, s);
       await ctx.speichern();
       await entwurf.fertig(); vergissAuswahl(arbeit.id);
@@ -181,7 +188,8 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
   const banner = h("p", { class: "hinweis", "aria-live": "polite" });
   let entwurf = { fertig: async () => {} };
   const formular = h("form", { class: "formular sichtung-form", onsubmit: speichern },
-    h("h3", null, alt ? "Bewertung bearbeiten" : "Neue Bewertung"), banner,
+    h("h3", null, abschluss ? "Jetzt das Ganze bewerten" : alt ? "Bewertung bearbeiten" : "Neue Bewertung"), banner,
+    abschluss ? h("p", { class: "hinweis" }, "Deine Noten von unterwegs sind schon drin. Hier machst du die Bewertung fertig.") : null,
     h("label", null, "Gesehen am", datum),
     h("label", null, h("span", { class: "labelkopf" }, "Name der Bewertung ", info("Damit unterscheidest du mehrere Bewertungen desselben Titels, zum Beispiel „Erste Bewertung“ und „Nochmal geschaut“. Der Name steht über der Bewertung. Du kannst das Feld auch leer lassen.")), name), vorschlaege(name, namenVorschlaege(bib, t, alt)),
     h("label", null, "Ton-Sprache", ton), vorschlaege(ton, sprachVorschlaege(bib, t)), h("label", null, "Untertitel", untertitel), vorschlaege(untertitel, sprachVorschlaege(bib, t)),
@@ -190,7 +198,7 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
     serie ? staffelPlatz : null,
     fehler,
     h("div", { class: "zeile form-knoepfe" }, h("button", { class: "haupt", type: "submit" }, "Speichern"), h("button", { type: "button", class: "sekundaer", onclick: async () => {
-      const wert = { ...hole(), allgemein: art.allgemein, gewaehlt: gewaehlt.slice() }, neu = inhalt() !== anfang;
+      const wert = { ...hole(), allgemein: art.allgemein, gewaehlt: gewaehlt.slice(), bereit: bereit() }, neu = inhalt() !== anfang;
       if (neu && !confirm(VERWERFEN)) return;
       await entwurf.fertig(); vergissAuswahl(arbeit.id);
       if (neu) ctx.verlauf.tat("Eingaben bei „" + t.titel + "“ verworfen", async () => { // zurueck: Entwurf wieder ablegen und das Formular oeffnen
@@ -231,9 +239,9 @@ function sichtungsFormular(ctx, t, alt, fertig, genreAendern) {
       const feld = [["notiz", "Notiz"], ["datum", "Datum"], ["ton", "Ton-Sprache"], ["untertitel", "Untertitel"], ["name", "Name der Bewertung"]].find(([k]) => a[k] !== b[k]);
       return feld ? feld[1] : "Folgen";
     },
-    hole: () => ({ ...hole(), allgemein: art.allgemein, gewaehlt: gewaehlt.slice(), genreNamen: genreNamen() }),
-    setze: (w, zurueck) => { art = { ruht: Number.isInteger(w.ruht) ? w.ruht : undefined, allgemein: typeof w.allgemein === "boolean" ? w.allgemein : hatGesamt(w) }; for (const g of Array.isArray(w.genreNamen) ? w.genreNamen : []) bib.zustand.kategorien = sichereGenre(bib.zustand.kategorien, g); if (w.staffeln) { arbeit.staffeln = structuredClone(w.staffeln); if (arbeit.staffeln.length) oeffneBlock(arbeit.id); zeichneStaffeln(); } name.value = w.name || ""; ton.value = w.ton || ""; untertitel.value = w.untertitel || ""; if (w.datum) datum.value = w.datum; notiz.value = w.notiz || ""; uebernimm(w.punkte, w.gewaehlt, zurueck); },
-    leer: () => { art = startArt(); arbeit.staffeln = altStaffeln(); zeichneStaffeln(); name.value = alt ? (alt.name || "") : ""; ton.value = alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""); untertitel.value = alt ? alt.untertitel : ""; notiz.value = alt ? alt.notiz : ""; uebernimm(alt && alt.punkte); } });
+    hole: () => ({ ...hole(), allgemein: art.allgemein, gewaehlt: gewaehlt.slice(), bereit: bereit(), genreNamen: genreNamen() }),
+    setze: (w, zurueck) => { art = { ruht: Number.isInteger(w.ruht) ? w.ruht : undefined, allgemein: typeof w.allgemein === "boolean" ? w.allgemein : hatGesamt(w) }; for (const g of Array.isArray(w.genreNamen) ? w.genreNamen : []) bib.zustand.kategorien = sichereGenre(bib.zustand.kategorien, g); if (w.staffeln) { arbeit.staffeln = structuredClone(w.staffeln); if (arbeit.staffeln.length) oeffneBlock(arbeit.id); zeichneStaffeln(); } name.value = w.name || ""; ton.value = w.ton || ""; untertitel.value = w.untertitel || ""; if (w.datum) datum.value = w.datum; notiz.value = w.notiz || ""; uebernimm(w.punkte, (w.gewaehlt || []).concat(bereit().filter((id) => !(w.bereit || []).includes(id))), zurueck); }, // dazu, was erst nach diesem Entwurf uebernommen wurde
+    leer: () => { art = startArt(); arbeit.staffeln = altStaffeln(); zeichneStaffeln(); name.value = alt ? (alt.name || "") : ""; ton.value = alt ? alt.ton : (t.sprachen[0] || bib.zustand.einstellungen.standardTon || ""); untertitel.value = alt ? alt.untertitel : ""; notiz.value = alt ? alt.notiz : ""; uebernimm(alt && alt.punkte, bereit()); } });
   return formular;
 }
 
@@ -246,6 +254,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
   // Bearbeitungszustand bleibt beim Neuzeichnen erhalten (gilt nur fuer diesen Titel)
   const st = ctx.bearbeiten && ctx.bearbeiten.titel === id ? ctx.bearbeiten : (ctx.bearbeiten = { titel: id, was: null });
   // Aus dem Schnellmenue der Bibliothek: Aktion einmal ausfuehren und aus der Adresse entfernen (sonst kaeme sie bei jedem Neuzeichnen wieder)
+  if (aktion === "fertig") { const l = laufendeVon(t); st.was = l ? l.id : "neu"; st.zumFormular = ".sichtung-form"; }
   if (aktion === "sichtung") { st.was = "neu"; st.zumFormular = ".sichtung-form"; }
   // Angeschaut, aber noch ohne Bewertung: die erste ist gleich offen (st.vonSelbst), bis man sie abbricht (st.zu). Weitere nur ueber den Knopf.
   if (!t.sichtungen.length && statusVon(t) === "gesehen") { if (!st.was && !st.zu) st.was = "neu"; st.vonSelbst = st.was === "neu"; }
@@ -266,10 +275,29 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
 
   const notenListe = (name, punkte) => (Object.keys(punkte).length ? h("div", { class: "noten-bereich" }, h("strong", null, name, h("span", { class: "bereich-schnitt" }, schnittText(punkte))),
     h("ul", { class: "punkte-liste" }, Object.entries(punkte).map(([k, w]) => h("li", null, kategorieName(bib, k) + ": " + w + "/10")))) : null);
+  // Solange man schaut, bewertet man nur Folgen und Staffeln; das Ganze kommt mit "Fertig". Es gibt dafuer genau eine Bewertung,
+  // sie entsteht mit der ersten Note (vorher liegt sie nur in ctx.laufendNeu).
+  const schaut = statusVon(t) === "schaut", laufend = schaut ? laufendeVon(t) : null;
+  const entwurfVon = () => { const n = ctx.laufendNeu; if (n && n.titel === t.id && !t.sichtungen.includes(n.s)) return n.s; const s = newSichtung({ ton: t.sprachen[0] || bib.zustand.einstellungen.standardTon || "" }); s.laufend = true; ctx.laufendNeu = { titel: t.id, s }; return s; };
+  const unterwegs = schaut && hatFolgen(ctx, t, laufend) ? laufend || entwurfVon() : null;
+  function unterwegsKarte(s) {
+    const n = (t.fortschritt && t.fortschritt.folge) || 1, d = durchschnitt(s), neu = !t.sichtungen.includes(s), pfad = location.hash;
+    return h("article", { class: "sichtung unterwegs", "data-sichtung": s.id },
+      h("header", null, h("strong", null, "Zwischendurch bewerten ", info("Solange du schaust, bewertest du einzelne Folgen oder eine Staffel. Das Ganze bewertest du am Ende mit „Fertig – jetzt bewerten“, deine Noten von hier sind dann schon drin.")), d !== null ? h("span", { class: "wertung" }, "bisher ★ " + formatWertung(d)) : null),
+      h("button", { type: "button", class: "haupt", onclick: async (e) => { e.target.disabled = true; const fid = await oeffneFolge(ctx, t, s, n); if (location.hash !== pfad) return; st.zumFormular = "[data-folge=" + JSON.stringify(fid) + "]"; ctx.neu(); } }, "Folge " + n + " bewerten"),
+      staffelBlock(ctx, t, s, { beiFilm: () => ctx.neu(), vorAnlegen: () => {
+        if (t.sichtungen.includes(s)) return;
+        t.sichtungen.push(s); ctx.laufendNeu = null;
+        setTimeout(() => ctx.speichern().catch(() => { /* Alarm erscheint oben */ }), 0); // sonst faende eine gerade getippte Notiz nach einem Absturz ihre Bewertung nicht
+      } }),
+      neu ? null : h("div", { class: "zeile" }, h("button", { class: "link", onclick: () => loescheBewertung(s) }, "Löschen")));
+  }
+  const loescheBewertung = async (s) => { if (confirm("Diese Bewertung löschen?")) { loescheSichtung(bib.zustand, t.id, s.id); st.zu = true; await ctx.speichern(); ctx.neu(); zeigeRueckgaengig(ctx, "Bewertung gelöscht."); } };
   function zeichneSichtungen() {
     const liste = h("div", { class: "sichtungen" });
     for (const s of t.sichtungen) {
       if (st.was === s.id) { liste.append(sichtungsFormular(ctx, t, s, (gespeichert) => { st.was = null; st.scrolleZu = gespeichert || null; ctx.neu(); }, (fn) => genreAendern(fn))); continue; }
+      if (s === unterwegs) continue;
       const d = durchschnitt(s);
       liste.append(h("article", { class: "sichtung", "data-sichtung": s.id },
         h("header", null, h("strong", null, [s.name || null, s.ton || "Sprache offen", s.untertitel ? "Untertitel: " + s.untertitel : null].filter(Boolean).join(" · ")), h("span", { class: "wertung", title: hatGesamt(s) ? "allgemein bewertet" : "Mittelwert aus " + noten(Object.keys(s.punkte).length) + ((s.staffeln || []).length ? (folgenArt(bib.zustand, t, s.staffeln) ? " und deinen Folgen" : " und " + s.staffeln.length + (s.staffeln.length === 1 ? " Staffel" : " Staffeln")) : "") }, d !== null ? "★ " + formatWertung(d) + (Object.keys(s.punkte).length && !hatGesamt(s) ? " (" + Object.keys(s.punkte).length + ")" : "") : "unbewertet"), h("span", { class: "alt" }, datumText(s.datum))),
@@ -279,12 +307,15 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
         t.art === "serie" || t.art === "anime" ? staffelBlock(ctx, t, s) : null,
         h("div", { class: "zeile" },
           h("button", { class: "sekundaer", onclick: () => { st.was = s.id; st.zumFormular = ".sichtung-form"; ctx.neu(); } }, "Bearbeiten"),
-          h("button", { class: "link", onclick: async () => { if (confirm("Diese Bewertung löschen?")) { loescheSichtung(bib.zustand, t.id, s.id); st.zu = true; await ctx.speichern(); ctx.neu(); zeigeRueckgaengig(ctx, "Bewertung gelöscht."); } } }, "Löschen"))));
+          h("button", { class: "link", onclick: () => loescheBewertung(s) }, "Löschen"))));
     }
+    if (unterwegs && st.was !== unterwegs.id) liste.prepend(unterwegsKarte(unterwegs));
     return liste;
   }
 
-  platz.append(st.was === "neu" ? sichtungsFormular(ctx, t, null, (gespeichert) => { st.was = null; st.zu = !gespeichert; st.scrolleZu = gespeichert || null; ctx.neu(); }, (fn) => genreAendern(fn)) : h("button", { class: "haupt", onclick: () => { st.was = "neu"; st.zumFormular = ".sichtung-form"; ctx.neu(); } }, "+ Neue Bewertung"));
+  const wartet = vorgemerkteVon(bib.zustand, t).map((id) => kategorieName(bib, id));
+  if (!st.was && wartet.length) platz.append(h("p", { class: "hinweis vorgemerkt" }, "Noch ohne Note: " + wartet.join(", ") + ". Beim Bewerten stehen die Regler bereit."));
+  platz.append(st.was === "neu" ? sichtungsFormular(ctx, t, null, (gespeichert) => { st.was = null; st.zu = !gespeichert; st.scrolleZu = gespeichert || null; ctx.neu(); }, (fn) => genreAendern(fn)) : unterwegs || laufend ? "" : h("button", { class: "haupt", onclick: () => { st.was = "neu"; st.zumFormular = ".sichtung-form"; ctx.neu(); } }, schaut ? "Schon mal bewerten" : "+ Neue Bewertung"));
   const quellGenres = normalisiereGenres(t.genres);
   const genreAendern = async (fn) => { t.eigeneGenres = fn(t).eigeneGenres; zeichneGenres(); obereListe.zeichne(); const f = root.querySelector(".sichtung-form"); if (f) f.genresNeu(); await ctx.speichern(); };
   const obereListe = genreWahl({ art: t.art, hat: () => genresVon(t), fest: () => quellGenres, titel: bib.zustand.titel,
@@ -311,7 +342,7 @@ export function zeigeProfil(root, ctx, id, vorhanden, aktion) {
     vorhanden ? h("p", { class: "hinweis" }, "Dieser Titel ist schon in deiner Bibliothek.") : null,
     kopf, genreBlock, statusBox(ctx, t),
     h("section", { class: "kategorien-block" }, t.sichtungen.length ? h("h3", null, t.sichtungen.length === 1 ? "Deine Bewertung" : "Deine Bewertungen") : null,
-      t.sichtungen.length || st.was ? null : h("p", { class: "leer" }, "Noch keine Bewertung."),
+      t.sichtungen.length || st.was || unterwegs ? null : h("p", { class: "leer" }, "Noch keine Bewertung."),
       zeichneSichtungen(), platz),
     reiheHinweis(ctx, t),
     h("h3", null, "Titel verwalten"), statusWahl(ctx, t), ordnerWahl(ctx, t), bildDetails, titelDetails,

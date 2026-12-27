@@ -11,6 +11,7 @@ import { statusVon, statusName, standText } from "../status.js";
 import { formatWertung } from "../sortierung.js";
 import { bildWahl } from "./bildwahl.js";
 import { zeigeRueckgaengig } from "./rueckgaengig.js";
+import { mehrfachAuswahl } from "./mehrfach.js";
 
 const FORMAT = { TV: "Serie", TV_SHORT: "Kurzserie", MOVIE: "Film", OVA: "OVA", ONA: "Web-Serie", SPECIAL: "Special", STAFFEL: "Staffel", MANGA: "Manga", NOVEL: "Roman", ONE_SHOT: "One-Shot" };
 const teilText = (x) => [FORMAT[x.format], x.offen ? (x.jahr ? "angekündigt für " + x.jahr : "angekündigt") : x.jahr, x.folgen ? x.folgen + (x.folgen === 1 ? " Folge" : " Folgen") : null].filter(Boolean).join(" · ");
@@ -109,6 +110,16 @@ export function zeigeReihe(root, ctx) {
     h("ul", { class: "teile" }, zeilen), fehler, speichern);
 }
 
+// Ordner aufloesen mit Nachfrage (Ordnerseite und Schnellmenue der Bibliothek).
+export async function loeseMitFrage(ctx, gid, danach) {
+  const name = ctx.bib.zustand.gruppen[gid].name;
+  if (!confirm("Ordner „" + name + "“ auflösen? Deine Titel und Bewertungen bleiben erhalten.")) return;
+  loeseOrdner(ctx.bib.zustand, gid);
+  try { await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ }
+  danach();
+  zeigeRueckgaengig(ctx, "Ordner „" + name + "“ aufgelöst.");
+}
+
 export function zeigeOrdner(root, ctx, gid) {
   const z = ctx.bib.zustand;
   const g = (z.gruppen || {})[gid];
@@ -130,6 +141,13 @@ export function zeigeOrdner(root, ctx, gid) {
       h("span", { class: wert !== null ? "wertung" : "unbewertet" }, wert !== null ? "★ " + formatWertung(wert) : statusVon(t) !== "gesehen" ? statusName(t) : "noch nicht bewertet"),
       statusVon(t) === "schaut" || statusVon(t) === "abgebrochen" ? h("span", { class: "vermerk" }, [wert !== null ? statusName(t) : null, standText(z, t)].filter(Boolean).join(" · ")) : null));
   });
+
+  // Mehrere Teile auswaehlen wie in der Bibliothek: lange druecken oder der Knopf.
+  const teileListe = h("ul", { class: "teile waehlbar" }, zeilen);
+  // Ist der Ordner danach leer: erst den Schritt der Auswahl im Verlauf verlassen, dann zur Bibliothek.
+  const danach = () => { if ((ctx.bib.zustand.gruppen || {})[gid]) ctx.neu(); else addEventListener("popstate", () => ctx.ersetze("#/"), { once: true }); };
+  const mehrfach = mehrfachAuswahl(ctx, teileListe, { neu: danach, kachel: ".teil" });
+  drin.forEach((t, i) => mehrfach.merke(zeilen[i], [t.id]));
 
   // Name und Bild des Ordners; was offen war, bleibt beim Neuzeichnen offen.
   const offen = ctx.ordnerOffen && ctx.ordnerOffen.gid === gid ? ctx.ordnerOffen : (ctx.ordnerOffen = { gid, alles: false, name: false, dazu: false, weg: false, bild: false, wahl: new Set() });
@@ -180,20 +198,15 @@ export function zeigeOrdner(root, ctx, gid) {
   root.append(h("a", { href: "#/", class: "zurueck" }, "← Bibliothek"), h("h2", null, g.name),
     h("p", { class: "gesamt" }, w !== null ? "★ " + formatWertung(w) + " (Durchschnitt aus " + bewertet + (bewertet === 1 ? " bewerteten Teil)" : " bewerteten Teilen)") : "noch nicht bewertet"),
     h("p", { class: "hinweis" }, anzahlText(g, anzahl, drin.filter((t) => teile.has(teilId(t)) && statusVon(t) === "gesehen").length) + (g.teile.every((x) => x.vonHand) ? " in diesem Ordner. " : ". "), info("Jeden Teil bewertest du einzeln. Die Wertung des Ordners ist der Durchschnitt der bewerteten Teile.")),
-    zeilen.length ? h("ul", { class: "teile" }, zeilen) : h("p", { class: "leer" }, "Noch nichts in diesem Ordner."),
-    h("div", { class: "zeile" }, g.teile.some((x) => !Object.hasOwn(z.titel, teilId(x))) || g.teile.some((x) => !x.vonHand) ? h("button", { type: "button", class: "haupt", onclick: () => { ctx.reihe = { bundle: { id: gid, name: g.name, teile: g.teile }, von: null }; ctx.gehe("#/reihe"); } }, "Teile ansehen und auswählen") : null,
-      ),
+    zeilen.length ? teileListe : h("p", { class: "leer" }, "Noch nichts in diesem Ordner."),
+    h("div", { class: "zeile breit" }, zeilen.length ? h("button", { type: "button", class: "sekundaer", onclick: () => mehrfach.beginne() }, "Mehrere auswählen") : null,
+      g.teile.some((x) => !Object.hasOwn(z.titel, teilId(x))) || g.teile.some((x) => !x.vonHand) ? h("button", { type: "button", class: "haupt", onclick: () => { ctx.reihe = { bundle: { id: gid, name: g.name, teile: g.teile }, von: null }; ctx.gehe("#/reihe"); } }, "Teile ansehen und auswählen") : null),
     // Alles zum Aendern steckt hinter einem Knopf, damit die Seite ruhig bleibt.
     h("details", { class: "ordner-pflege", ...merke("alles") }, h("summary", null, "Ordner bearbeiten"),
       h("div", { class: "zeile" },
         g.teile.some((x) => !x.vonHand) ? suche : null,
         h("button", { type: "button", class: "sekundaer", onclick: () => ctx.gehe("#/eigen?ordner=" + encodeURIComponent(gid)) }, "Eigenen Titel hinzufügen")),
       meldung, abschnitte,
-      h("p", null, h("button", { type: "button", class: "link gefahr", onclick: async () => {
-        if (!confirm("Ordner „" + g.name + "“ auflösen? Deine Titel und Bewertungen bleiben erhalten.")) return;
-        loeseOrdner(z, gid);
-        try { await ctx.speichern(); } catch (_) {}
-        ctx.gehe("#/");
-        zeigeRueckgaengig(ctx, "Ordner „" + g.name + "“ aufgelöst.");
-      } }, "Ordner auflösen"))));
+      h("p", null, h("button", { type: "button", class: "link gefahr", onclick: () => loeseMitFrage(ctx, gid, () => ctx.gehe("#/")) }, "Ordner auflösen"))));
+  if (offen.zeige) { const ziel = { name: nameFeld, dazu: filter, bild }[offen.zeige]; delete offen.zeige; setTimeout(() => { const d = ziel.closest("details"); if (d) d.scrollIntoView({ block: "start" }); }, 0); } // aus dem Schnellmenue der Bibliothek
 }

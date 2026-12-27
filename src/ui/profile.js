@@ -6,8 +6,9 @@ import { paketFehlerText } from "../paketfehler.js";
 import { paketAusHash, aktualisierungsText, PROFIL_DATEITYPEN } from "../teilen.js";
 import { gesamtWertung, woraus, istGeplant } from "../model.js";
 import { statusVon } from "../status.js";
-import { abgleich, uebernehmeGeplant, vergleiche } from "../abgleich.js";
-import { vergleichsBlock } from "./vergleich.js";
+import { abgleich } from "../abgleich.js";
+import { vergleiche, uebernimm, fehlendes, anzahl, holeTitel } from "../uebernehmen.js";
+import { vergleichsBlock, plusHinweis } from "./vergleich.js";
 import { formatWertung } from "../sortierung.js";
 import { artName } from "../arten.js";
 
@@ -73,73 +74,98 @@ export function zeigeFremdesProfil(root, ctx, id) {
   let p = null;
   try { p = bib.fremdesProfil(id); } catch (_) { p = null; }
   if (!p) { root.append(h("p", { class: "leer" }, "Profil nicht gefunden."), h("a", { class: "knopf-link", href: "#/profile" }, "Zu den Profilen")); return; }
-  const gewaehlt = new Set();
-  let nurFehlende = false;
-  let vergleichen = false; // Vergleichsmodus: nur Titel, die ihr beide gesehen habt; Klick auf einen Titel zeigt den Vergleich
-  const vergleichbar = (r) => (r.status === "habe" || r.status === "vielleicht") && !istGeplant(r.mein) && gesamtWertung(r.mein) !== null;
+  // Bleibt beim Neuzeichnen (z. B. nach dem Rueckgaengig-Pfeil) und beim Zurueckkommen aus einem Titel erhalten.
+  const st = ctx.fremdAnsicht && ctx.fremdAnsicht.id === id ? ctx.fremdAnsicht : (ctx.fremdAnsicht = { id, gewaehlt: new Set(), offen: new Set(), nurFehlende: false, vergleichen: false, vorn: new Set() });
+  const { gewaehlt, offen } = st;
+  const wer = p.name || "Andere Person";
+  const gemeinsam = (r) => r.status === "habe" || r.status === "vielleicht";
   const meld = h("p", { class: "hinweis", "aria-live": "polite" });
   const platz = h("div");
   const rang = (r) => gesamtWertung(r.t) ?? -1;
+  const titelZahl = (n) => n + (n === 1 ? " Titel" : " Titeln");
 
-  async function merke(liste) {
+  // Fehlende Titel zu mir holen: Genres und Kategorien kommen mit, Noten und Notizen nicht.
+  async function hole(liste, geplant) {
     let n = 0;
-    try { for (const t of liste) if (uebernehmeGeplant(bib, t).neu) n++; await ctx.speichern(); }
+    try { for (const t of liste) if (holeTitel(bib, t, p, geplant).neu) n++; await ctx.speichern(); }
     catch (e) { meld.textContent = "Konnte nicht gespeichert werden: " + e.message; return; }
     for (const t of liste) gewaehlt.delete(t.id);
-    meld.textContent = n + (n === 1 ? " Titel" : " Titel") + " auf „Noch anschauen“ gelegt.";
+    meld.textContent = n + " Titel bei „" + (geplant ? "Noch anschauen" : "Angeschaut") + "“ hinzugefügt, ohne Noten.";
     zeichne();
+  }
+  const fehlt = (r) => fehlendes(vergleiche(bib.zustand, r.mein, r.t, p));
+  async function alles() {
+    const liste = daten.filter((r) => r.status === "habe").map((r) => [r, fehlt(r)]).filter(([, f]) => anzahl(f));
+    const n = liste.reduce((x, [, f]) => x + anzahl(f), 0);
+    if (!confirm(n + (n === 1 ? " Eintrag" : " Einträge") + " (Genres, Kategorien, Jahr) bei " + titelZahl(liste.length) + " zu dir hinzufügen? Noten und Notizen kommen nicht mit.")) return;
+    try { for (const [r] of liste) uebernimm(bib.zustand, r.mein, fehlt(r)); await ctx.speichern(); }
+    catch (e) { meld.textContent = "Konnte nicht gespeichert werden: " + e.message; return; }
+    zeichne();
+    meld.textContent = n + (n === 1 ? " Eintrag" : " Einträge") + " hinzugefügt, ohne Noten.";
   }
 
   function zeile(r) {
     const { t, status, mein } = r;
-    const w = gesamtWertung(t);
+    const w = gesamtWertung(t), meinW = mein ? gesamtWertung(mein) : null;
     const fremd = (w !== null ? "★ " + formatWertung(w) + " (" + woraus(t) + ")" : "unbewertet");
-    let rechts;
-    if (status === "habe" || status === "vielleicht") {
+    if (st.vergleichen) {
+      const n = h("span", { class: "plus-zahl" }), zeigeZahl = () => { const x = anzahl(fehlt(r)); n.hidden = !x; n.replaceChildren(symbol("neu"), String(x)); n.title = x + " fehlen dir"; };
+      zeigeZahl();
+      const d = h("details", { class: "vergleich-zeile", open: offen.has(t.id) }, h("summary", null, h("span", { class: "vergleich-kopf" }, h("span", null, h("strong", null, t.titel), " · du " + (meinW !== null ? "★ " + formatWertung(meinW) : "unbewertet") + " · " + wer + " " + (w !== null ? "★ " + formatWertung(w) : "unbewertet")), n)));
+      // Erst beim Aufklappen bauen: bei vielen gemeinsamen Titeln bleibt die Seite schnell.
+      const fuelle = () => { if (d.children.length < 2) d.append(vergleichsBlock(ctx, { mein, fremd: t, profil: p, vielleicht: status === "vielleicht", geaendert: () => { zeigeZahl(); zeichneKopf(); } })); };
+      d.addEventListener("toggle", () => { if (d.open) { offen.add(t.id); fuelle(); } else offen.delete(t.id); });
+      if (offen.has(t.id)) fuelle();
+      return h("li", { class: "vergleich-eintrag" }, d);
+    }
+    let rechts, haken = null;
+    if (gemeinsam(r)) {
       const merk = istGeplant(mein);
-      const meinW = gesamtWertung(mein);
       rechts = h("span", { class: "abgleich " + status },
         (status === "vielleicht" ? "Vielleicht schon vorhanden: „" + mein.titel + "“ · " : "") + (merk ? "Auf deiner Merkliste" : meinW === null && statusVon(mein) === "schaut" ? "Schaust du gerade" : meinW === null && statusVon(mein) === "abgebrochen" ? "Hast du abgebrochen" : "Hast du" + (meinW !== null ? " · ★ " + formatWertung(meinW) : "")), " ",
         h("a", { class: "knopf-link klein", href: "#/titel/" + encodeURIComponent(mein.id) }, "öffnen"),
-        status === "vielleicht" ? h("button", { class: "link", onclick: () => merke([t]) }, "Trotzdem merken") : null);
+        status === "vielleicht" ? h("button", { class: "link", onclick: () => hole([t], true) }, "Trotzdem merken") : null);
     } else {
+      haken = h("input", { type: "checkbox", checked: gewaehlt.has(t.id), "aria-label": t.titel + " auswählen", onchange: (e) => { if (e.target.checked) gewaehlt.add(t.id); else gewaehlt.delete(t.id); zeichneKopf(); } });
       rechts = h("span", { class: "abgleich fehlt" },
-        h("label", { class: "haken" }, h("input", { type: "checkbox", checked: gewaehlt.has(t.id), "aria-label": t.titel + " auswählen", onchange: (e) => { if (e.target.checked) gewaehlt.add(t.id); else gewaehlt.delete(t.id); zeichneKopf(); } })),
-        h("button", { class: "sekundaer", onclick: () => merke([t]) }, "Noch anschauen"));
+        h("button", { class: "sekundaer", onclick: () => hole([t], true) }, "Noch anschauen"), h("button", { class: "sekundaer", onclick: () => hole([t], false) }, "Angeschaut"));
     }
-    const titelZeile = h("span", null, h("strong", null, t.titel), " · " + [artName(bib.zustand.arten, t.art), t.jahr, t.gruppe && p.gruppen && p.gruppen[t.gruppe] ? "Ordner " + p.gruppen[t.gruppe].name : null].filter(Boolean).join(" · ") + " · " + fremd);
-    if (vergleichen) {
-      const v = (() => { try { return vergleiche(bib, mein).find((x) => x.profilId === id); } catch (_) { return null; } })();
-      if (v) {
-        const d = h("details", { class: "vergleich-zeile" }, h("summary", null, h("strong", null, t.titel), " · du ★ " + formatWertung(gesamtWertung(mein)) + " · " + (p.name || "andere Person") + " " + (w !== null ? "★ " + formatWertung(w) : "unbewertet")), vergleichsBlock(mein, v));
-        return h("li", { class: "vergleich-eintrag" }, d);
-      }
-    }
-    return h("li", null, titelZeile, rechts);
+    const wasFuer = h("span", null, h("strong", null, t.titel), " · " + [artName(bib.zustand.arten, t.art), t.jahr, t.gruppe && p.gruppen && p.gruppen[t.gruppe] ? "Ordner " + p.gruppen[t.gruppe].name : null].filter(Boolean).join(" · ") + " · " + fremd);
+    return h("li", null, haken ? h("label", { class: "haken" }, haken, wasFuer) : wasFuer, rechts);
   }
 
-  const kopf = h("div", { class: "zeile abgleich-kopf" });
+  const kopf = h("div", { class: "abgleich-kopf" });
   let daten = [];
   function zeichneKopf() {
     leeren(kopf);
-    const fehlen = daten.filter((r) => r.status === "fehlt");
-    kopf.append(h("button", { class: vergleichen ? "haupt" : "sekundaer", "aria-pressed": String(vergleichen), onclick: () => { vergleichen = !vergleichen; zeichne(); } }, vergleichen ? "Vergleich beenden" : "Vergleichen"));
-    if (vergleichen) { kopf.append(h("span", { class: "hinweis" }, daten.filter(vergleichbar).length + " Titel habt ihr beide bewertet. Tippe auf einen Titel für den Vergleich.")); return; }
+    const fehlen = daten.filter((r) => r.status === "fehlt"), art = (an, name) => h("button", { type: "button", class: "chip" + (st.vergleichen === an ? " aktiv" : ""), "aria-pressed": String(st.vergleichen === an), onclick: () => { if (st.vergleichen === an) return; st.vergleichen = an; if (an) st.vorn = new Set(daten.filter((r) => gemeinsam(r) && anzahl(fehlt(r))).map((r) => r.t.id)); meld.textContent = ""; zeichne(); } }, name);
+    kopf.append(h("div", { class: "umschalter" }, art(false, "Titel"), art(true, "Vergleichen")));
+    if (st.vergleichen) {
+      const beide = daten.filter(gemeinsam), n = daten.filter((r) => r.status === "habe").reduce((x, r) => x + anzahl(fehlt(r)), 0);
+      kopf.append(h("p", { class: "hinweis" }, beide.length + " Titel habt ihr beide. Tippe auf einen Titel für den Vergleich."));
+      if (beide.length) kopf.append(plusHinweis());
+      if (n) kopf.append(h("div", { class: "zeile breit" }, h("button", { type: "button", class: "sekundaer alles-knopf", onclick: alles }, "Alles übernehmen, was mir fehlt (" + n + ")")));
+      return;
+    }
+    if (!fehlen.length) return;
+    const wahl = fehlen.filter((r) => gewaehlt.has(r.t.id)).map((r) => r.t), alle = wahl.length === fehlen.length;
     kopf.append(
-      h("label", { class: "haken" }, h("input", { type: "checkbox", checked: nurFehlende, onchange: (e) => { nurFehlende = e.target.checked; zeichne(); } }), " Nur, was ich noch nicht habe (" + fehlen.length + ")"),
-      h("button", { class: "sekundaer", disabled: !gewaehlt.size, onclick: () => merke(fehlen.filter((r) => gewaehlt.has(r.t.id)).map((r) => r.t)) }, "Ausgewählte merken (" + gewaehlt.size + ")"),
-      h("button", { class: "sekundaer", disabled: !fehlen.length, onclick: () => { if (confirm(fehlen.length + " Titel auf „Noch anschauen“ legen?")) merke(fehlen.map((r) => r.t)); } }, "Alle fehlenden merken"));
+      h("label", { class: "haken" }, h("input", { type: "checkbox", checked: st.nurFehlende, onchange: (e) => { st.nurFehlende = e.target.checked; zeichne(); } }), "Nur, was ich noch nicht habe (" + fehlen.length + ")"),
+      h("label", { class: "haken" }, h("input", { type: "checkbox", checked: alle, onchange: () => { for (const r of fehlen) if (alle) gewaehlt.delete(r.t.id); else gewaehlt.add(r.t.id); zeichne(); } }), "Alle fehlenden auswählen"));
+    if (wahl.length) kopf.append(h("p", { class: "hinweis" }, wahl.length + " ausgewählt. Hinzufügen bei:"), h("div", { class: "zeile breit" }, h("button", { type: "button", class: "sekundaer", onclick: () => hole(wahl, true) }, "Noch anschauen"), h("button", { type: "button", class: "sekundaer", onclick: () => hole(wahl, false) }, "Angeschaut")));
   }
   function zeichne() {
     daten = abgleich(bib.zustand, p).sort((a, b) => rang(b) - rang(a) || a.t.titel.localeCompare(b.t.titel, "de"));
+    if (!daten.some((r) => r.status === "fehlt")) st.nurFehlende = false;
     zeichneKopf();
-    const sicht = vergleichen ? daten.filter(vergleichbar) : nurFehlende ? daten.filter((r) => r.status === "fehlt") : daten;
+    // Vergleich: zuerst, wo mir etwas fehlt. Beim Oeffnen festgelegt, damit beim Uebernehmen nichts springt.
+    const sicht = st.vergleichen ? daten.filter(gemeinsam).sort((a, b) => st.vorn.has(b.t.id) - st.vorn.has(a.t.id)) : st.nurFehlende ? daten.filter((r) => r.status === "fehlt") : daten;
     leeren(platz);
-    platz.append(sicht.length ? h("ul", { class: "auto-liste abgleich-liste" }, sicht.map(zeile)) : h("p", { class: "leer" }, vergleichen ? "Ihr habt noch keinen Titel gemeinsam bewertet." : nurFehlende ? "Du hast schon alles aus diesem Profil." : "Dieses Profil ist leer."));
+    platz.append(sicht.length ? h("ul", { class: "auto-liste abgleich-liste" }, sicht.map(zeile)) : h("p", { class: "leer" }, st.vergleichen ? "Ihr habt noch keinen Titel gemeinsam." : "Dieses Profil ist leer."));
   }
   zeichne();
   root.append(h("a", { href: "#/profile", class: "zurueck" }, "← Profile"),
-    h("h2", null, "Profil von " + (p.name || "Ohne Namen") + " ", info("Das ist eine Kopie des Profils, nur zum Ansehen. Die App vergleicht sie mit deiner Bibliothek: „Hast du“ zeigt deine eigene Wertung. Bei allem anderen kannst du „Noch anschauen“ wählen. Dann kommt nur der Titel auf deine Merkliste, ohne Wertung und Notiz des anderen. Wenn du ihn gesehen hast, bewertest du ihn selbst.")),
+    h("h2", null, "Profil von " + (p.name || "Ohne Namen") + " ", info("Das ist eine Kopie des Profils, nur zum Ansehen. Die App vergleicht sie mit deiner Bibliothek: „Hast du“ zeigt deine eigene Wertung. Alles andere fügst du mit „Noch anschauen“ oder „Angeschaut“ zu dir hinzu. Genres und Kategorien kommen mit, Noten und Notizen nicht: Du bewertest selbst. Unter „Vergleichen“ siehst du bei gemeinsamen Titeln, was dir fehlt, und übernimmst es einzeln.")),
     h("p", { class: "hinweis" }, Object.keys(p.titel).length + " Titel · nur zum Ansehen, getrennt von deinen eigenen Wertungen"),
     kopf, meld, platz);
 }

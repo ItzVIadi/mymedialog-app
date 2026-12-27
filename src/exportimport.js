@@ -1,3 +1,4 @@
+import { planOk } from "./laufend.js";
 import { dekodiere, vonBase64url } from "./paket.js";
 import { standOk } from "./status.js";
 
@@ -58,13 +59,15 @@ function pruefeTitel(schluessel, t) {
     for (const [k, v] of Object.entries(x.punkte)) { if (!Number.isInteger(v) || v < 0 || v > 10) throw KAPUTT(); punkte[k] = v; }
     for (const f of ["name", "ton", "untertitel", "notiz", "datum"]) if (x[f] !== undefined && !istText(x[f])) throw KAPUTT();
     const staffeln = pruefeStaffeln(x.staffeln);
-    return { id: x.id, name: x.name || "", ton: x.ton || "", untertitel: x.untertitel || "", punkte, notiz: x.notiz || "", datum: x.datum || "", ...ruhtOk(x), ...(staffeln.length ? { staffeln } : {}) };
+    return { id: x.id, name: x.name || "", ton: x.ton || "", untertitel: x.untertitel || "", punkte, notiz: x.notiz || "", datum: x.datum || "", ...ruhtOk(x), ...(typeof x.laufend === "boolean" ? { laufend: x.laufend } : {}), ...(staffeln.length ? { staffeln } : {}) };
   });
+  let plan; try { plan = planOk(t.folgenPlan); } catch (_) { throw KAPUTT(); }
+  const vorgemerkt = textListe(t.vorgemerkt || []); if (vorgemerkt.length > 500 || !vorgemerkt.every((k) => /^\S{1,200}$/.test(k))) throw KAPUTT();
   return {
     id: t.id, quelle: istText(t.quelle) ? t.quelle : "eigen", quelleId: t.quelleId === undefined ? t.id : String(t.quelleId),
     titel: t.titel, titelAlt: textListe(t.titelAlt || []), jahr: t.jahr ?? null, art: t.art, bild: bildOk(t.bild),
     genres: textListe(t.genres || []), eigeneGenres: textListe(t.eigeneGenres || []), sprachen: textListe(t.sprachen || []),
-    sichtungen, ...(t.favorit === true ? { favorit: true } : {}), ...(t.geplant === true ? { geplant: true } : t.status === "schaut" || t.status === "abgebrochen" ? { status: t.status } : {}), ...(standOk(t.fortschritt) ? { fortschritt: { folge: t.fortschritt.folge, von: t.fortschritt.von } } : {}), ...(istText(t.gruppe) && GID.test(t.gruppe) ? { gruppe: t.gruppe } : {}), hinzugefuegt: istText(t.hinzugefuegt) ? t.hinzugefuegt : undefined,
+    sichtungen, ...plan, ...(vorgemerkt.length ? { vorgemerkt } : {}), ...(t.favorit === true ? { favorit: true } : {}), ...(t.geplant === true ? { geplant: true } : t.status === "schaut" || t.status === "abgebrochen" ? { status: t.status } : {}), ...(standOk(t.fortschritt) ? { fortschritt: { folge: t.fortschritt.folge, von: t.fortschritt.von } } : {}), ...(istText(t.gruppe) && GID.test(t.gruppe) ? { gruppe: t.gruppe } : {}), hinzugefuegt: istText(t.hinzugefuegt) ? t.hinzugefuegt : undefined,
   };
 }
 

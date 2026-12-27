@@ -66,6 +66,16 @@ export function kategorieName(liste, id) {
 export function sichere(liste, id) {
   return id === GESAMT || liste.some((c) => c.id === id) ? liste : liste.concat([{ id, name: kategorieName(liste, id), benutzt: 0, aktiv: true, ...(id.startsWith("genre-") ? { genre: true } : {}) }]);
 }
+export const istVorschlag = (id) => VORSCHLAG.has(id);
+// Eine Kategorie aus einem fremden Profil: unter welcher Kennung sie bei mir liegt oder laege. Gleicher Name = dieselbe; ist nur die Kennung
+// belegt (z. B. "kategorie" bei japanischen Namen), bekommt sie eine eigene.
+export function fremdeKategorie(liste, { id, name }) {
+  const da = liste.find((c) => !istGenreKategorie(c) && gleich(c.name, name));
+  if (da) return { id: da.id, name: da.name };
+  if (VORSCHLAG.has(id)) return { id, name: kategorieName(liste, id) };
+  while (liste.some((c) => c.id === id)) id += "-2";
+  return { id, name };
+}
 // Selbst angelegte und umbenannte Kategorien (lassen sich in der Auswahlliste umbenennen und entfernen).
 export const eigeneKategorien = (liste) => liste.filter((c) => c.aktiv && !istGenreKategorie(c) && VORSCHLAG.get(c.id) !== c.name).sort((a, b) => a.name.localeCompare(b.name, "de"));
 

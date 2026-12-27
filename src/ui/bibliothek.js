@@ -11,11 +11,13 @@ import { titelBild } from "./titelbild.js";
 import { symbol } from "./symbole.js";
 import { sicherungsLeiste, verlustLeiste } from "./sicherungsleiste.js";
 import { sortiereTitel, formatWertung, SORTIERUNGEN } from "../sortierung.js";
-import { gruppiere, sortiereEintraege, anzahlText, zaehleGanz } from "../gruppen.js";
-import { abgleich, uebernehmeGeplant, unterschied, beideGesehen } from "../abgleich.js";
+import { gruppiere, sortiereEintraege, anzahlText, zaehleGanz, mitglieder } from "../gruppen.js";
+import { abgleich, unterschied, beideGesehen } from "../abgleich.js";
+import { holeTitel } from "../uebernehmen.js";
 import { loescheTitel } from "../rueckgaengig.js";
 import { zeigeRueckgaengig } from "./rueckgaengig.js";
 import { mehrfachAuswahl } from "./mehrfach.js";
+import { loeseMitFrage } from "./reihe.js";
 
 // Ein offenes Schnellmenue zur Zeit; Klick daneben oder Escape schliesst es.
 let menueOffen = null;
@@ -147,7 +149,7 @@ export function zeigeBibliothek(root, ctx) {
     const wertung = katWertung([t]) || (w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w), h("small", { class: "aus", title: woraus(t) }, katKurz(kategorienSpanne(t)))) : h("span", { class: "unbewertet" }, "nicht bewertet"));
     const unten = mein
       ? h("span", { class: "abgleich " + status }, (status === "vielleicht" ? "Vielleicht: " : "") + (merk ? "auf deiner Merkliste" : meinW === null && statusVon(mein) === "schaut" ? "schaust du gerade" : meinW === null && statusVon(mein) === "abgebrochen" ? "hast du abgebrochen" : "Du: " + (meinW !== null ? "★ " + formatWertung(meinW) : "unbewertet") + (dif !== null && dif >= 3 ? " · Unterschied " + formatWertung(dif) : "")))
-      : h("button", { class: "sekundaer", onclick: async () => { try { uebernehmeGeplant(bib, t); await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ } zeichne(); } }, "Noch anschauen");
+      : h("button", { class: "sekundaer", onclick: async () => { try { holeTitel(bib, t, fremdesProfil()); await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ } zeichne(); } }, "Noch anschauen");
     const ziel = mein ? "#/titel/" + encodeURIComponent(mein.id) : null;
     // Bilder reisen im Profil nicht mit: fuer Titel, die man selbst hat, das eigene Bild zeigen.
     const bild = titelBild(t, { bild: mein && mein.bild });
@@ -161,8 +163,7 @@ export function zeigeBibliothek(root, ctx) {
     const profil = "#/titel/" + encodeURIComponent(t.id), status = statusVon(t);
     const wechsel = (neu) => async () => { setzeStatus(bib.zustand, t, neu); try { await ctx.speichern(); } catch (_) {} zeichne(); };
     const wertung = katWertung([t]) || (w !== null ? h("span", { class: "wertung", title: woraus(t) }, "★ " + formatWertung(w), h("small", { class: "aus", title: woraus(t) }, katKurz(kategorienSpanne(t)))) : h("span", { class: "unbewertet" }, "noch nicht bewertet"));
-    const punkt = (text, fn, extra = "") => h("button", { type: "button", role: "menuitem", class: "menue-punkt " + extra, onclick: (e) => { e.stopPropagation(); schliesse(); fn(); } }, text);
-    const menue = h("div", { class: "schnellmenue", role: "menu", "aria-label": "Schnellmenü für " + t.titel, hidden: true },
+    const punkte = [
       punkt("Profil öffnen", () => ctx.gehe(profil)),
       status === "geplant" || status === "schaut" ? punkt(status === "geplant" ? "Angeschaut – jetzt bewerten" : "Fertig – jetzt bewerten", () => fertigBewerten(ctx, t))
         : punkt("Neue Bewertung", () => ctx.gehe(profil + "?aktion=sichtung")),
@@ -179,30 +180,48 @@ export function zeigeBibliothek(root, ctx) {
         try { await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ }
         zeichne();
         zeigeRueckgaengig(ctx, "„" + t.titel + "“ gelöscht.");
-      }, "gefahr"));
-    const knopf = h("button", { type: "button", class: "kachel-text", "aria-haspopup": "menu", "aria-expanded": "false", title: "Schnellmenü" },
-      h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ")), wertung, status === "abgebrochen" ? h("span", { class: "vermerk" }, "Abgebrochen" + (t.fortschritt && t.fortschritt.folge ? " bei " + standText(bib.zustand, t) : "")) : null, inNotiz.has(t.id) ? h("span", { class: "vermerk" }, "Gefunden in deiner Notiz") : null, h("span", { class: "menue-hinweis", "aria-hidden": "true" }, "⋮ Schnellmenü"));
+      }, "gefahr")];
+    const text = [h("strong", null, t.titel), h("span", null, [artName(bib.zustand.arten, t.art), t.jahr].filter(Boolean).join(" · ")), wertung, status === "abgebrochen" ? h("span", { class: "vermerk" }, "Abgebrochen" + (t.fortschritt && t.fortschritt.folge ? " bei " + standText(bib.zustand, t) : "")) : null, inNotiz.has(t.id) ? h("span", { class: "vermerk" }, "Gefunden in deiner Notiz") : null];
+    return mehrfach.merke(mitSchnellmenue({ name: t.titel, punkte, text, bild:
+      h("a", { class: "kachel-bild", href: profil, "aria-label": t.titel + " öffnen" }, titelBild(t), t.favorit ? h("span", { class: "herz-zeichen", role: "img", "aria-label": "Favorit" }, symbol("herz", "voll")) : null), dahinter: status === "schaut" ? standZeile(ctx, t, zeichne) : null }), [t.id]);
+  }
+
+  // Kachel aus Bild (oeffnet die Seite) und Text (oeffnet das Schnellmenue); gleich fuer Titel und Ordner.
+  const punkt = (text, fn, extra = "") => h("button", { type: "button", role: "menuitem", class: "menue-punkt " + extra, onclick: (e) => { e.stopPropagation(); schliesse(); fn(); } }, text);
+  function mitSchnellmenue({ name, punkte, text, bild, dahinter = null, klasse = "" }) {
+    const menue = h("div", { class: "schnellmenue", role: "menu", "aria-label": "Schnellmenü für " + name, hidden: true }, punkte);
+    const knopf = h("button", { type: "button", class: "kachel-text", "aria-haspopup": "menu", "aria-expanded": "false", title: "Schnellmenü" }, text, h("span", { class: "menue-hinweis", "aria-hidden": "true" }, "⋮ Schnellmenü"));
     const unten = h("div", { class: "kachel-unten" }, menue, knopf);
-    const karte = h("div", { class: "kachel" },
-      h("a", { class: "kachel-bild", href: profil, "aria-label": t.titel + " öffnen" }, titelBild(t), t.favorit ? h("span", { class: "herz-zeichen", role: "img", "aria-label": "Favorit" }, symbol("herz", "voll")) : null),
-      unten, status === "schaut" ? standZeile(ctx, t, zeichne) : null);
+    const karte = h("div", { class: "kachel" + klasse }, bild, unten, dahinter);
     const oeffne = () => { if (menueOffen && menueOffen.karte !== karte) schliesse(); menue.hidden = false; const verdeckt = platziere(menue, knopf); knopf.setAttribute("aria-expanded", "true"); menueOffen = { karte, menue, knopf }; return verdeckt; };
     knopf.addEventListener("click", (e) => { e.stopPropagation(); const offenHier = menueOffen && menueOffen.karte === karte; if (offenHier && menueOffen.vonMaus) menueOffen.vonMaus = false; else if (offenHier) schliesse(); else oeffne(); });
     // Mit der Maus: schon beim Darueberfahren oeffnen, beim Verlassen der Karte schliessen
     unten.addEventListener("mouseenter", () => { if (mitMaus() && !mehrfach.aktiv && !(menueOffen && menueOffen.karte === karte)) { if (oeffne()) schliesse(); else menueOffen.vonMaus = true; } }); // Laege es unter der Maus, traefe der naechste Klick einen Menuepunkt: dann oeffnet erst der Klick
     karte.addEventListener("mouseleave", () => { if (mitMaus() && menueOffen && menueOffen.karte === karte) schliesse(); });
-    return mehrfach.merke(karte, [t.id]);
+    return karte;
   }
 
   // Ein Ordner als Kachel: erstes Bild, Anzahl der Teile in dieser Ansicht und die Wertung ueber alle bewerteten Teile
   function ordnerKachel(e) {
     const ziel = "#/ordner/" + encodeURIComponent(e.id);
     const w = e.gesamt;
-    const bild = e.bild || e.erster.bild;
-    return mehrfach.merke(h("a", { class: "kachel ordner", href: ziel, "aria-label": "Ordner " + e.name + " öffnen" },
-      h("div", { class: "kachel-bild" }, titelBild({ id: e.erster.id, titel: e.name, art: e.erster.art, bild }), h("span", { class: "ordner-zeichen", title: "Ordner mit mehreren Teilen", "aria-hidden": "true" }, symbol("ordner"))),
-      h("div", { class: "kachel-text" }, h("strong", null, e.name), h("span", null, anzahlText(bib.zustand.gruppen[e.id], e.anzahl, e.gesehen)),
-        katWertung(e.titel) || (w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet")))), e.titel.map((t) => t.id));
+    const bild = e.bild || e.erster.bild, g = bib.zustand.gruppen[e.id], ids = e.titel.map((t) => t.id);
+    const alle = mitglieder(bib.zustand, e.id), alleIds = alle.map((t) => t.id), alleFavorit = alle.every((t) => t.favorit); // "für alle" meint den ganzen Ordner, nicht nur diesen Reiter
+    const bearbeite = (was) => () => { ctx.ordnerOffen = { gid: e.id, alles: true, name: false, dazu: false, weg: false, bild: false, wahl: new Set(), [was]: true, zeige: was }; ctx.gehe(ziel); };
+    const punkte = [
+      punkt("Ordner öffnen", () => ctx.gehe(ziel)),
+      g.teile.some((x) => !x.vonHand) ? punkt("Teile ansehen und auswählen", () => { ctx.reihe = { bundle: { id: e.id, name: g.name, teile: g.teile }, von: null }; ctx.gehe("#/reihe"); }) : null,
+      punkt("Titel dazulegen", bearbeite("dazu")),
+      punkt("Status für alle …", () => mehrfach.beginne(alleIds, "status")),
+      punkt("Genres für alle …", () => mehrfach.beginne(alleIds, "genres")),
+      punkt(alleFavorit ? "Alle: Favorit entfernen" : "Alle als Favorit merken", async () => { for (const t of alle) if (alleFavorit) delete t.favorit; else t.favorit = true; try { await ctx.speichern(); } catch (_) { /* Alarm erscheint oben */ } zeichne(); }),
+      punkt("Mehrere auswählen", () => mehrfach.beginne(ids)),
+      punkt("Ordner umbenennen", bearbeite("name")),
+      punkt("Ordnerbild ändern", bearbeite("bild")),
+      punkt("Ordner auflösen", () => loeseMitFrage(ctx, e.id, zeichne), "gefahr")];
+    return mehrfach.merke(mitSchnellmenue({ name: "Ordner " + e.name, klasse: " ordner", punkte, bild: h("a", { class: "kachel-bild", href: ziel, "aria-label": "Ordner " + e.name + " öffnen" }, titelBild({ id: e.erster.id, titel: e.name, art: e.erster.art, bild }), h("span", { class: "ordner-zeichen", title: "Ordner mit mehreren Teilen", "aria-hidden": "true" }, symbol("ordner"))),
+      text: [h("strong", null, e.name), h("span", null, anzahlText(g, e.anzahl, e.gesehen)),
+        katWertung(e.titel) || (w !== null ? h("span", { class: "wertung" }, "★ " + formatWertung(w)) : h("span", { class: "unbewertet" }, "noch nicht bewertet"))] }), ids);
   }
 
   function zeichne() {

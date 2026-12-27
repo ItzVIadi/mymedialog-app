@@ -56,7 +56,7 @@ function wendeAn(ziel, von, nach) {
   }
 }
 
-const FELDER = [["favorit", "Favorit bei "], ["geplant", "Status von "], ["status", "Status von "], ["fortschritt", "Stand von "], ["bild", "Bild von "], ["titel", "Name von "], ["jahr", "Jahr von "], ["eigeneGenres", "Genres von "], ["gruppe", "Ordner von "]];
+const FELDER = [["favorit", "Favorit bei "], ["geplant", "Status von "], ["status", "Status von "], ["fortschritt", "Stand von "], ["bild", "Bild von "], ["titel", "Name von "], ["jahr", "Jahr von "], ["eigeneGenres", "Genres von "], ["vorgemerkt", "Kategorien von "], ["folgenPlan", "Staffeln und Folgen von "], ["gruppe", "Ordner von "]];
 const unterschied = (a = {}, b = {}) => {
   const x = a || {}, y = b || {}, ids = [...new Set([...Object.keys(x), ...Object.keys(y)])];
   return { neu: ids.filter((k) => !Object.hasOwn(x, k)), weg: ids.filter((k) => !Object.hasOwn(y, k)), anders: ids.filter((k) => Object.hasOwn(x, k) && Object.hasOwn(y, k) && !gleich(x[k], y[k])) };

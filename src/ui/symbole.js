@@ -2,6 +2,7 @@
 const FORMEN = {
   bibliothek: "M4 4h4v16H4zM8 6h4v14H8zM13 6.5l3.8-1 3.7 13.6-3.9 1z",
   neu: "M12 5v14M5 12h14",
+  haken: "M5 12.500l4.500 4.500L19 7.500",
   statistik: "M4 20h16M7 16v-5M12 16V5M17 16v-8",
   zurueck: "M8.5 4.5L4 9l4.5 4.5M4 9h10a5.5 5.5 0 0 1 0 11H9",
   neuladen: "M19 12a7 7 0 1 1-2.1-5M19 3.500V7.500H15",

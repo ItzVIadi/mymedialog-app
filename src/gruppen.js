@@ -100,6 +100,7 @@ export function uebernehmeSerie(bib, altId, bundle) {
       if (!Object.hasOwn(z.titel, id)) bib.titelHinzufuegen(newTitel(teil));
       const ziel = z.titel[id];
       ziel.gruppe = bundle.id; setzeGeplant(ziel, false);
+      if (alt.vorgemerkt) ziel.vorgemerkt = [...new Set((ziel.vorgemerkt || []).concat(alt.vorgemerkt))];
       const kopie = id + ":" + s.id;
       if (!ziel.sichtungen.some((x) => x.id === kopie)) ziel.sichtungen.push({ id: kopie, name: s.name, ton: s.ton, untertitel: s.untertitel, notiz: st.notiz || "", datum: s.datum, punkte: { ...st.punkte }, ...(st.ruht !== undefined ? { ruht: st.ruht } : {}),
         ...(st.folgen.length ? { staffeln: [{ id: st.id, nr: st.nr, name: st.name, punkte: {}, folgen: st.folgen }] } : {}) });
